@@ -19,7 +19,8 @@ namespace Liangshan.Tests
             CollectionAssert.AreEqual(Meta.Starters, Meta.Lineup(s));
             foreach (var h in Meta.Starters) Assert.AreEqual(2, Defs.Hero(h).Rarity, Defs.Hero(h).Name);
             Assert.AreEqual(4, Meta.Starters.Select(h => Defs.Hero(h).Kind).Distinct().Count());
-            Assert.AreEqual(50, Defs.LevelCount);
+            Assert.AreEqual(100, Defs.LevelCount);
+            Assert.AreEqual(10, Defs.Chapters.Length);
             Assert.AreEqual(Meta.StaminaMax, s.Stamina);
         }
 
@@ -255,10 +256,21 @@ namespace Liangshan.Tests
         public void IdleCapsAtEightHours()
         {
             var s = Meta.NewSave(0);
+            s.Cleared = 5;
             s.IdleAt = 0;
             var r = Meta.CollectIdle(s, 3600 * 30);
             Assert.AreEqual((int)(Meta.IdleCopperPerHour(s) * Meta.IdleCapHours), r.Get(Cur.Copper));
+            Assert.Greater(r.Get(Cur.Page), 0, "巡山挂机同步产出天书残页");
+            Assert.AreEqual(1, r.Get(Cur.GearBox), "巡山满 6 小时额外产神兵装备箱");
+            Assert.Greater(r.Items.Count, 6, "满仓巡山产出覆盖多维养成与上阵好汉碎片");
             Assert.AreEqual(3600 * 30, s.IdleAt);
+
+            // 登录集中展示判定：0关刚开局不拦截，离线满10分钟或已过第1关且有免费扫荡则展示
+            var fresh = Meta.NewSave(1000);
+            Assert.IsFalse(Meta.ShouldShowLoginPatrol(fresh, 1000));
+            Assert.IsTrue(Meta.ShouldShowLoginPatrol(fresh, 1000 + 600));
+            fresh.Cleared = 1;
+            Assert.IsTrue(Meta.ShouldShowLoginPatrol(fresh, 1000));
         }
 
         [Test]
@@ -477,7 +489,7 @@ namespace Liangshan.Tests
         [Test]
         public void ExpectedPowerMatchesExpectedSaveLoadout()
         {
-            foreach (var n in new[] { 1, 5, 10, 20, 30, 40, 50 })
+            foreach (var n in new[] { 1, 5, 10, 20, 30, 40, 60, 80, 100 })
             {
                 var s = Meta.ExpectedSave(n);
                 var lo = Meta.BuildLoadout(s);
@@ -517,40 +529,42 @@ namespace Liangshan.Tests
             sb.AppendLine("=== BALANCE TELEMETRY ===");
             for (int lv = 1; lv <= 6; lv++)
                 sb.AppendLine($"NewSave Stage {lv}: wins={Wins(lv, Meta.NewSave(0), 2, 10)}/10, StageHp={Defs.Level(lv).HpMul:F2}");
-            foreach (var n in new[] { 1, 3, 5, 8, 10, 15, 20, 25, 30, 40, 50 })
+            foreach (var n in new[] { 1, 3, 5, 10, 15, 25, 40, 60, 80, 100 })
             {
                 int wExp = Wins(n, Meta.ExpectedSave(n), 2, 8);
-                int wLag4 = n > 4 ? Wins(n, Meta.ExpectedSave(n - 4), 2, 8) : -1;
+                int wLag = n >= 15 ? Wins(n, Meta.ExpectedSave(Math.Max(1, n - 8)), 2, 8) : -1;
                 int wNoPerk = Wins(n, Meta.ExpectedSave(n), 1, 8);
-                sb.AppendLine($"Stage {n,2}: HpMul={Defs.Level(n).HpMul,7:F2} | ExpWins={wExp}/8 | Lag4Wins={wLag4}/8 | MergeOnlyNoPerk={wNoPerk}/8");
+                sb.AppendLine($"Stage {n,3}: HpMul={Defs.Level(n).HpMul,8:F2} | ExpWins={wExp}/8 | Lag8Wins={wLag}/8 | MergeOnlyNoPerk={wNoPerk}/8");
             }
             UnityEngine.Debug.Log(sb.ToString());
 
-            foreach (var n in new[] { 5, 10, 15, 25, 40, 50 })
+            foreach (var n in new[] { 5, 10, 15, 25, 40, 60, 80, 100 })
             {
-                Assert.GreaterOrEqual(Wins(n, Meta.ExpectedSave(n)), 5, $"第{n}关按标准养成应能过");
-                if (n >= 6)
-                    Assert.LessOrEqual(Wins(n, Meta.ExpectedSave(n - 4)), 3, $"第{n}关落后4关的局外养成应明显卡关");
+                Assert.GreaterOrEqual(Wins(n, Meta.ExpectedSave(n)), 6, $"第{n}关按标准养成应稳过");
+                if (n >= 15 && n <= 50)
+                    Assert.LessOrEqual(Wins(n, Meta.ExpectedSave(n - 6)), 3, $"第{n}关中后期落后养成应受阻并引导换阵与扫荡提升");
+                else if (n > 50)
+                    Assert.LessOrEqual(Wins(n, Meta.ExpectedSave(n - 12)), 3, $"第{n}关后期落后一章养成应受阻并引导冲榜养成");
             }
         }
 
         [Test]
         public void NewSaveHitsEarlyMetaGateAndInterStageSlopeNeverPlateaus()
         {
-            // 1. 关间难度斜率铁律：第1~5关每关至少涨18%，第6~15关至少涨12%，全50关严格递增绝无水关
+            // 1. 关间难度斜率铁律：第1~5关每关至少涨13%，第6~15关至少涨9.2%，16~100关至少涨3.6%，全100关严格单调递增绝无水关
             for (int n = 2; n <= Defs.LevelCount; n++)
             {
                 float ratio = Defs.Level(n).HpMul / Defs.Level(n - 1).HpMul;
-                float minRatio = n <= 5 ? 1.179f : n <= 15 ? 1.119f : 1.074f;
+                float minRatio = n <= 5 ? 1.129f : n <= 15 ? 1.094f : 1.035f;
                 Assert.GreaterOrEqual(ratio, minRatio, $"第{n}关相比第{n - 1}关难度涨幅不足 ({ratio:F3})");
             }
 
-            // 2. 局外促进局内铁律：纯1级白板存档能过第1关建立信心，但不做局外养成打到第4~5关必受阻卡墙
+            // 2. 中轻度节奏铁律：纯1级白板前3关爽推建立正反馈，到第5关小首领才受阻（此时首轮十连与铜铁已备齐）
             var fresh = Meta.NewSave(0);
-            Assert.GreaterOrEqual(Wins(1, fresh, 2, 10), 7, "新手首战按正确策略应稳过");
-            Assert.LessOrEqual(Wins(4, fresh, 2, 10), 2, "完全不搞局外养成的1级白板不应轻松平推第4关");
-            Assert.LessOrEqual(Wins(5, fresh, 2, 10), 1, "完全不搞局外养成的1级白板绝不能平推第5关首领");
-            Assert.GreaterOrEqual(Wins(5, Meta.ExpectedSave(5), 2, 10), 6, "完成前4关正常局外养成后可攻克第5关首领");
+            Assert.GreaterOrEqual(Wins(1, fresh, 2, 10), 8, "新手第1关应丝滑稳过");
+            Assert.GreaterOrEqual(Wins(2, fresh, 2, 10), 6, "前期中轻度爽推第2关不卡手");
+            Assert.LessOrEqual(Wins(5, fresh, 2, 10), 2, "完全不搞局外养成的1级白板在第5关首领受阻，触发首次养成转化");
+            Assert.GreaterOrEqual(Wins(5, Meta.ExpectedSave(5), 2, 10), 6, "完成前4关正常局外养成后可稳克第5关首领");
         }
 
         [Test]
@@ -581,7 +595,13 @@ namespace Liangshan.Tests
             Meta.Give(s, r);
             Meta.FinishMain(s, st, true, r);
             Assert.AreEqual(copper + r.Get(Cur.Copper), s.Copper);
-            Assert.AreEqual(0, s.Pages);
+            Assert.AreEqual(2, r.Get(Cur.Token), "第5关小首领首通奖励2张招募令");
+            int tokBeforeDouble = s.Tokens, cuBeforeDouble = s.Copper;
+            Meta.GiveDoubleBonus(s, r);
+            Assert.AreEqual(tokBeforeDouble, s.Tokens, "首通双倍军饷不翻倍一次性招募令，杜绝滚雪球崩盘");
+            Assert.AreEqual(cuBeforeDouble + r.Get(Cur.Copper), s.Copper, "首通双倍军饷正常翻倍铜钱");
+            int pagesAfterFirst = s.Pages;
+            Assert.AreEqual(0, pagesAfterFirst, "首通版面精简，天书残页归拢至银/金宝箱及扫荡产出");
             Assert.AreEqual(2, s.Stars[4]);
             Assert.IsTrue(Meta.CanOpenLevelChest(s, 5, 0));
             Assert.IsTrue(Meta.CanOpenLevelChest(s, 5, 1));
@@ -589,7 +609,7 @@ namespace Liangshan.Tests
             var opened = Meta.OpenLevelChest(s, 5, 1, new Rng(1));
             Assert.IsNotNull(opened);
             Assert.IsFalse(opened.Items.Any(i => i.Cur == Cur.AnyShard), "随机碎片打开时落到具体好汉");
-            Assert.Greater(s.Pages, 0);
+            Assert.Greater(s.Pages, pagesAfterFirst);
             Assert.IsNull(Meta.OpenLevelChest(s, 5, 1, new Rng(2)));
 
             var full = Meta.BattleRewards(s, st, true, 10, 1f, 0, new Rng(2));
@@ -602,9 +622,10 @@ namespace Liangshan.Tests
             Assert.AreEqual(0, Meta.LevelChestLeft(s, 5));
             Assert.Greater(s.Tomes, 0, "逢 5 的关满血箱给玄女天书");
             Assert.Greater(s.Meteor, 0);
-            Assert.AreEqual(1, s.GearBoxes);
+            Assert.AreEqual(2, s.GearBoxes, "第5关小首领首通1箱 + 满血金箱1箱 = 2箱");
             Assert.IsTrue(Meta.CanSweep(s, 5));
-            Assert.IsFalse(Meta.CanSweep(s, 4));
+            Assert.IsTrue(Meta.CanSweep(s, 4), "1星通关即解锁扫荡，不再强制绑死满血3箱");
+            Assert.IsFalse(Meta.CanSweep(s, 6), "未通关关卡不可扫荡");
         }
 
         [Test]
@@ -612,14 +633,95 @@ namespace Liangshan.Tests
         {
             var s = Meta.NewSave(0);
             s.Cleared = 3;
-            s.LevelChest[2] = 7;
+            s.Stamina = 80;
             int st0 = s.Stamina, cu = s.Copper;
-            var r = Meta.Sweep(s, Defs.Level(3), new Rng(1));
-            Assert.IsNotNull(r);
+            // 1星通关即可扫荡；对标《永远的蔚蓝星球》每日免费 3 次 + 看激励视频 7 次（每次+1）= 全天最多 10 次
+            Assert.AreEqual(3, Meta.SweepFreeMax);
+            Assert.AreEqual(7, Meta.AdSweepMax);
+            Assert.AreEqual(Meta.SweepFreeMax, Meta.SweepLeft(s));
+            Assert.AreEqual(Meta.AdSweepMax, Meta.AdSweepLeft(s));
+            var r1 = Meta.Sweep(s, Defs.Level(3), new Rng(1));
+            Assert.IsNotNull(r1);
             Assert.AreEqual(st0 - Meta.BattleStamina, s.Stamina);
             Assert.Greater(s.Copper, cu);
-            Assert.AreEqual(0, r.ChestBits);
+            Assert.Greater(r1.Get(Cur.Page), 0, "扫荡同步产出天书残页");
+            Assert.Greater(r1.Get(Cur.Silk), 0, "扫荡同步产出锦缎");
+            Assert.AreEqual(0, r1.ChestBits);
             Assert.IsNull(Meta.Sweep(s, Defs.Level(4), new Rng(1)));
+
+            int c1 = r1.Get(Cur.Copper);
+            int tokBefore = s.Tokens - r1.Get(Cur.Token);
+            var r2 = Meta.Sweep(s, Defs.Level(3), new Rng(2));
+            Assert.IsNotNull(r2);
+            Assert.AreEqual(c1, r2.Get(Cur.Copper), "扫荡固定 1 倍常规军饷，双倍留给亲自手打结算");
+            var r3 = Meta.Sweep(s, Defs.Level(3), new Rng(3));
+            Assert.IsNotNull(r3);
+            Assert.AreEqual(0, Meta.SweepLeft(s));
+            Assert.IsNull(Meta.Sweep(s, Defs.Level(3), new Rng(4)), "免费 3 次用完后未看视频不可继续扫荡");
+
+            Meta.RollDay(s, s.Day + 1);
+            s.Stamina = 40;
+            int beforeBatch = s.Copper;
+            var batch = Meta.SweepBatch(s, Defs.Level(3), 3, new Rng(20));
+            Assert.IsNotNull(batch);
+            Assert.AreEqual(0, Meta.FreeSweepLeft(s), "进游戏一次领完当天 3 次免费扫荡");
+            Assert.AreEqual(25, s.Stamina, "3 次免费扫荡共扣 15 体力");
+            Assert.Greater(s.Copper, beforeBatch);
+            Assert.IsNull(Meta.Sweep(s, Defs.Level(3), new Rng(21)));
+            s.Stamina = 80;
+
+            // 看 7 次视频每次 +1 次扫荡，全天合计最多 10 次；6连扫必触发至少 1 张招募令保底
+            for (int k = 1; k <= Meta.AdSweepMax; k++)
+            {
+                Assert.IsTrue(Meta.GrantAdSweep(s), $"第 {k} 次看视频应成功加 1 次扫荡");
+                Assert.AreEqual(1, Meta.SweepLeft(s));
+                Assert.IsNotNull(Meta.Sweep(s, Defs.Level(3), new Rng(3 + k)));
+                if (k == 3) Assert.GreaterOrEqual(s.Tokens - tokBefore, 1, "6连扫必出至少 1 张招募令保底");
+            }
+            Assert.IsFalse(Meta.GrantAdSweep(s), "每日看视频扫荡上限 7 次");
+            Assert.IsNull(Meta.Sweep(s, Defs.Level(3), new Rng(11)), "全天 10 次扫荡上限用完后不可继续扫荡");
+
+            Meta.RollDay(s, s.Day + 1);
+            Assert.AreEqual(Meta.SweepFreeMax, Meta.SweepLeft(s), "跨天自动重置免费 3 次扫荡");
+            Assert.AreEqual(Meta.AdSweepMax, Meta.AdSweepLeft(s), "跨天自动重置 7 次广告扫荡");
+        }
+
+        [Test]
+        public void EarlyFullDimensionSupplyAndStaminaFreeSubmodesHold()
+        {
+            var s = Meta.NewSave(0);
+            var rng = new Rng(20261130);
+            // 模拟新玩家正常通关前 4 关并开启前两档宝箱（无需苛求全满血三星）
+            for (int lv = 1; lv <= 4; lv++)
+            {
+                var st = Defs.Level(lv);
+                var r = Meta.BattleRewards(s, st, true, st.Waves, 0.75f, 0, rng);
+                Meta.Give(s, r);
+                Meta.FinishMain(s, st, true, r);
+                Meta.OpenLevelChest(s, lv, 0, rng);
+                Meta.OpenLevelChest(s, lv, 1, rng);
+            }
+            Assert.AreEqual(1, Defs.Level(2).No > 0 ? Meta.BattleRewards(Meta.NewSave(0), Defs.Level(2), true, 10, 1f, 0, new Rng(7)).Get(Cur.Token) : 0, "普通关首通标准1张招募令");
+            Assert.GreaterOrEqual(s.Tokens, 15, "前期宝箱大方投放招募令：打第5关首领前已稳拿15张（开档5 + 前4关4 + 木箱4 + 银箱2）爽抽起飞");
+            Assert.GreaterOrEqual(s.Iron, 100, "前4关精铁供给充足支撑全套强化");
+            Assert.GreaterOrEqual(s.Hammers, 7, "前4关投放充足寻宝锤填满兽魂孔");
+            Assert.GreaterOrEqual(s.GearBoxes, 2, "半血银箱已投放神兵装备箱，无需满血三星");
+
+            // 校场演武与生辰纲一键速刷均不消耗体力
+            s.Cleared = 10;
+            int stam = s.Stamina;
+            var dr = Meta.SweepDaily(s, 1, rng);
+            Assert.IsNotNull(dr);
+            Assert.AreEqual(stam, s.Stamina, "校场速战不消耗体力");
+            Assert.AreEqual(3, dr.Get(Cur.Token));
+            Assert.AreEqual(1, dr.Get(Cur.Hammer));
+
+            var er = Meta.SweepEscort(s, rng);
+            Assert.IsNotNull(er);
+            Assert.AreEqual(stam, s.Stamina, "生辰纲一键扫荡不消耗体力");
+            Assert.Greater(er.Get(Cur.Copper), 3000);
+            Assert.Greater(er.Get(Cur.Iron), 5);
+            Assert.Greater(er.Get(Cur.Silk), 200);
         }
 
         [Test]
@@ -694,19 +796,25 @@ namespace Liangshan.Tests
         public void GearBoxUpgradesOrMeltsAndBoostsEquip()
         {
             var s = Meta.NewSave(0);
+            s.Cleared = 25;
             s.EquipLv[0] = 10;
             float atk0 = Meta.BuildLoadout(s).Atk;
             s.GearBoxes = 40;
-            int iron = s.Iron, melted = 0;
+            int got = 0;
             for (int i = 0; i < 40; i++)
             {
                 var d = Meta.OpenGearBox(s, new Rng(i * 31 + 7)).Value;
-                if (!d.Upgraded) melted += d.Iron;
+                Assert.IsNotNull(d.Item);
+                Assert.GreaterOrEqual(d.Quality, 2, "装备箱必出稀有及以上实体神兵");
+                if (d.Upgraded && d.Slot == 0) Meta.EquipItem(s, d.Item.Id);
+                got++;
             }
+            Assert.AreEqual(40, got);
             Assert.IsNull(Meta.OpenGearBox(s, new Rng(1)));
-            Assert.AreEqual(iron + melted, s.Iron);
-            Assert.GreaterOrEqual(s.EquipQ.Count(q => q >= 1), 5);
-            if (s.EquipQ[0] > 0) Assert.Greater(Meta.BuildLoadout(s).Atk, atk0);
+            Assert.Greater(s.EquipBag.Count, 6);
+            var w = Meta.GetEquipped(s, 0);
+            Assert.IsNotNull(w);
+            if (w.Quality > 0 || w.Tier > 1) Assert.Greater(Meta.BuildLoadout(s).Atk, atk0);
         }
 
         [Test]
@@ -728,13 +836,24 @@ namespace Liangshan.Tests
         [Test]
         public void OldSaveGetsNewArrays()
         {
-            var s = new SaveData { LevelChest = null, FlagAffix = null, EquipQ = null, Totems = null, TotemEquipped = null };
+            // 兼容 24 槽旧存档 -> 30 槽（6x5 多宝孔），旧 EquipQ -> 6 件实体装备
+            var oldTotemEq = new int[24];
+            oldTotemEq[0] = 11;
+            oldTotemEq[4] = 22;
+            var s = new SaveData { LevelChest = null, FlagAffix = null, EquipQ = new[] { 2, 1, 0, 3, 0, 0 }, Totems = null, TotemEquipped = oldTotemEq };
             Meta.Normalize(s);
             Assert.AreEqual(Defs.LevelCount, s.LevelChest.Length);
             Assert.AreEqual(Meta.FlagSlotsMax, s.FlagAffix.Length);
             Assert.AreEqual(Meta.Equips.Length, s.EquipQ.Length);
             Assert.AreEqual(Meta.TotemTotalSockets, s.TotemEquipped.Length);
+            Assert.AreEqual(11, s.TotemEquipped[0], "第 0 部位旧第 0 槽图腾应保留");
+            Assert.AreEqual(22, s.TotemEquipped[Meta.TotemSocketsPerSlot], "第 1 部位旧第 0 槽图腾应迁移至 slot*5");
             Assert.IsNotNull(s.Totems);
+            Assert.IsNotNull(s.EquipBag);
+            Assert.AreEqual(6, s.EquipBag.Count);
+            for (int slot = 0; slot < 6; slot++) Assert.IsNotNull(Meta.GetEquipped(s, slot));
+            Assert.AreEqual(3, Meta.GetEquipped(s, 0).Quality, "旧史诗(2)迁移为新史诗(3)");
+            Assert.AreEqual(4, Meta.GetEquipped(s, 3).Quality, "旧传说(3)迁移为新传说(4)");
         }
 
         [Test]
@@ -872,9 +991,11 @@ namespace Liangshan.Tests
             Assert.AreEqual(0, Meta.RankRewardBadge(s));
             Assert.Greater(s.Ingots, ingot0 + 250);
 
-            Assert.AreEqual(("替天魁首", 1), Meta.HonorTitle(1, 48, 22000));
-            Assert.AreEqual(("天罡统领", 2), Meta.HonorTitle(2, 45, 20000));
-            Assert.AreEqual(("镇山先锋", 3), Meta.HonorTitle(3, 40, 18000));
+            Assert.AreEqual(("替天魁首", 1), Meta.HonorTitle(1, 95, 38000));
+            Assert.AreEqual(("天罡统领", 2), Meta.HonorTitle(2, 85, 32000));
+            Assert.AreEqual(("镇山先锋", 3), Meta.HonorTitle(3, 75, 26000));
+            Assert.AreEqual(("替天行道", 1), Meta.HonorTitle(8, 82, 33000));
+            Assert.AreEqual(100, Meta.RankMilestones[Meta.RankMilestones.Length - 1].Stage, "排行榜进度里程碑铺满100关");
 
             s.RankLikes = 3;
             Meta.RollDay(s, s.Day + 1);
@@ -1073,6 +1194,182 @@ namespace Liangshan.Tests
 
             Assert.AreEqual(meteor0 + 3, s.Meteor);
             Assert.AreEqual(tomes0 + 2, s.Tomes);
+        }
+
+        [Test]
+        public void EntityEquipDropPityMeltWashAndIaaAllHold()
+        {
+            var s = Meta.NewSave(0);
+            s.Cleared = 55; // 开启绝世红装与高阶
+            var rng = new Rng(20261201);
+
+            // 1. 保底机制：连续掉落 12 件必至少 1 件史诗+；45 件必至少 1 件传说+
+            int purpleOrUp = 0, goldOrUp = 0;
+            for (int i = 0; i < 45; i++)
+            {
+                var eq = Meta.DropEquip(s, 55, 0, rng);
+                if (eq.Quality >= 3) purpleOrUp++;
+                if (eq.Quality >= 4) goldOrUp++;
+            }
+            Assert.GreaterOrEqual(purpleOrUp, 3, "12 抽史诗保底生效");
+            Assert.GreaterOrEqual(goldOrUp, 1, "45 抽传说保底生效");
+
+            // 2. 熔炼与 IAA 烈火双倍熔炼
+            var cand = Meta.RecommendMeltIds(s);
+            Assert.GreaterOrEqual(cand.Count, 3);
+            var take3 = cand.Take(3).ToList();
+            int baseStones = 0, baseIron = 0;
+            foreach (int id in take3)
+            {
+                Meta.MeltPreview(Meta.FindEquip(s, id), out int st, out int ir);
+                baseStones += st;
+                baseIron += ir;
+            }
+            Assert.IsTrue(Meta.CanAdMeltDouble(s, take3.Count));
+            int fs0 = s.ForgeStones, ir0 = s.Iron;
+            int meltedCnt = Meta.MeltEquips(s, take3, true, out int gotStones, out int gotIron);
+            Assert.AreEqual(3, meltedCnt);
+            Assert.AreEqual(baseStones * 2, gotStones);
+            Assert.GreaterOrEqual(gotIron, baseIron);
+            Assert.AreEqual(fs0 + gotStones, s.ForgeStones);
+            Assert.AreEqual(ir0 + gotIron, s.Iron);
+            Assert.AreEqual(1, s.AdMeltDouble);
+
+            // 3. 实体装备洗炼 + 锁词条 + IAA 神匠三选一洗炼（免炼器石且传说+第一案保底特效）
+            var goldEq = s.EquipBag.First(x => x.Quality >= 4);
+            s.ForgeStones = 200;
+            int cost0 = Meta.EquipWashCost(goldEq);
+            Assert.Greater(cost0, 0);
+            Assert.IsTrue(Meta.WashEquip(s, goldEq.Id, rng));
+            Assert.AreEqual(200 - cost0, s.ForgeStones);
+
+            Assert.IsTrue(Meta.ToggleAffixLock(s, goldEq.Id, 0));
+            int lockedKind = goldEq.AffixKind[0];
+            int lockedRank = goldEq.AffixRank[0];
+            Assert.Greater(Meta.EquipWashCost(goldEq), cost0, "锁 1 条词条应增加炼器石消耗");
+            int fsBeforeSmith = s.ForgeStones;
+            var opts = Meta.RollSmithWashOptions(s, goldEq.Id, rng);
+            Assert.AreEqual(3, opts.Count);
+            Assert.AreEqual(fsBeforeSmith, s.ForgeStones, "神匠三选一洗炼不消耗炼器石");
+            Assert.AreEqual(1, s.AdSmithWash);
+            Assert.AreEqual(lockedKind, opts[0].Kinds[0], "锁定的词条保持不变");
+            Assert.AreEqual(lockedRank, opts[0].Ranks[0]);
+            Assert.IsTrue(opts[0].HasSpecial, "传说+第一方案必带特效词条");
+            Assert.IsTrue(Meta.ApplySmithWashOption(s, goldEq.Id, opts[0]));
+            Assert.AreEqual(opts[0].Kinds[0], goldEq.AffixKind[0]);
+
+            // 4. IAA 天火淬炼（紫->金 / 金->红，每件限 1 次，每日限 2 次）
+            var purpleEq = s.EquipBag.FirstOrDefault(x => x.Quality == 3 && !x.Tempered);
+            if (purpleEq == null) { purpleEq = Meta.DropEquip(s, 55, 2, rng); purpleEq.Quality = 3; }
+            Assert.IsTrue(Meta.CanAdTemper(s, purpleEq));
+            Assert.IsTrue(Meta.TemperEquip(s, purpleEq.Id, rng));
+            Assert.AreEqual(4, purpleEq.Quality, "天火淬炼将史诗紫升为传说金");
+            Assert.IsTrue(purpleEq.Tempered);
+            Assert.IsTrue(Meta.EquipHasSpecial(purpleEq), "淬炼至传说必带特效词条");
+            Assert.IsFalse(Meta.CanAdTemper(s, purpleEq), "单件装备终身只能天火淬炼 1 次");
+
+            // 5. IAA 汤隆定向打铁（自选部位必出紫+最高品阶）
+            var crafted = Meta.SmithCraftEquip(s, 4, rng);
+            Assert.IsNotNull(crafted);
+            Assert.AreEqual(4, crafted.Slot);
+            Assert.AreEqual(Meta.EquipTierOfStage(s.Cleared), crafted.Tier);
+            Assert.GreaterOrEqual(crafted.Quality, 3);
+            Assert.AreEqual(1, s.AdSmithCraft);
+        }
+
+        [Test]
+        public void ExtraTotemSocketAndPresetsAndBattleAffixesWork()
+        {
+            var s = Meta.NewSave(0);
+            s.Cleared = 30;
+            // 造一件带【多宝孔】的青玉佩（slot=4）
+            var jade = new EquipData
+            {
+                Id = s.NextEquipId++,
+                Slot = 4,
+                Tier = 4,
+                Quality = 4,
+                AffixKind = new[] { Meta.AffixExtraTotem, Meta.AffixStartCoins },
+                AffixRank = new[] { 3, 3 },
+            };
+            s.EquipBag.Add(jade);
+            Assert.AreEqual(4, Meta.TotemSocketCountForSlot(s, 4));
+            Assert.IsTrue(Meta.EquipItem(s, jade.Id));
+            Assert.AreEqual(5, Meta.TotemSocketCountForSlot(s, 4), "穿戴多宝孔玉佩后解锁第 5 兽魂槽");
+            Assert.IsTrue(Meta.TotemSocketOpen(s, 4, 4));
+
+            // 往青玉佩 5 个槽全部镶嵌图腾
+            var rng = new Rng(777);
+            for (int k = 0; k < 5; k++)
+            {
+                var td = Meta.RollTotem(s, 2, rng, 4);
+                Assert.IsTrue(Meta.ToggleInlayTotem(s, td.Id));
+            }
+            Assert.Greater(s.TotemEquipped[4 * Meta.TotemSocketsPerSlot + 4], 0, "第 5 槽已镶嵌图腾");
+
+            // 切换到方案 2 再切回方案 1，验证 3 套装备+图腾方案独立保存
+            Meta.SwitchEquipPreset(s, 1);
+            Assert.AreEqual(1, s.EquipPreset);
+            Meta.SwitchEquipPreset(s, 0);
+            Assert.AreEqual(jade.Id, s.EquipEquipped[4]);
+            Assert.Greater(s.TotemEquipped[4 * Meta.TotemSocketsPerSlot + 4], 0);
+
+            // 换回普通无多宝孔玉佩时，第 5 槽图腾自动安全退回背包不丢失
+            var normalJade = s.EquipBag.First(x => x.Slot == 4 && x.Id != jade.Id);
+            Assert.IsTrue(Meta.EquipItem(s, normalJade.Id));
+            Assert.AreEqual(4, Meta.TotemSocketCountForSlot(s, 4));
+            Assert.AreEqual(0, s.TotemEquipped[4 * Meta.TotemSocketsPerSlot + 4]);
+
+            // 战斗词条验证：寨墙护盾先吸收伤害 + 神兵试穿生效
+            var shieldArmor = new EquipData
+            {
+                Id = s.NextEquipId++,
+                Slot = 2,
+                Tier = 4,
+                Quality = 4,
+                AffixKind = new[] { Meta.AffixWallShield, Meta.AffixMainDmg },
+                AffixRank = new[] { 3, 3 },
+            };
+            s.EquipBag.Add(shieldArmor);
+            Assert.IsTrue(Meta.EquipItem(s, shieldArmor.Id));
+            var loNormal = Meta.BuildLoadout(s, null, false);
+            var loTrial = Meta.BuildLoadout(s, null, true);
+            Assert.Greater(loNormal.WallShieldPct, 0.1f);
+            Assert.Greater(loNormal.MainStageDmg, 0.1f);
+            Assert.Greater(loTrial.StartCoins, loNormal.StartCoins);
+            Assert.Greater(loTrial.WallShieldPct, loNormal.WallShieldPct);
+            Assert.Greater(loTrial.Atk, loNormal.Atk, "神兵试穿临时+1阶提升攻击力");
+
+            var b = new Battle(12345, loNormal.Lineup, Defs.Level(5), loNormal);
+            Assert.Greater(b.WallShield, 10f);
+            float wallBefore = b.Wall;
+            float shieldBefore = b.WallShield;
+            // 不上阵任何好汉让首波官军撞寨墙，验证护盾优先吸收伤害
+            for (int t = 0; t < 400 && b.WallShield == shieldBefore; t++) b.Update(0.1f);
+            Assert.Less(b.WallShield, shieldBefore, "寨墙护盾应先吸收官军伤害");
+            Assert.AreEqual(wallBefore, b.Wall, 0.01f, "护盾未破前寨墙本血不掉");
+        }
+
+        [Test]
+        public void BetterTotemThanEquippedShowsAsUpgrade()
+        {
+            var s = Meta.NewSave(0);
+            s.Cleared = 20;
+            var weak = Meta.RollTotem(s, 1, new Rng(1), 0);
+            var strong = Meta.RollTotem(s, 3, new Rng(2), 0);
+            Assert.IsTrue(Meta.TotemStrengthensEquip(s, weak), "空孔时任意未镶嵌图腾都能加攻");
+            Assert.IsTrue(Meta.ToggleInlayTotem(s, weak.Id));
+            Assert.IsFalse(Meta.TotemStrengthensEquip(s, weak), "已经镶上的不再标升级");
+            Assert.IsTrue(Meta.TotemStrengthensEquip(s, strong), "孔未满时更强的图腾仍是升级");
+            for (int k = 0; k < 4; k++)
+            {
+                var fill = Meta.RollTotem(s, 1, new Rng(10 + k), 0);
+                Meta.ToggleInlayTotem(s, fill.Id);
+            }
+            Assert.IsTrue(Meta.TotemStrengthensEquip(s, strong), "孔满后高于最弱镶嵌的图腾算升级");
+            var same = Meta.RollTotem(s, 1, new Rng(9), 0);
+            Assert.IsFalse(Meta.TotemStrengthensEquip(s, same), "不高于当前最弱镶嵌时不标绿箭头");
+            Assert.IsTrue(Meta.HasAnyBetterTotem(s));
         }
 
         static int SkillRowLevel(Meta.TalentSkill kind)

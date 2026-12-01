@@ -195,7 +195,8 @@ namespace Liangshan.Sim
         }
 
         public void FlushHeldCoins() => HeldCoins = 0;
-        public float Wall, WallMax;
+        public float Wall, WallMax, WallShield, WallShieldMax;
+        readonly float _mainStageDmg;
         /// <summary>Summons 只算花钱召唤（定价用）；Recruited 含老虎机送的（扩格用）。</summary>
         public int Summons, Recruited, Enhances, Kills;
         public int Wave;
@@ -232,6 +233,8 @@ namespace Liangshan.Sim
             Stage = stage ?? Defs.Levels[0];
             Coins = Stage.StartCoins + Lo.StartCoins;
             Wall = WallMax = Stage.WallHp * Lo.WallMul;
+            WallShield = WallShieldMax = WallMax * Lo.WallShieldPct;
+            _mainStageDmg = Stage.Mode == StageMode.Main ? Lo.MainStageDmg : 0f;
             _roleSynergy = Defs.RoleSynergyBonus(lineup);
             foreach (var bd in Defs.ActiveBonds(lineup))
             {
@@ -1526,6 +1529,17 @@ namespace Liangshan.Sim
         void HitWall(float dmg, V2 pos)
         {
             dmg *= 1f - Lo.WallResist;
+            if (WallShield > 0f)
+            {
+                float absorb = Math.Min(WallShield, dmg);
+                WallShield -= absorb;
+                dmg -= absorb;
+                if (dmg <= 0.01f)
+                {
+                    Events.Add(new BattleEvent { Type = Ev.WallHit, Pos = pos, Value = 0 });
+                    return;
+                }
+            }
             Wall -= dmg;
             Events.Add(new BattleEvent { Type = Ev.WallHit, Pos = pos, Value = (int)dmg });
             if (Wall > 0 && WallMax > 0)
@@ -1610,7 +1624,7 @@ namespace Liangshan.Sim
         public float HeroDmgMul(HeroId h)
         {
             var d = Defs.Hero(h);
-            float m = Lo.Atk * Lo.HeroDmg[(int)h] * Lo.RoleDmg[(int)d.Kind] * Lo.DmgMul;
+            float m = Lo.Atk * Lo.HeroDmg[(int)h] * Lo.RoleDmg[(int)d.Kind] * (Lo.DmgMul + _mainStageDmg);
             if (InLineup(h)) m *= 1f + _roleSynergy + _bondRoleDmg[(int)d.Kind];
             m *= Math.Max(0.3f, 1f + Stat(h, Eff.Dmg)) * (1f + DmgAura);
             if (_awakened[(int)h]) m *= 1f + Defs.AwakenDmgBonus;
@@ -3409,6 +3423,8 @@ namespace Liangshan.Sim
                 int leadBase = (int)Math.Round(340f * eco.BigKillCoinMul * (1f + CoinAura));
                 if (leadBase > coin) coin = leadBase;
             }
+            if (e.Def.Rank == EnemyRank.Elite && Lo.EliteCoinBonus > 0f)
+                coin = (int)Math.Round(coin * (1f + Lo.EliteCoinBonus));
             Coins += coin;
             CoinsFromKills += coin;
             Events.Add(new BattleEvent { Type = Ev.Kill, Pos = e.Pos, Value = coin, EnemyId = e.Id, Hero = h });
@@ -3447,7 +3463,7 @@ namespace Liangshan.Sim
 
         // ---------------- 寨主技能 ----------------
 
-        public float LordPower => Lo.Atk * Lo.LordPct * Lo.LordMul * Lo.DmgMul;
+        public float LordPower => Lo.Atk * Lo.LordPct * Lo.LordMul * (Lo.DmgMul + _mainStageDmg);
         /// <summary>天书连斩时每道剑气间隔秒数。</summary>
         public const float LordHitGap = 0.45f;
 

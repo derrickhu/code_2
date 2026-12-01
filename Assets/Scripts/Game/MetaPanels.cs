@@ -521,27 +521,86 @@ namespace Liangshan
         {
             float before = Meta.TeamPower(S);
             var d = Meta.OpenGearBox(S, new Rng(Environment.TickCount));
-            if (d == null) { Ui.Toast("没有装备箱：主线关卡满血宝箱获得", 200); return; }
+            if (d == null) { Ui.Toast("没有装备箱：主线满血宝箱 / 巡山 / 活跃获得", 200); return; }
             Save();
             var g = d.Value;
+            var eq = g.Item;
             var e = Meta.Equips[g.Slot];
-            Modal(layer, "gearbox", "开启装备箱", new Vector2(860, 820), out var p, Pal.Hex("3A6A9A"));
-            Ui.Box(p, new Vector2(360, 360), new Vector2(0, 170), QualityColor(g.Quality).A(0.5f), Art.SoftDot);
-            Slot(p, QualitySlot(g.Quality), 230, new Vector2(0, 170));
-            var ic = Ui.Icon(p, e.Icon, 162, new Vector2(0, 172));
+            var qc = EquipQualColor(g.Quality);
+            Modal(layer, "gearbox", "开启神兵装备箱", new Vector2(900, 960), out var p, EquipQualBanner(g.Quality));
+            Ui.Box(p, new Vector2(340, 340), new Vector2(0, 240), qc.A(0.48f), Art.SoftDot);
+            Slot(p, EquipQualSlot(g.Quality), 210, new Vector2(0, 240));
+            var ic = Ui.Icon(p, e.Icon, 148, new Vector2(0, 242));
+            if (eq != null && Meta.EquipHasSpecial(eq))
+                Ui.Icon(p, "ic_special_seal", 56, new Vector2(-74, 314));
             Tween.Pop(ic.transform, 0.4f, 0.1f);
-            var qc = QualityColor(g.Quality);
-            Ui.Outlined(p, $"{Meta.QualityName[g.Quality]} · {e.Name}", 46, qc, new Vector2(0, 0), new Vector2(700, 60), Pal.Ink, 3f);
-            Ui.Label(p, g.Upgraded ? $"已换上！{e.Name}属性 +{Meta.QualityBonus[g.Quality] * 100:0}%" : $"不如身上的{Meta.QualityName[S.EquipQ[g.Slot]]}{e.Name}，熔成精铁 ×{g.Iron}",
-                30, Pal.Ink, new Vector2(0, -70), new Vector2(780, 50), TextAnchor.MiddleCenter, Fonts.Heavy);
-            Ui.Label(p, "品质：精良 +15% · 史诗 +30% · 传说 +50%（乘在强化属性上）", 22, Pal.SubInk, new Vector2(0, -130), new Vector2(780, 36));
+
+            Ui.Outlined(p, $"{Meta.EquipLevelOfTier(g.Tier)}级 {Meta.EquipQualityNames[g.Quality]}·{e.Name}", 42, qc,
+                new Vector2(0, 96), new Vector2(780, 56), Pal.Ink, 2.8f);
+            Ui.Label(p, g.Upgraded ? "比当前装备更强！可一键穿戴继承强化等级" : "已收入神兵背包，可洗炼词条或熔炼为炼器石",
+                26, g.Upgraded ? Pal.GreenDeep : Pal.SubInk, new Vector2(0, 40), new Vector2(820, 40), TextAnchor.MiddleCenter, Fonts.Heavy);
+
+            // 词条预览卡片
+            var affBox = Ui.Box(p, new Vector2(812, 236), new Vector2(0, -110), Pal.Hex("EFE9DB"), Art.RoundedSmall);
+            if (eq != null && eq.AffixKind != null && eq.AffixKind.Length > 0)
+            {
+                for (int i = 0; i < eq.AffixKind.Length; i++)
+                {
+                    Ui.Label(affBox.transform, "· " + Meta.EquipAffixText(eq.AffixKind[i], eq.AffixRank[i], eq.Slot, true),
+                        25, Pal.Ink, new Vector2(0, 74 - i * 68), new Vector2(760, 54), TextAnchor.MiddleLeft, Fonts.Heavy);
+                }
+            }
+            else
+            {
+                Ui.Label(affBox.transform, "基础神兵（无附加词条，适合穿戴过渡或分解换取炼器石）",
+                    24, Pal.SubInk, Vector2.zero, new Vector2(760, 56), TextAnchor.MiddleCenter, Fonts.Heavy);
+            }
+
+            // 快捷操作行：直接穿戴 + 天火淬炼直达
+            float midY = -284f;
+            if (eq != null && g.Upgraded && !Meta.IsEquipEquipped(S, eq.Id))
+            {
+                bool canTemper = Meta.CanAdTemper(S, eq);
+                Ui.Btn(p, "立即穿戴", new Vector2(canTemper ? 360 : 440, 86), new Vector2(canTemper ? -194 : 0, midY), Pal.Green, () =>
+                {
+                    float p0 = Meta.TeamPower(S);
+                    Meta.EquipItem(S, eq.Id);
+                    Save();
+                    Sfx.Play(Snd.Unlock, 0.9f);
+                    float p1 = Meta.TeamPower(S);
+                    if (p1 > p0) MetaFx.StatUp(layer, "战力", p0, p1);
+                    Close((RectTransform)layer.Find("modal_gearbox"));
+                    changed?.Invoke();
+                }, 32);
+                if (canTemper)
+                {
+                    Ui.Btn(p, "天火淬炼升品", new Vector2(360, 86), new Vector2(194, midY), Pal.Orange, () =>
+                    {
+                        Close((RectTransform)layer.Find("modal_gearbox"));
+                        MetaEquipUi.EquipDetail(layer, eq.Id, changed);
+                    }, 30, "ic_temper");
+                }
+            }
+            else if (eq != null && Meta.CanAdTemper(S, eq))
+            {
+                Ui.Btn(p, "前往天火淬炼升品", new Vector2(440, 86), new Vector2(0, midY), Pal.Orange, () =>
+                {
+                    Close((RectTransform)layer.Find("modal_gearbox"));
+                    MetaEquipUi.EquipDetail(layer, eq.Id, changed);
+                }, 30, "ic_temper");
+            }
+
+            float botY = -396f;
             if (S.GearBoxes > 0)
-                Ui.Btn(p, $"再开一个（{S.GearBoxes}）", new Vector2(400, 110), new Vector2(0, -260), Pal.Gold, () => GearBox(layer, changed), 38, "ic_gearbox");
+            {
+                Ui.Btn(p, "关闭", new Vector2(280, 96), new Vector2(-206, botY), Pal.Slate, () => Close((RectTransform)layer.Find("modal_gearbox")), 34);
+                Ui.Btn(p, $"再开一个（{S.GearBoxes}）", new Vector2(420, 96), new Vector2(166, botY), Pal.Gold, () => GearBox(layer, changed), 34, "ic_gearbox");
+            }
             else if (S.AdGearBox < Meta.AdGearBoxMax)
             {
                 int adLeft = Meta.AdGearBoxMax - S.AdGearBox;
-                Ui.Btn(p, "好的", new Vector2(280, 110), new Vector2(-178, -260), Pal.Azure, () => Close((RectTransform)layer.Find("modal_gearbox")), 40);
-                Ui.Btn(p, $"免费再开 ({adLeft})", new Vector2(340, 110), new Vector2(168, -260), Pal.Green, () =>
+                Ui.Btn(p, "好的", new Vector2(280, 96), new Vector2(-190, botY), Pal.Azure, () => Close((RectTransform)layer.Find("modal_gearbox")), 36);
+                Ui.Btn(p, $"免费再开 ({adLeft})", new Vector2(380, 96), new Vector2(166, botY), Pal.Green, () =>
                 {
                     Ads.Show("gear_box", () =>
                     {
@@ -550,16 +609,12 @@ namespace Liangshan
                         Save();
                         GearBox(layer, changed);
                     });
-                }, 34, "ic_ad");
+                }, 32, "ic_ad");
             }
-            else Ui.Btn(p, "好的", new Vector2(300, 110), new Vector2(0, -260), Pal.Azure, () => Close((RectTransform)layer.Find("modal_gearbox")), 40);
-            Sfx.Play(g.Upgraded ? Snd.Unlock : Snd.Coin);
-            if (g.Upgraded)
-            {
-                MetaFx.Burst(p, new Vector2(0, 170), 14, 320, qc);
-                float after = Meta.TeamPower(S);
-                if (after > before) MetaFx.StatUp(layer, "战力", before, after);
-            }
+            else Ui.Btn(p, "好的", new Vector2(340, 96), new Vector2(0, botY), Pal.Azure, () => Close((RectTransform)layer.Find("modal_gearbox")), 36);
+
+            Sfx.Play(g.Quality >= 3 ? Snd.Unlock : Snd.Coin);
+            if (g.Quality >= 3) MetaFx.Burst(p, new Vector2(0, 240), 14, 320, qc);
             changed?.Invoke();
         }
 

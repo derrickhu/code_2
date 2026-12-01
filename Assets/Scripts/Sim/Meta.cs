@@ -24,6 +24,8 @@ namespace Liangshan.Sim
         public float LordStun, LordBig = 1;
         /// <summary>杏黄旗与兽魂图腾词条：全军伤害、对精英、对首领、前3波、对受控敌军加成；旗技震慑秒数。</summary>
         public float DmgMul = 1, EliteDmg = 1, BossDmg = 1, EarlyWaveDmg, ControlDmg, FlagStun;
+        /// <summary>装备神兵特效：主线增伤、开局寨墙护盾占比、击杀精英赏银加成。</summary>
+        public float MainStageDmg, WallShieldPct, EliteCoinBonus;
         public int StartCoins;
         public readonly List<string> StartPerks = new List<string>();
 
@@ -115,9 +117,10 @@ namespace Liangshan.Sim
         /// <summary>最近一次主线战败的关卡号。援军开局只在这一关还没打过时出现。</summary>
         public int LostStage;
         public int[] WeeklyShardBought = new int[0];
-        /// <summary>排行榜主线进度奖励领取位、今日已点赞次数、玩家自定义名号。</summary>
+        /// <summary>排行榜主线进度奖励领取位、今日已点赞次数、微信授权昵称和头像地址。</summary>
         public int RankClaimed, RankLikes;
         public string Nick = "";
+        public string Avatar = "";
         /// <summary>敌军图鉴三大分类（小怪/精英/首领）收集宝箱已领取位。</summary>
         public int CodexBox;
         /// <summary>微信游戏圈：是否已入圈、跨天同步日期+1、是否已浏览面板、当日与累计互动计数、一次性与日常任务领取位。</summary>
@@ -125,9 +128,22 @@ namespace Liangshan.Sim
         public int ClubDayLikes, ClubDayComments, ClubDayPosts;
         public int ClubTotalLikes, ClubTotalComments, ClubTotalPosts;
         public int ClubOnceGot, ClubDailyGot;
+        /// <summary>中轻度减负与扫荡配额：今日已扫荡次数、已看广告补充扫荡次数、扫荡招募令保底计数、扫荡箱锤轮换位、生辰纲最高关与挑担纪录、校场今日首胜日+1。</summary>
+        public int MainDoubleUsed, SweepUsed, AdSweep, SweepTokenPity, SweepBoxTurn;
+        public int BestEscortStage, BestEscortPorters, DailyWonDay;
+        /// <summary>实体装备系统：独立炼器石、实体装备背包、六部位穿戴ID、保底计数、三套配装预设（装备+图腾）。</summary>
+        public int ForgeStones;
+        public List<EquipData> EquipBag = new List<EquipData>();
+        public int[] EquipEquipped = new int[0];
+        public int NextEquipId = 1, EquipPityPurple, EquipPityGold;
+        public int EquipPreset;
+        public int[] EquipPresetGear = new int[0];
+        public int[] EquipPresetTotem = new int[0];
+        /// <summary>装备 IAA 创新每日计数：天火淬炼、烈火双倍熔炼、神匠三选一洗炼、汤隆定向打铁、卡关神兵试穿。</summary>
+        public int AdTemper, AdMeltDouble, AdSmithWash, AdSmithCraft, AdGearTrial;
     }
 
-    public enum Cur { Ingot, Copper, Iron, Token, Stamina, Shard, Page, Tome, Silk, Meteor, GearBox, AnyShard, Refine, Hammer }
+    public enum Cur { Ingot, Copper, Iron, Token, Stamina, Shard, Page, Tome, Silk, Meteor, GearBox, AnyShard, Refine, Hammer, ForgeStone }
 
     public struct Item
     {
@@ -140,6 +156,8 @@ namespace Liangshan.Sim
     public sealed class Rewards
     {
         public readonly List<Item> Items = new List<Item>();
+        /// <summary>本轮同步掉落进背包的实体神兵装备（用于结算/巡山/扫荡面板直接展示与点击穿戴）。</summary>
+        public readonly List<EquipData> Drops = new List<EquipData>();
         public HeroId? Unlock;
         public int Stars;
         public bool First;
@@ -198,6 +216,8 @@ namespace Liangshan.Sim
         public const int BattleStamina = 5;
         public const int AdIngotsMax = 5, AdStaminaMax = 3, AdRecruitMax = 3, AdIdleMax = 3, DailyTriesMax = 2, EscortTriesMax = 2, ShopStaminaMax = 2;
         public const int AdTotemMax = 2, AdGearBoxMax = 2, AdDailyTriesMax = 2, AdEscortTriesMax = 2, InterstitialDailyMax = 6;
+        /// <summary>主线扫荡每日配额（对标《永远的蔚蓝星球》）：免费 3 次 + 看激励视频 7 次（每次 +1 次）= 全天最多 10 次，扫荡固定 1 倍常规军饷，双倍留给亲自手打结算。</summary>
+        public const int SweepFreeMax = 3, AdSweepMax = 7, AdSweepGrant = 1;
         public const int TalentStep = 5;
         public const float BaseAtk = 50f, BaseCrit = 0.05f, BaseCritDmg = 1.5f;
         /// <summary>任意好汉每升一级，全军暴击伤害 +1%。</summary>
@@ -251,6 +271,15 @@ namespace Liangshan.Sim
             s.FlagAffix = Fit(s.FlagAffix, FlagSlotsMax);
             s.EquipQ = Fit(s.EquipQ, Equips.Length);
             if (s.Totems == null) s.Totems = new List<TotemData>();
+            // 老存档 6×4=24 格图腾槽无损迁移到 6×5=30 格（第 5 孔由「多宝孔」神兵开启）
+            if (s.TotemEquipped != null && s.TotemEquipped.Length == Equips.Length * 4)
+            {
+                var migrated = new int[TotemTotalSockets];
+                for (int sl = 0; sl < Equips.Length; sl++)
+                    for (int k = 0; k < 4; k++)
+                        migrated[sl * TotemSocketsPerSlot + k] = s.TotemEquipped[sl * 4 + k];
+                s.TotemEquipped = migrated;
+            }
             s.TotemEquipped = Fit(s.TotemEquipped, TotemTotalSockets);
             s.WeeklyShardBought = Fit(s.WeeklyShardBought, Defs.HeroCount);
             if (s.NextTotemId < 1)
@@ -259,6 +288,7 @@ namespace Liangshan.Sim
                 foreach (var t in s.Totems) if (t.Id > mx) mx = t.Id;
                 s.NextTotemId = mx + 1;
             }
+            NormalizeEquips(s);
             if (s.Lineup == null || s.Lineup.Length != 4) s.Lineup = StarterLineup();
             if (s.Presets == null || s.Presets.Length != PresetCount * 4)
             {
@@ -297,6 +327,8 @@ namespace Liangshan.Sim
             s.AdIngots = s.AdStamina = s.AdRecruit = s.AdIdle = s.DailyTries = s.EscortTries = s.ShopStamina = s.Meals = 0;
             s.FreeRetreats = s.AdStart2Star = s.AdTakeAll = s.RankLikes = 0;
             s.AdTotem = s.AdGearBox = s.AdDailyTries = s.AdEscortTries = s.AdInterstitial = 0;
+            s.MainDoubleUsed = s.SweepUsed = s.AdSweep = 0;
+            s.AdTemper = s.AdMeltDouble = s.AdSmithWash = s.AdSmithCraft = s.AdGearTrial = 0;
             EnsureClubDay(s, day);
             Progress(s, Act.Login);
         }
@@ -328,6 +360,7 @@ namespace Liangshan.Sim
                 case Cur.GearBox: return s.GearBoxes;
                 case Cur.Refine: return s.RefineStones;
                 case Cur.Hammer: return s.Hammers;
+                case Cur.ForgeStone: return s.ForgeStones;
                 default: return 0;
             }
         }
@@ -349,6 +382,7 @@ namespace Liangshan.Sim
                 case Cur.GearBox: s.GearBoxes += it.N; break;
                 case Cur.Refine: s.RefineStones += it.N; break;
                 case Cur.Hammer: s.Hammers += it.N; break;
+                case Cur.ForgeStone: s.ForgeStones += it.N; break;
                 case Cur.AnyShard: s.Shards[s.Lineup[(s.Battles + s.Pulls + it.N) % s.Lineup.Length]] += it.N; break;
             }
         }
@@ -430,8 +464,8 @@ namespace Liangshan.Sim
         // ---------------- 好汉 ----------------
 
         public static bool Owned(SaveData s, HeroId h) => s.HeroLv[(int)h] > 0;
-        public static int ShardCost(int lv) => 2 + lv;
-        public static int CopperCost(int lv) => 100 + lv * 60 + lv * lv * 22;
+        public static int ShardCost(int lv) => lv < 10 ? 2 + lv : 2 + lv + (lv - 9) * (lv - 8) / 2;
+        public static int CopperCost(int lv) => 100 + lv * 60 + lv * lv * 26;
         public static int DupShards(int rarity) => rarity >= 4 ? 10 : rarity == 3 ? 6 : 4;
 
         public static bool CanLevel(SaveData s, HeroId h)
@@ -624,9 +658,9 @@ namespace Liangshan.Sim
 
         // ---------------- 寨主天赋 ----------------
 
-        public const int TalentMax = 150;
-        public static int TalentCap(SaveData s) => Math.Min(TalentMax, 6 + s.Cleared * 3);
-        public static int TalentCost(int i) => 60 + 15 * i;
+        public const int TalentMax = 250;
+        public static int TalentCap(SaveData s) => Math.Min(TalentMax, 6 + s.Cleared * 5 / 2);
+        public static int TalentCost(int i) => 60 + 14 * i;
 
         /// <summary>第 i 个节点（1 起）：每个 +1 攻击，逢 10 再 +5；另按 i%5 给一项副属性。</summary>
         public static int TalentAtk(int i) => 1 + (i % 10 == 0 ? 5 : 0);
@@ -699,9 +733,9 @@ namespace Liangshan.Sim
         public const float BreakDmg = 0.04f;
         public static int Breaks(int lv) => lv / 10;
 
-        public static int EquipMax(SaveData s) => Math.Min(40, 5 + s.Cleared * 7 / 10);
-        public static int IronCost(int lv) => 3 + lv * 2;
-        public static int EquipCopper(int lv) => 150 + lv * 80 + lv * lv * 10;
+        public static int EquipMax(SaveData s) => Math.Min(60, 5 + s.Cleared * 11 / 20);
+        public static int IronCost(int lv) => lv < 12 ? 3 + lv * 2 : 3 + lv * 2 + (lv - 11) * (lv - 10) / 2;
+        public static int EquipCopper(int lv) => lv < 12 ? 140 + lv * 70 + lv * lv * 7 : 140 + lv * 80 + lv * lv * 18;
 
         /// <summary>每 10 级一次突破，突破后每级加成提高一成。</summary>
         public static float EquipValue(int slot, int lv, int quality = 0)
@@ -743,7 +777,7 @@ namespace Liangshan.Sim
             return true;
         }
 
-        public static Loadout BuildLoadout(SaveData s, HeroId[] lineup = null)
+        public static Loadout BuildLoadout(SaveData s, HeroId[] lineup = null, bool gearTrial = false)
         {
             var lo = Loadout.Plain(lineup ?? Lineup(s));
             for (int h = 0; h < Defs.HeroCount; h++)
@@ -757,7 +791,8 @@ namespace Liangshan.Sim
                 lo.Lv[h] = lv;
             }
             TalentSum(s.Talent, out var tAtk, out var tCrit, out var tCritDmg, out var tWall, out var tCoins, out var tSpeed);
-            float Eq(int i) => EquipValue(i, s.EquipLv[i], s.EquipQ[i]);
+            int extraTier = gearTrial ? 1 : 0;
+            float Eq(int i) => EquipValueFor(s, i, extraTier);
             lo.Atk = BaseAtk + tAtk + Eq(0);
             lo.Crit = BaseCrit + tCrit + Eq(4);
             lo.CritDmg = BaseCritDmg + tCritDmg + LevelCritDmg(s);
@@ -774,6 +809,7 @@ namespace Liangshan.Sim
             for (int i = 0; i < Equips.Length; i++)
                 lo.RoleDmg[(int)Equips[i].Role] += Breaks(s.EquipLv[i]) * BreakDmg;
             ApplyExtras(s, lo);
+            ApplyEquipAffixes(s, lo, gearTrial);
             return lo;
         }
 
@@ -791,7 +827,8 @@ namespace Liangshan.Sim
         static readonly (int lv, HeroId h)[] Unlocks =
         {
             (3, HeroId.RuanXiaoqi), (5, HeroId.TangLong), (7, HeroId.HuaRong), (9, HeroId.WuSong), (12, HeroId.LingZhen),
-            (14, HeroId.WuYong), (16, HeroId.ZhuWu), (18, HeroId.LinChong), (25, HeroId.GongSun), (35, HeroId.HuSanniang), (45, HeroId.LuJunyi),
+            (14, HeroId.WuYong), (16, HeroId.ZhuWu), (18, HeroId.LinChong), (25, HeroId.GongSun), (35, HeroId.HuSanniang),
+            (45, HeroId.LuJunyi), (60, HeroId.QinMing), (75, HeroId.GuanSheng), (90, HeroId.DaiZong),
         };
 
         public static int UnlockLevelOf(HeroId h)
@@ -806,50 +843,152 @@ namespace Liangshan.Sim
             return null;
         }
 
+        public static int SweepQuota(SaveData s) => SweepFreeMax + s.AdSweep * AdSweepGrant;
+        public static int SweepLeft(SaveData s) => Math.Max(0, SweepQuota(s) - s.SweepUsed);
+        public static int FreeSweepLeft(SaveData s) => Math.Max(0, SweepFreeMax - s.SweepUsed);
+        public static int AdSweepLeft(SaveData s) => Math.Max(0, AdSweepMax - s.AdSweep);
+        public static int TotalSweepLeft(SaveData s) => SweepLeft(s) + AdSweepLeft(s) * AdSweepGrant;
+        public static bool CanAdSweep(SaveData s) => s.AdSweep < AdSweepMax;
+
+        public static bool GrantAdSweep(SaveData s)
+        {
+            if (s.AdSweep >= AdSweepMax) return false;
+            s.AdSweep++;
+            return true;
+        }
+
+        /// <summary>单次扫荡常规产出预览（用于广告加次弹窗展示，不消耗体力、不改存档）。</summary>
+        public static List<Item> SweepPreview(SaveData s, LevelDef st)
+        {
+            int n = st.No;
+            var list = new List<Item>
+            {
+                new Item(Cur.Copper, 540 + 115 * n),
+                new Item(Cur.Iron, 5 + n / 2),
+                new Item(Cur.Page, 3 + (st.Chapter + 1) / 2),
+                new Item(Cur.Silk, 32 + 4 * n),
+                new Item(Cur.AnyShard, 2 + (st.Chapter + 1) / 2),
+            };
+            return list;
+        }
+
         public static Rewards BattleRewards(SaveData s, LevelDef st, bool win, int wave, float wallPct, int porters, Rng rng)
         {
             var r = new Rewards();
             int n = st.No;
             if (st.Mode == StageMode.Escort)
             {
-                r.Add(Cur.Copper, porters * (60 + 15 * n));
-                r.Add(Cur.Iron, porters / 3);
+                if (porters > 0)
+                {
+                    r.Add(Cur.Copper, porters * (90 + 22 * n));
+                    r.Add(Cur.Iron, Math.Max(1, porters * (2 + n / 8) / 3));
+                    r.Add(Cur.Silk, porters * (12 + 2 * n));
+                    r.Add(Cur.ForgeStone, Math.Max(8, porters * 3));
+                }
                 return r;
             }
             if (st.Mode == StageMode.Daily)
             {
-                float k = win ? 1f : Math.Max(0, wave - 1) / (float)st.Waves;
-                r.Add(Cur.Token, win ? 3 : (int)(3 * k));
-                r.Add(Cur.Iron, (int)((12 + n / 2) * k));
-                r.Add(Cur.Ingot, win ? 60 : 0);
+                float k = win ? 1f : Math.Max(0.35f, (wave - 1) / (float)st.Waves);
+                r.Add(Cur.Token, win ? 3 : Math.Max(1, (int)Math.Round(2f * k)));
+                r.Add(Cur.Iron, Math.Max(4, (int)((16 + n) * k)));
+                r.Add(Cur.ForgeStone, Math.Max(10, (int)((26 + n / 2) * k)));
+                if (win)
+                {
+                    r.Add(Cur.Hammer, 1);
+                    r.Add(Cur.Ingot, 60);
+                }
                 return r;
             }
             if (!win)
             {
-                float k = Math.Max(0, wave - 1) / (float)st.Waves * 0.5f;
-                r.Add(Cur.Copper, (int)((300 + 70 * n) * k));
+                float k = Math.Max(0, wave - 1) / (float)st.Waves * 0.55f;
+                r.Add(Cur.Copper, (int)((450 + 95 * n) * k));
                 return r;
             }
             r.Stars = StarsFor(wallPct);
             r.First = n > s.Cleared;
-            r.Add(Cur.Copper, 300 + 70 * n);
-            r.Add(Cur.Iron, 2 + n / 3);
             var lineup = Lineup(s);
             var h = lineup[rng.Int(lineup.Length)];
-            r.Add(Cur.Shard, 2 + st.Chapter, h);
             if (r.First)
             {
-                r.Add(Cur.Ingot, st.IsChapterBoss ? 150 : 50);
-                r.Add(Cur.Token, st.IsChapterBoss ? 3 : 1);
+                // 首通精炼高价值奖励：常规关单关 1 张招募令（小首领 2 张、章末首领 4 张），天书残页与锦缎归拢至星级宝箱及扫荡产出，版面清爽且防通货膨胀
+                r.Add(Cur.Copper, 720 + 150 * n);
+                r.Add(Cur.Iron, 10 + n * 6 / 5);
+                r.Add(Cur.Shard, 3 + (st.Chapter + 1) / 2, h);
+                bool bigBoss = n % Defs.LevelsPerChapter == 0;
+                bool midBoss = !bigBoss && n % 5 == 0;
+                r.Add(Cur.Ingot, bigBoss ? 200 : midBoss ? 120 : 60);
+                r.Add(Cur.Token, bigBoss ? 4 : midBoss ? 2 : 1);
+                if (bigBoss)
+                {
+                    r.Add(Cur.Hammer, 2);
+                    r.Add(Cur.GearBox, 1);
+                    r.Add(Cur.Tome, 1);
+                }
+                else if (midBoss)
+                {
+                    r.Add(Cur.Hammer, 1);
+                    r.Add(Cur.GearBox, 1);
+                }
+                else if (n <= 9 && n % 2 == 1)
+                {
+                    r.Add(Cur.Hammer, 1);
+                }
+            }
+            else
+            {
+                // 复刷/扫荡固定 1 倍常规全维军饷：手打结算可看视频双倍领取，保持「亲自出征 > 快速扫荡」的价值梯队
+                r.Add(Cur.Copper, 540 + 115 * n);
+                r.Add(Cur.Iron, 5 + n / 2);
+                r.Add(Cur.Page, 3 + (st.Chapter + 1) / 2);
+                r.Add(Cur.Silk, 32 + 4 * n);
+                r.Add(Cur.Shard, 2 + (st.Chapter + 1) / 2, h);
             }
             return r;
         }
 
-        /// <summary>结算一局主线：记星、推进度、解锁倍速。</summary>
-        public static void FinishMain(SaveData s, LevelDef st, bool win, Rewards r)
+        /// <summary>结算面板「双倍领取」加赠：首通关仅对铜钱/精铁/碎片等常规材料翻倍，不翻倍一次性首通招募令/元宝/宝箱，彻底杜绝首日滚雪球崩盘。</summary>
+        public static void GiveDoubleBonus(SaveData s, Rewards r)
+        {
+            if (r == null) return;
+            foreach (var it in r.Items)
+            {
+                if (r.First && (it.Cur == Cur.Token || it.Cur == Cur.Ingot || it.Cur == Cur.Tome || it.Cur == Cur.GearBox || it.Cur == Cur.Hammer || it.Cur == Cur.Meteor))
+                    continue;
+                Give(s, it);
+            }
+        }
+
+        /// <summary>结算一局主线或日常/生辰纲：记星、推进度、更新速刷纪录，并发放真实实体神兵掉落。</summary>
+        public static void FinishMain(SaveData s, LevelDef st, bool win, Rewards r, int porters = 0, Rng rng = null)
         {
             s.Battles++;
             Progress(s, Act.Battle);
+            var rr = rng ?? new Rng(s.Battles * 131 + st.No * 37 + 17);
+            if (st.Mode == StageMode.Escort)
+            {
+                if (porters > 0)
+                {
+                    s.Wins++;
+                    Progress(s, Act.Win);
+                    if (r != null)
+                    {
+                        if (porters >= 4) r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 1, rr));
+                        if (porters >= 10) r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 1, rr));
+                    }
+                    if (st.No > s.BestEscortStage || (st.No == s.BestEscortStage && porters > s.BestEscortPorters))
+                    {
+                        s.BestEscortStage = st.No;
+                        s.BestEscortPorters = porters;
+                    }
+                    else if (porters > s.BestEscortPorters)
+                    {
+                        s.BestEscortPorters = porters;
+                    }
+                }
+                return;
+            }
             if (!win)
             {
                 if (st.Mode == StageMode.Main) s.LostStage = st.No;
@@ -857,7 +996,18 @@ namespace Liangshan.Sim
             }
             s.Wins++;
             Progress(s, Act.Win);
+            if (st.Mode == StageMode.Daily)
+            {
+                s.DailyWonDay = s.Day + 1;
+                if (r != null) r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 1, rr));
+                return;
+            }
             if (st.Mode != StageMode.Main) return;
+            if (r != null)
+            {
+                r.Drops.Add(DropEquip(s, st.No, 0, rr));
+                if (r.First && st.No % 5 == 0) r.Drops.Add(DropEquip(s, st.No, 1, rr));
+            }
             int i = st.No - 1;
             s.Stars[i] = Math.Max(s.Stars[i], r.Stars);
             if (st.No > s.Cleared)
@@ -881,7 +1031,7 @@ namespace Liangshan.Sim
         {
             var r = new Rewards();
             r.Add(Cur.Ingot, 80 + 60 * k + 20 * chapter);
-            r.Add(Cur.Token, 1 + k);
+            r.Add(Cur.Token, 2 + 2 * k + (chapter <= 2 ? 1 : 0));
             r.Add(Cur.Iron, 10 * (k + 1) + 5 * chapter);
             r.Add(Cur.Hammer, 1 + k);
             if (k >= 1) r.Add(Cur.Refine, 2 * k);
@@ -1237,6 +1387,8 @@ namespace Liangshan.Sim
 
         public static int IdleCopperPerHour(SaveData s) => 400 + 90 * s.Cleared;
         public static float IdleIronPerHour(SaveData s) => 3 + s.Cleared / 4f;
+        public static float IdlePagePerHour(SaveData s) => 0.8f + s.Cleared / 40f;
+        public static float IdleShardPerHour(SaveData s) => 1.2f + s.Cleared / 20f;
 
         public static Rewards IdleRewards(SaveData s, double hours)
         {
@@ -1245,16 +1397,53 @@ namespace Liangshan.Sim
             r.Add(Cur.Copper, (int)(IdleCopperPerHour(s) * hours));
             r.Add(Cur.Iron, (int)(IdleIronPerHour(s) * hours));
             r.Add(Cur.Silk, (int)(IdleSilkPerHour(s) * hours));
+            r.Add(Cur.Page, (int)(IdlePagePerHour(s) * hours));
+            int totalShards = (int)(IdleShardPerHour(s) * hours);
+            var lineup = Lineup(s);
+            if (totalShards > 0 && lineup.Length > 0)
+            {
+                int baseEach = totalShards / lineup.Length;
+                int extra = totalShards % lineup.Length;
+                for (int i = 0; i < lineup.Length; i++)
+                {
+                    int cnt = baseEach + (i < extra ? 1 : 0);
+                    if (cnt > 0) r.Add(Cur.Shard, cnt, lineup[i]);
+                }
+            }
             r.Add(Cur.Token, (int)(hours / 4));
+            if (hours >= 6.0) r.Add(Cur.GearBox, 1);
             return r;
+        }
+
+        /// <summary>刚领完挂机收益时展示的满仓产出预览（让 2×5 奖励盘永不空洞）。</summary>
+        public static List<Item> IdlePreview(SaveData s)
+        {
+            var r = IdleRewards(s, IdleCapHours);
+            r.Items.RemoveAll(x => x.N <= 0);
+            return r.Items;
+        }
+
+        /// <summary>登录进入主页时是否集中展示「巡山奖励（挂机 + 扫荡）」：
+        /// 离线满 10 分钟或已通关第 1 关且还有免费扫荡即展示；0 关新手刚开局不打断首战。</summary>
+        public static bool ShouldShowLoginPatrol(SaveData s, long now)
+        {
+            if (IdleHours(s, now) >= 10.0 / 60.0) return true;
+            return s.Cleared >= 1 && SweepLeft(s) > 0;
         }
 
         public static double IdleHours(SaveData s, long now) => Math.Min(IdleCapHours, Math.Max(0, now - s.IdleAt) / 3600.0);
 
         public static Rewards CollectIdle(SaveData s, long now)
         {
-            var r = IdleRewards(s, IdleHours(s, now));
+            double h = IdleHours(s, now);
+            var r = IdleRewards(s, h);
             Give(s, r);
+            if (h >= 4.0)
+            {
+                var rng = new Rng((int)(now & 0x7FFFFFFF) ^ (s.Cleared * 131 + 19));
+                r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 0, rng));
+                if (h >= 8.0 - 1e-4) r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 0, rng));
+            }
             s.IdleAt = now;
             return r;
         }
@@ -1356,19 +1545,30 @@ namespace Liangshan.Sim
             new ShopDef { Name = "一匹锦缎", Icon = "ic_silk", Get = new Item(Cur.Silk, 400 + 20 * s.Cleared), Price = 100 },
         };
 
-        // ---------------- 数值参考 ----------------
+        // ---------------- 数值参考（适配 10 章 100 关长线生命周期） ----------------
 
-        static int ExpectedLv(int n) => Math.Min(MaxHeroLv, 1 + (n <= 10 ? (int)((n - 1) * 0.72f) : 6 + (int)((n - 10) * 0.60f)));
-        static int ExpectedEquip(int n) => Math.Min(Math.Min(40, 5 + (n - 1) * 7 / 10), (int)((n - 1) * 0.85f));
-        static int ExpectedEquipQ(int n) => n >= 36 ? 3 : n >= 20 ? 2 : n >= 6 ? 1 : 0;
-        static int ExpectedTalent(int n) => Math.Min(Math.Min(TalentMax, 6 + (n - 1) * 3), (int)((n - 1) * 3.0f));
-        static int ExpectedCloak(int n) => n <= 3 ? 0 : Math.Min(CloakMax, (n - 2) * 15 / 48);
-        static int ExpectedPage(int n) => n <= 3 ? 0 : Math.Min(PageMax, (n - 2) * 30 / 48);
+        static int ExpectedLv(int n)
+        {
+            if (n <= 10) return 1 + (int)((n - 1) * 0.72f);
+            if (n <= 15) return 7 + (int)((n - 10) * 0.60f);
+            if (n <= 45) return 10 + (int)((n - 15) * 0.34f);
+            return Math.Min(MaxHeroLv, 20 + (int)((n - 45) * 0.19f));
+        }
+        static int ExpectedEquip(int n)
+        {
+            int cap = Math.Min(60, 5 + (n - 1) * 11 / 20);
+            int raw = n <= 15 ? (int)((n - 1) * 0.85f) : 11 + (int)((n - 15) * 0.55f);
+            return Math.Min(cap, raw);
+        }
+        static int ExpectedEquipQ(int n) => n >= 55 ? 3 : n >= 22 ? 2 : n >= 6 ? 1 : 0;
+        static int ExpectedTalent(int n) => Math.Min(Math.Min(TalentMax, 6 + (n - 1) * 5 / 2), (int)((n - 1) * 2.4f));
+        static int ExpectedCloak(int n) => n <= 3 ? 0 : Math.Min(CloakMax, (n - 2) * 25 / 96);
+        static int ExpectedPage(int n) => n <= 3 ? 0 : Math.Min(PageMax, (n - 2) * 50 / 96);
         static int ExpectedTotemRarityAt(int n, int k)
         {
-            if (k == 0 && n >= 3) return n >= 36 ? 4 : n >= 20 ? 3 : 2; // 开档即赠 1 枚史诗兽魂
-            int age = n - 3 - k * 2;
-            return age >= 38 ? 4 : age >= 22 ? 3 : age >= 8 ? 2 : 1;
+            if (k == 0 && n >= 3) return n >= 55 ? 4 : n >= 24 ? 3 : 2; // 开档即赠 1 枚史诗兽魂
+            int age = n - 3 - k * 3;
+            return age >= 58 ? 4 : age >= 30 ? 3 : age >= 9 ? 2 : 1;
         }
         static int ExpectedTotemCount(int n)
         {
@@ -1376,7 +1576,7 @@ namespace Liangshan.Sim
             int openPerSlot = 0;
             for (int k = 0; k < TotemSocketUnlockCleared.Length; k++)
                 if (n - 1 >= TotemSocketUnlockCleared[k]) openPerSlot++;
-            int want = 2 + (n - 2) * 22 / 46;
+            int want = 2 + (n - 2) * 22 / 86;
             return Math.Min(6 * openPerSlot, want);
         }
 
@@ -1407,7 +1607,17 @@ namespace Liangshan.Sim
             if (s.Presets != null) Array.Copy(s.Lineup, 0, s.Presets, s.Preset * 4, 4);
             s.Cleared = Math.Max(0, n - 1);
             int eq = ExpectedEquip(n), eqQ = ExpectedEquipQ(n);
-            for (int i = 0; i < s.EquipLv.Length; i++) { s.EquipLv[i] = eq; s.EquipQ[i] = eqQ; }
+            int eqTier = EquipTierOfStage(n), eqNewQ = MigrateOldEquipQ(eqQ);
+            s.EquipBag.Clear();
+            s.NextEquipId = 1;
+            for (int i = 0; i < s.EquipLv.Length; i++)
+            {
+                s.EquipLv[i] = eq;
+                s.EquipQ[i] = eqQ;
+                var item = new EquipData { Id = s.NextEquipId++, Slot = i, Tier = eqTier, Quality = eqNewQ, AffixKind = new int[0], AffixRank = new int[0] };
+                s.EquipBag.Add(item);
+                s.EquipEquipped[i] = item.Id;
+            }
             s.Talent = ExpectedTalent(n);
             s.CloakLv = ExpectedCloak(n);
             s.PageLv = ExpectedPage(n);
@@ -1424,6 +1634,7 @@ namespace Liangshan.Sim
                 s.TotemEquipped[slot * TotemSocketsPerSlot + sock] = td.Id;
             }
             s.NextTotemId = tCnt + 1;
+            SaveCurrentEquipPreset(s);
             return s;
         }
 
@@ -1445,7 +1656,7 @@ namespace Liangshan.Sim
         {
             int lv = ExpectedLv(n);
             int lv2 = Math.Max(1, lv - 4);
-            int eq = ExpectedEquip(n), eqQ = ExpectedEquipQ(n);
+            int eq = ExpectedEquip(n), eqTier = EquipTierOfStage(n), eqQ = MigrateOldEquipQ(ExpectedEquipQ(n));
             int cloak = ExpectedCloak(n), page = ExpectedPage(n);
             int tCnt = ExpectedTotemCount(n);
             int tAtkSum = 0;
@@ -1457,12 +1668,12 @@ namespace Liangshan.Sim
                 tDmgSum += TotemVal(0, r);
             }
             TalentSum(ExpectedTalent(n), out var tAtk, out var tCrit, out var tCritDmg, out _, out _, out var tSpeed);
-            float atk = BaseAtk + tAtk + EquipValue(0, eq, eqQ) + tAtkSum;
+            float atk = BaseAtk + tAtk + EquipValueByTier(0, eq, eqTier, eqQ) + tAtkSum;
             float dmgMul = 1f + PageDmg * page + CloakDmgBonus(cloak) + tDmgSum;
-            float critRate = Math.Min(0.8f, BaseCrit + tCrit + EquipValue(4, eq, eqQ));
+            float critRate = Math.Min(0.8f, BaseCrit + tCrit + EquipValueByTier(4, eq, eqTier, eqQ));
             float critDmg = BaseCritDmg + tCritDmg + (4 * (lv - 1) + ExpectedUnlocked(n) * (lv2 - 1)) * CritDmgPerLv;
             float crit = 1f + critRate * (critDmg - 1f);
-            float speed = (lv >= 30 ? 1.2f : 1f) * (1f + EquipValue(3, eq, eqQ) + tSpeed);
+            float speed = (lv >= 30 ? 1.2f : 1f) * (1f + EquipValueByTier(3, eq, eqTier, eqQ) + tSpeed);
             float role = 1f + Breaks(eq) * BreakDmg;
             return atk / BaseAtk * dmgMul * HeroDmg(lv) * speed * role * crit / PlainCrit * UnlockFactor(lv);
         }
@@ -1487,10 +1698,10 @@ namespace Liangshan.Sim
         /// <summary>ExpectedSave(n) 的寨墙等效血量倍率（头盔、天赋、战氅加血，铠甲减伤）。</summary>
         public static float ExpectedWall(int n)
         {
-            int eq = ExpectedEquip(n), eqQ = ExpectedEquipQ(n);
+            int eq = ExpectedEquip(n), eqTier = EquipTierOfStage(n), eqQ = MigrateOldEquipQ(ExpectedEquipQ(n));
             int cloak = ExpectedCloak(n);
             TalentSum(ExpectedTalent(n), out _, out _, out _, out var tWall, out _, out _);
-            return (1f + EquipValue(1, eq, eqQ) + tWall + CloakWallBonus(cloak)) / (1f - EquipValue(2, eq, eqQ));
+            return (1f + EquipValueByTier(1, eq, eqTier, eqQ) + tWall + CloakWallBonus(cloak)) / (1f - EquipValueByTier(2, eq, eqTier, eqQ));
         }
 
         // ---------------- 排行榜进度里程碑 & 荣耀称号 ----------------
@@ -1506,16 +1717,26 @@ namespace Liangshan.Sim
 
         public static readonly RankMilestoneDef[] RankMilestones =
         {
-            new RankMilestoneDef { Stage = 2,  Name = "初露锋芒", Items = new[] { new Item(Cur.Ingot, 60),  new Item(Cur.Copper, 800) } },
-            new RankMilestoneDef { Stage = 5,  Name = "智破何涛", Items = new[] { new Item(Cur.Ingot, 100), new Item(Cur.Token, 2) } },
-            new RankMilestoneDef { Stage = 10, Name = "荡平金沙", Items = new[] { new Item(Cur.Ingot, 150), new Item(Cur.Hammer, 2) } },
-            new RankMilestoneDef { Stage = 15, Name = "名震济州", Items = new[] { new Item(Cur.Ingot, 180), new Item(Cur.Token, 3) } },
-            new RankMilestoneDef { Stage = 20, Name = "三打祝庄", Items = new[] { new Item(Cur.Ingot, 220), new Item(Cur.Refine, 4) } },
-            new RankMilestoneDef { Stage = 25, Name = "威震水泊", Items = new[] { new Item(Cur.Ingot, 260), new Item(Cur.Hammer, 3) } },
-            new RankMilestoneDef { Stage = 30, Name = "曾头破敌", Items = new[] { new Item(Cur.Ingot, 300), new Item(Cur.Token, 5) } },
-            new RankMilestoneDef { Stage = 35, Name = "连环破甲", Items = new[] { new Item(Cur.Ingot, 350), new Item(Cur.Refine, 6) } },
-            new RankMilestoneDef { Stage = 40, Name = "横扫千军", Items = new[] { new Item(Cur.Ingot, 420), new Item(Cur.Hammer, 5) } },
-            new RankMilestoneDef { Stage = 50, Name = "替天魁首", Items = new[] { new Item(Cur.Ingot, 600), new Item(Cur.Token, 10) } },
+            new RankMilestoneDef { Stage = 2,   Name = "初露锋芒", Items = new[] { new Item(Cur.Ingot, 60),  new Item(Cur.Copper, 1200) } },
+            new RankMilestoneDef { Stage = 5,   Name = "智破何涛", Items = new[] { new Item(Cur.Ingot, 100), new Item(Cur.Token, 2) } },
+            new RankMilestoneDef { Stage = 10,  Name = "荡平金沙", Items = new[] { new Item(Cur.Ingot, 150), new Item(Cur.Hammer, 2), new Item(Cur.Meteor, 2) } },
+            new RankMilestoneDef { Stage = 15,  Name = "名震济州", Items = new[] { new Item(Cur.Ingot, 180), new Item(Cur.Token, 3) } },
+            new RankMilestoneDef { Stage = 20,  Name = "三打祝庄", Items = new[] { new Item(Cur.Ingot, 220), new Item(Cur.Refine, 4), new Item(Cur.Tome, 1) } },
+            new RankMilestoneDef { Stage = 25,  Name = "威震水泊", Items = new[] { new Item(Cur.Ingot, 260), new Item(Cur.Hammer, 3), new Item(Cur.Meteor, 3) } },
+            new RankMilestoneDef { Stage = 30,  Name = "曾头破敌", Items = new[] { new Item(Cur.Ingot, 300), new Item(Cur.Token, 4),  new Item(Cur.Tome, 2) } },
+            new RankMilestoneDef { Stage = 35,  Name = "连环破甲", Items = new[] { new Item(Cur.Ingot, 340), new Item(Cur.Refine, 6), new Item(Cur.Meteor, 4) } },
+            new RankMilestoneDef { Stage = 40,  Name = "大破呼延", Items = new[] { new Item(Cur.Ingot, 380), new Item(Cur.Hammer, 4), new Item(Cur.Tome, 2) } },
+            new RankMilestoneDef { Stage = 50,  Name = "三败高俅", Items = new[] { new Item(Cur.Ingot, 500), new Item(Cur.Token, 6),  new Item(Cur.Meteor, 6) } },
+            new RankMilestoneDef { Stage = 55,  Name = "九宫破阵", Items = new[] { new Item(Cur.Ingot, 420), new Item(Cur.Hammer, 4), new Item(Cur.Meteor, 5) } },
+            new RankMilestoneDef { Stage = 60,  Name = "两赢童贯", Items = new[] { new Item(Cur.Ingot, 520), new Item(Cur.Token, 6),  new Item(Cur.Tome, 2) } },
+            new RankMilestoneDef { Stage = 65,  Name = "燕云铁骑", Items = new[] { new Item(Cur.Ingot, 460), new Item(Cur.Refine, 8), new Item(Cur.Meteor, 6) } },
+            new RankMilestoneDef { Stage = 70,  Name = "威震大辽", Items = new[] { new Item(Cur.Ingot, 560), new Item(Cur.Token, 6),  new Item(Cur.Tome, 3) } },
+            new RankMilestoneDef { Stage = 75,  Name = "剑指晋宁", Items = new[] { new Item(Cur.Ingot, 500), new Item(Cur.Hammer, 5), new Item(Cur.Meteor, 6) } },
+            new RankMilestoneDef { Stage = 80,  Name = "平定田虎", Items = new[] { new Item(Cur.Ingot, 600), new Item(Cur.Token, 8),  new Item(Cur.Tome, 3) } },
+            new RankMilestoneDef { Stage = 85,  Name = "横扫淮西", Items = new[] { new Item(Cur.Ingot, 550), new Item(Cur.Refine, 10), new Item(Cur.Meteor, 8) } },
+            new RankMilestoneDef { Stage = 90,  Name = "荡平王庆", Items = new[] { new Item(Cur.Ingot, 650), new Item(Cur.Token, 8),  new Item(Cur.Tome, 4) } },
+            new RankMilestoneDef { Stage = 95,  Name = "独松血战", Items = new[] { new Item(Cur.Ingot, 650), new Item(Cur.Hammer, 6), new Item(Cur.Meteor, 10) } },
+            new RankMilestoneDef { Stage = 100, Name = "替天行道", Items = new[] { new Item(Cur.Ingot, 1000), new Item(Cur.Token, 10), new Item(Cur.Tome, 5) } },
         };
 
         public static bool RankMilestoneGot(SaveData s, int i) => (s.RankClaimed & (1 << i)) != 0;
@@ -1589,15 +1810,16 @@ namespace Liangshan.Sim
             return best;
         }
 
-        /// <summary>按榜单名次与进度授予荣耀称号与牌匾品阶（1 赤金 / 2 紫电 / 3 天青 / 4 翠玉）。</summary>
+        /// <summary>按榜单名次与百关进度授予荣耀称号与牌匾品阶（1 赤金 / 2 紫电 / 3 天青 / 4 翠玉）。</summary>
         public static (string Title, int Tier) HonorTitle(int rank, int cleared, int power)
         {
             if (rank == 1) return ("替天魁首", 1);
             if (rank == 2) return ("天罡统领", 2);
             if (rank == 3) return ("镇山先锋", 3);
-            if (cleared >= 42 || power >= 16000) return ("传奇英杰", 1);
-            if (cleared >= 28 || power >= 9500) return ("无双猛将", 2);
-            if (cleared >= 14 || power >= 4500) return ("剑心澄明", 3);
+            if (cleared >= 80 || power >= 32000) return ("替天行道", 1);
+            if (cleared >= 55 || power >= 20000) return ("传奇英杰", 1);
+            if (cleared >= 32 || power >= 11000) return ("无双猛将", 2);
+            if (cleared >= 15 || power >= 4800) return ("剑心澄明", 3);
             if (cleared >= 5 || power >= 2000) return ("水泊英豪", 4);
             return ("聚义新锐", 4);
         }

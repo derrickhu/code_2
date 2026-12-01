@@ -22,7 +22,7 @@ namespace Liangshan.Sim
     /// </summary>
     public static partial class Meta
     {
-        public const int TotemSocketsPerSlot = 4;
+        public const int TotemSocketsPerSlot = 5;
         public const int TotemTotalSockets = 6 * TotemSocketsPerSlot;
         public static readonly int[] TotemSocketUnlockCleared = { 0, 3, 8, 15 };
 
@@ -79,7 +79,18 @@ namespace Liangshan.Sim
         }
 
         public static bool TotemSocketOpen(SaveData s, int socket) =>
-            socket >= 0 && socket < TotemSocketsPerSlot && s.Cleared >= TotemSocketUnlockCleared[socket];
+            socket >= 0 && socket < TotemSocketUnlockCleared.Length && s.Cleared >= TotemSocketUnlockCleared[socket];
+
+        /// <summary>按具体部位判断图腾孔是否开放：前 4 孔按关卡进度解锁，第 5 孔由青玉佩/盘龙角「多宝孔」神兵特效开启。</summary>
+        public static bool TotemSocketOpen(SaveData s, int slot, int socket)
+        {
+            if (socket < 0 || socket >= TotemSocketsPerSlot) return false;
+            if (socket < TotemSocketUnlockCleared.Length) return s.Cleared >= TotemSocketUnlockCleared[socket];
+            return HasExtraTotemSocket(s, slot);
+        }
+
+        public static int TotemSocketCountForSlot(SaveData s, int slot) =>
+            HasExtraTotemSocket(s, slot) ? 5 : 4;
 
         public static TotemData FindTotem(SaveData s, int id)
         {
@@ -87,6 +98,37 @@ namespace Liangshan.Sim
             for (int i = 0; i < s.Totems.Count; i++)
                 if (s.Totems[i].Id == id) return s.Totems[i];
             return null;
+        }
+
+        /// <summary>这枚未镶嵌的图腾镶上后，该部位兽魂总攻击会变高：有空孔直接加攻，孔满则必须高于当前最弱的一枚。</summary>
+        public static bool TotemStrengthensEquip(SaveData s, TotemData t)
+        {
+            if (t == null || IsTotemEquipped(s, t.Id) || s.TotemEquipped == null) return false;
+            if (t.Slot < 0 || t.Slot >= Equips.Length) return false;
+            int atk = TotemAtk(t);
+            int weakest = int.MaxValue;
+            bool empty = false, anyOpen = false;
+            int b = t.Slot * TotemSocketsPerSlot;
+            for (int k = 0; k < TotemSocketsPerSlot; k++)
+            {
+                if (!TotemSocketOpen(s, t.Slot, k)) continue;
+                anyOpen = true;
+                int id = b + k < s.TotemEquipped.Length ? s.TotemEquipped[b + k] : 0;
+                if (id <= 0) { empty = true; continue; }
+                var on = FindTotem(s, id);
+                int a = on != null ? TotemAtk(on) : 0;
+                if (a < weakest) weakest = a;
+            }
+            if (!anyOpen) return false;
+            return empty || atk > weakest;
+        }
+
+        public static bool HasAnyBetterTotem(SaveData s)
+        {
+            if (s?.Totems == null) return false;
+            for (int i = 0; i < s.Totems.Count; i++)
+                if (TotemStrengthensEquip(s, s.Totems[i])) return true;
+            return false;
         }
 
         public static bool IsTotemEquipped(SaveData s, int id)
@@ -130,17 +172,19 @@ namespace Liangshan.Sim
             if (cur >= 0)
             {
                 s.TotemEquipped[cur] = 0;
+                SaveCurrentEquipPreset(s);
                 return true;
             }
             int baseIdx = t.Slot * TotemSocketsPerSlot;
             int target = -1;
             for (int k = 0; k < TotemSocketsPerSlot; k++)
             {
-                if (!TotemSocketOpen(s, k)) continue;
+                if (!TotemSocketOpen(s, t.Slot, k)) continue;
                 if (s.TotemEquipped[baseIdx + k] == 0) { target = baseIdx + k; break; }
             }
             if (target < 0) target = baseIdx;
             s.TotemEquipped[target] = t.Id;
+            SaveCurrentEquipPreset(s);
             return true;
         }
 
@@ -213,9 +257,9 @@ namespace Liangshan.Sim
 
         // ---------------- 天罡战氅（寨主披风） ----------------
 
-        public const int CloakMax = 15;
-        public static int CloakSilkCost(int lv) => 180 + 120 * lv;
-        public static int CloakCopperCost(int lv) => 1200 + 800 * lv;
+        public const int CloakMax = 25;
+        public static int CloakSilkCost(int lv) => lv < 8 ? 180 + 120 * lv : 180 + 120 * lv + (lv - 7) * (lv - 6) * 55;
+        public static int CloakCopperCost(int lv) => 900 + 650 * lv + (lv >= 10 ? (lv - 9) * 900 : 0);
         public static float CloakWallBonus(int lv) => 0.03f * lv;
         public static float CloakDmgBonus(int lv) => 0.02f * lv;
 

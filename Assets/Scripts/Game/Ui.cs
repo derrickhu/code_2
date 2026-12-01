@@ -412,9 +412,9 @@ namespace Liangshan
             return holder;
         }
 
-        /// <summary>双行主行动按钮（对标《永远的蔚蓝星球》开始挑战/招募/寻宝：上层大字标题，下层同色系干净内嵌消耗槽 + 图标数值，彻底根除脏黑半透明阴影）。</summary>
+        /// <summary>双行主行动按钮（对标《永远的蔚蓝星球》开始挑战/招募/寻宝/扫荡：上层图标+大字标题，下层同色系干净内嵌消耗槽 + 图标数值，彻底根除脏黑半透明阴影）。</summary>
         public static RectTransform SubBtn(Transform parent, string title, string subIcon, string subText, Vector2 size, Vector2 pos,
-            Color face, Action onClick, int titleSize = 42, int subSize = 25, bool ornateStart = false)
+            Color face, Action onClick, int titleSize = 42, int subSize = 25, bool ornateStart = false, string titleIcon = null)
         {
             var holder = Rect(parent, ornateStart ? "start" : "subBtn");
             holder.sizeDelta = size;
@@ -436,15 +436,17 @@ namespace Liangshan
 
             bool goldFace = baseSkin == "btn_gold";
             float titleY = size.y * 0.20f;
+            float tIconSz = titleIcon != null ? Mathf.Clamp(titleSize * 1.15f, 30f, 48f) : 0f;
+            float tOffX = titleIcon != null ? tIconSz * 0.52f : 0f;
             Text lbl;
             if (ornateStart)
             {
                 lbl = GradOutlined(body, title, titleSize, Pal.Hex("FFF6D4"), Pal.Hex("FFE08A"),
-                    new Vector2(0, titleY), new Vector2(size.x - 40f, size.y * 0.54f), Pal.Hex("8A4E12"), 4.2f);
+                    new Vector2(tOffX, titleY), new Vector2(size.x - 40f, size.y * 0.54f), Pal.Hex("8A4E12"), 4.2f);
             }
             else if (goldFace)
             {
-                lbl = Label(body, title, titleSize, Pal.Hex("542F06"), new Vector2(0, titleY), new Vector2(size.x - 40f, size.y * 0.54f),
+                lbl = Label(body, title, titleSize, Pal.Hex("542F06"), new Vector2(tOffX, titleY), new Vector2(size.x - 40f, size.y * 0.54f),
                     TextAnchor.MiddleCenter, Fonts.Heavy, "text");
                 var sheen = lbl.gameObject.AddComponent<Shadow>();
                 sheen.effectColor = new Color(1f, 0.98f, 0.88f, 0.68f);
@@ -452,10 +454,15 @@ namespace Liangshan
             }
             else
             {
-                lbl = Outlined(body, title, titleSize, Color.white, new Vector2(0, titleY), new Vector2(size.x - 40f, size.y * 0.54f),
+                lbl = Outlined(body, title, titleSize, Color.white, new Vector2(tOffX, titleY), new Vector2(size.x - 40f, size.y * 0.54f),
                     stroke, 2.5f, TextAnchor.MiddleCenter, "text");
             }
             lbl.resizeTextForBestFit = false;
+            if (titleIcon != null)
+            {
+                float ttw = Mathf.Min(size.x - tIconSz - 36f, lbl.preferredWidth);
+                Icon(body, titleIcon, tIconSz, new Vector2(tOffX - ttw * 0.5f - tIconSz * 0.54f, titleY + 1f), "titleIcon");
+            }
 
             // 下半部干净同色系内嵌凹槽（0% 脏黑阴影）
             float wellH = Mathf.Clamp(size.y * 0.31f, 34f, 44f);
@@ -945,8 +952,23 @@ namespace Liangshan
 
         public static void Toast(string s, float y = 0, Color? bg = null)
         {
-            int len = Mathf.Max(6, s.Length);
-            var size = new Vector2(Mathf.Min(980, len * 44 + 120), 100);
+            if (Root == null) return;
+            for (int i = Root.childCount - 1; i >= 0; i--)
+                if (Root.GetChild(i).name == "toast") UnityEngine.Object.Destroy(Root.GetChild(i).gameObject);
+
+            const int fontSz = 34;
+            const float maxInnerW = 840f;
+            string raw = s ?? "";
+            bool hasRich = raw.IndexOf("<color=", StringComparison.OrdinalIgnoreCase) >= 0;
+            string clean = hasRich ? raw : FormatCjkBody(raw);
+            string wrapped = hasRich ? raw : FlowText(Root, clean, fontSz, Fonts.Heavy, maxInnerW);
+            float measuredW = hasRich ? Mathf.Min(maxInnerW, raw.Length * 36f) : WidestLine(Root, wrapped, fontSz, Fonts.Heavy);
+            int lines = 1;
+            for (int i = 0; i < wrapped.Length; i++) if (wrapped[i] == '\n') lines++;
+
+            float pw = Mathf.Clamp(measuredW + 104f, 320f, 940f);
+            float ph = lines > 1 ? 56f + lines * 44f : 88f;
+            var size = new Vector2(pw, ph);
             Image plate;
             Color ink;
             if (bg.HasValue)
@@ -959,10 +981,12 @@ namespace Liangshan
                 plate = Skin(Root, "pill", size, new Vector2(0, y), -1f, null, "toast");
                 ink = Pal.Cream;
             }
-            Label(plate.transform, s, 42, ink, Vector2.zero, new Vector2(960, 96));
+            string shown = hasRich || bg.HasValue ? wrapped : TintNums(wrapped);
+            var lbl = Label(plate.transform, shown, fontSz, ink, Vector2.zero, new Vector2(pw - 64f, ph - 16f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            lbl.lineSpacing = 1.08f;
             plate.transform.SetAsLastSibling();
             Tween.Pop(plate.transform, 0.22f);
-            Tween.Run(plate, 1.5f, k => { }, () => UnityEngine.Object.Destroy(plate.gameObject));
+            Tween.Run(plate, 1.8f, k => { }, () => { if (plate) UnityEngine.Object.Destroy(plate.gameObject); });
         }
 
         public static bool PointerOverUi()

@@ -536,7 +536,9 @@ namespace Liangshan
             _hpFill.rectTransform.sizeDelta = new Vector2(HpW * Mathf.Max(0.03f, _shownHp), HpH);
             _hpGhost.rectTransform.sizeDelta = new Vector2(HpW * Mathf.Max(0.03f, _ghostHp), HpH);
             _hpFill.color = hp > 0.5f ? Pal.Hex("45C531") : hp > 0.25f ? Pal.Hex("E8B830") : Pal.Hex("E2483A");
-            _hpText.text = Mathf.CeilToInt(B.Wall).ToString();
+            _hpText.text = B.WallShield > 0.5f
+                ? $"{Mathf.CeilToInt(B.Wall)} <color=#7BE8FF>+{Mathf.CeilToInt(B.WallShield)}</color>"
+                : Mathf.CeilToInt(B.Wall).ToString();
 
             RefreshSummonEnhance();
             float cd = Mathf.Max(0.5f, B.LordDur);
@@ -2327,14 +2329,28 @@ namespace Liangshan
             _resultDelay -= Time.unscaledDeltaTime;
             if (_resultDelay > 0) return;
             _resultDelay = -1;
+            // 先结算再排版：首通奖励经常超过一行，行数决定板子要不要往下加长。
+            Rewards settled = win ? Game.I.Settle(B, true) : null;
+            const float rewardWidth = 1000f;
+            float rewardSize = 168f;
+            int rewardRows = 1;
+            if (settled != null)
+                MetaUi.PlanItemWrap(settled.Items.Count, 168f, 128f, rewardWidth, true, out rewardSize, out rewardRows);
+            int dropShown = win && settled != null ? Mathf.Min(4, settled.Drops.Count) : 0;
+            // 和物资奖励同一行距。装备单独成行，居中排在最后一行物资下面。
+            float rewardGapY = rewardSize * 1.50f;
+            int dropCols = Mathf.Clamp(dropShown, 1, 4);
+            int dropRows = dropShown == 0 ? 0 : Mathf.CeilToInt(dropShown / (float)dropCols);
+            float dropExtra = dropRows * rewardGapY;
+            bool tallRewards = win && rewardRows > 1;
             var c = OpenModal(win ? "victory" : "defeat", 0.6f);
             Sfx.PlayMusic(win ? Bgm.Victory : Bgm.Defeat);
             var band = Ui.Rect(c, "band");
             band.sizeDelta = new Vector2(1080, 1060);
             band.anchoredPosition = new Vector2(0, -10);
-            // 胜利不再放进伙条，板子在奖励下方收住；失败提示更长，仍用整块。
-            float panelH = win ? 960f : 1060f;
-            float panelY = win ? 50f : 0f;
+            // 一行奖励维持原板；物资换行或有神兵掉落时只把板子往下加长，顶部皇冠和标题不动。
+            float panelH = !win ? 1060f : (tallRewards ? 1090f : 960f) + dropExtra;
+            float panelY = !win ? 0f : (tallRewards ? -15f : 50f) - dropExtra * 0.5f;
             Ui.Box(band, new Vector2(1200, panelH), new Vector2(0, panelY), (win ? Pal.Hex("182D44") : Pal.Hex("232E3A")).A(0.96f), Art.White);
             float lip = panelH * 0.5f - 4f;
             Ui.Box(band, new Vector2(1200, 8), new Vector2(0, panelY + lip), win ? Pal.Gold : Pal.Hex("7C8FA4"), Art.White);
@@ -2374,7 +2390,7 @@ namespace Liangshan
 
             if (win)
             {
-                var r = Game.I.Settle(B, true);
+                var r = settled;
                 for (int i = 0; i < 3 && B.Stage.Mode == StageMode.Main; i++)
                 {
                     var st = Ui.Icon(band, "ic_star", i == 1 ? 96 : 76, new Vector2((i - 1) * 110, 470 + (i == 1 ? 14 : 0)));
@@ -2387,13 +2403,32 @@ namespace Liangshan
                     Ui.Outlined(tag.transform, "首通", 28, Color.white, Vector2.zero, new Vector2(130, 48), Pal.RedDeep, 2f);
                 }
                 SectionTitle(band, B.Stage.Mode == StageMode.Escort ? $"截获生辰纲 {B.PortersKilled} 担" : "通关奖励", -110);
-                MetaUi.ItemRow(band, r.Items, new Vector2(0, -230), 170);
+                float itemTopY = -162f - rewardSize * 0.5f;
+                MetaUi.ItemWrap(band, r.Items, new Vector2(0, itemTopY), rewardSize, rewardWidth);
+                if (dropShown > 0)
+                {
+                    float gapX = rewardSize * 1.30f;
+                    float row0 = itemTopY - rewardRows * rewardGapY;
+                    for (int di = 0; di < dropShown; di++)
+                    {
+                        var eq = r.Drops[di];
+                        int row = di / dropCols;
+                        int col = di % dropCols;
+                        int inRow = Mathf.Min(dropCols, dropShown - row * dropCols);
+                        var cur = Meta.GetEquipped(Profile.S, eq.Slot);
+                        bool better = cur == null || Meta.EquipItemScore(eq) > Meta.EquipItemScore(cur) + 0.01f;
+                        var pos = new Vector2((col - (inRow - 1) * 0.5f) * gapX, row0 - row * rewardGapY);
+                        MetaUi.EquipTile(band, eq, pos, rewardSize, false, better, null);
+                        Ui.Outlined(band, Meta.Equips[eq.Slot].Name, Mathf.Max(20, Mathf.RoundToInt(rewardSize * 0.165f)), Color.white,
+                            pos + new Vector2(0f, -rewardSize * 0.65f), new Vector2(rewardSize * 1.45f, rewardSize * 0.25f), Pal.Ink, 1.5f);
+                    }
+                }
                 Confetti(c, 60);
                 Sfx.Play(Snd.Jackpot, 0.6f);
                 bool doubled = false;
                 RectTransform dbl = null;
-                const float btnY = -540f;
-                dbl = Ui.Btn(c, "双倍领取", new Vector2(340, 124), new Vector2(-190, btnY), Pal.Teal, () =>
+                float btnY = (tallRewards ? -628f : -540f) - dropExtra;
+                dbl = Ui.Btn(c, r.First ? "双倍军饷" : "双倍领取", new Vector2(340, 124), new Vector2(-190, btnY), Pal.Teal, () =>
                 {
                     if (doubled) return;
                     FakeAd("double", () =>
@@ -2401,7 +2436,7 @@ namespace Liangshan
                         doubled = true;
                         Game.I.GiveAgain(r);
                         Ui.SetBtnText(dbl, "已双倍");
-                        Ui.Toast("奖励已翻倍", 200);
+                        Ui.Toast(r.First ? "铜钱精铁碎片已双倍入库" : "奖励已翻倍", 200);
                         Sfx.Play(Snd.Jackpot, 0.6f);
                     });
                 }, 40, "ic_ad");
@@ -2430,7 +2465,8 @@ namespace Liangshan
                     Game.I.ShowHome(tab);
                     Ads.TryInterstitial("lose_return");
                 }
-                bool canLoseDouble = B.RevivedOnce && pre.Items.Count > 0;
+                bool canGearTrial = B.Stage.Mode == StageMode.Main && B.RevivedOnce && Profile.S.AdGearTrial < Meta.AdGearTrialMax;
+                bool canLoseDouble = B.RevivedOnce && !canGearTrial && pre.Items.Count > 0;
                 if (!B.RevivedOnce)
                 {
                     Ui.Btn(c, "复活再战", new Vector2(340, 124), new Vector2(-340, -640), Pal.Teal, () =>
@@ -2442,6 +2478,18 @@ namespace Liangshan
                             Sfx.PlayMusic(Bgm.Battle);
                         });
                     }, 44, "ic_ad");
+                }
+                else if (canGearTrial)
+                {
+                    Ui.Btn(c, "神兵试穿", new Vector2(340, 124), new Vector2(-340, -640), Pal.Orange, () =>
+                    {
+                        FakeAd("gear_trial", () =>
+                        {
+                            Game.I.Settle(B, false);
+                            CloseModal();
+                            Game.I.StartLevel(B.Stage.No, false, true);
+                        });
+                    }, 40, "ic_temper");
                 }
                 else if (canLoseDouble)
                 {
@@ -2457,7 +2505,7 @@ namespace Liangshan
                         });
                     }, 40, "ic_ad");
                 }
-                bool threeBtns = !B.RevivedOnce || canLoseDouble;
+                bool threeBtns = !B.RevivedOnce || canGearTrial || canLoseDouble;
                 Ui.Btn(c, "去养成", new Vector2(280, 124), new Vector2(threeBtns ? 0 : -170, -640), Pal.Hex("F2B632"), () => Leave(1), 44);
                 Ui.Btn(c, "返回", new Vector2(260, 124), new Vector2(threeBtns ? 330 : 170, -640), Pal.Slate, () => Leave(2), 44);
                 if (_v.Auto != null) Tween.Run(c, 3f, k => { }, () => { Game.I.Settle(B, false); Game.I.OnAutoDone(false); });

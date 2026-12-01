@@ -38,7 +38,7 @@ namespace Liangshan.Sim
         public float BigKillCoinMul = 1.0f;
 
         /// <summary>每撑过/击退一波发放的守城军饷基数（第 w 波结束进 w+1 波时发放：WaveBonusBase + WaveBonusPerWave × w）。</summary>
-        public int WaveBonusBase = 40;
+        public int WaveBonusBase = 42;
         public int WaveBonusPerWave = 52;
 
         /// <summary>首领血量压至第 1、第 2 阈值时当场爆出阶段钱袋（消除打首领零收入断档）。</summary>
@@ -173,8 +173,8 @@ namespace Liangshan.Sim
         /// <summary>波次血量递增斜率：HpScale(w) = 1 + HpScaleSlope × (w - 1)。第1波恒为1.0不变，中后期随27召唤+9强化满表战力同步抬升。</summary>
         public float HpScaleSlope = 1.00f;
         /// <summary>小兵全局基础厚度系数与前几波开场耐打修正（开场扎实耐打不秒怪，召唤与强化成型后爽快破敌）。</summary>
-        public float Bulk = 1.78f;
-        public float[] EarlyWaveTough = { 1.44f, 1.32f, 1.20f, 1.10f };
+        public float Bulk = 1.74f;
+        public float[] EarlyWaveTough = { 1.42f, 1.28f, 1.16f, 1.08f };
 
         /// <summary>首领行军移速倍率、狂暴波次与狂暴攻速/伤害倍率（对标蔚蓝星球：第4波登场→第5波推进至路中→第7波抵近寨墙施压）。</summary>
         public float BossPace = 0.55f;
@@ -192,12 +192,12 @@ namespace Liangshan.Sim
         public float GlobalHpMul = 1.00f;
         public float GlobalAtkMul = 1.00f;
 
-        /// <summary>50 关血量微调折线锚点与关间保底递增率（适度放宽约 8%~10% 容错，标准养成顺畅通关，跳过养成仍在第 4~5 关及各章受阻）。</summary>
-        public float[] HpTuneStages = { 1f, 4f, 5f, 10f, 25f, 40f, 50f };
-        public float[] HpTuneValues = { 1.46f, 2.02f, 2.14f, 2.64f, 2.08f, 2.44f, 2.50f };
-        public float StageMinStep1To5 = 1.18f;
-        public float StageMinStep6To15 = 1.12f;
-        public float StageMinStep16Plus = 1.075f;
+        /// <summary>100 关血量微调折线锚点与关间保底递增率（前 15 关丝滑爽推，16~50 关策略爬坡，51~100 关紧跟百关养成上限冲榜）。</summary>
+        public float[] HpTuneStages = { 1f, 3f, 5f, 10f, 15f, 25f, 40f, 60f, 80f, 100f };
+        public float[] HpTuneValues = { 1.44f, 1.62f, 2.02f, 2.84f, 2.16f, 2.32f, 2.58f, 2.66f, 2.34f, 1.84f };
+        public float StageMinStep1To5 = 1.13f;
+        public float StageMinStep6To15 = 1.095f;
+        public float StageMinStep16Plus = 1.036f;
     }
 
     /// <summary>单名好汉的可调战斗数值行。</summary>

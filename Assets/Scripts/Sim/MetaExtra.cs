@@ -43,7 +43,7 @@ namespace Liangshan.Sim
             return n;
         }
 
-        /// <summary>第 n 关第 k 个宝箱。逢 5 的关卡满血箱换成玄女天书和玄铁。</summary>
+        /// <summary>第 n 关第 k 个宝箱。前期（前两章）开箱大方投放招募令助推爽抽成型，全关满血金箱必掉招募令与高阶材料。</summary>
         public static Rewards LevelChestReward(int n, int k)
         {
             var r = new Rewards();
@@ -52,42 +52,65 @@ namespace Liangshan.Sim
             switch (k)
             {
                 case 0:
-                    r.Add(Cur.Copper, 500 + 50 * n);
-                    r.Add(Cur.Iron, 4 + n / 4);
-                    r.Add(Cur.AnyShard, 2 + ch);
+                    r.Add(Cur.Copper, 950 + 100 * n);
+                    r.Add(Cur.Iron, 11 + n * 6 / 5);
+                    r.Add(Cur.AnyShard, 2 + (ch + 1) / 2);
+                    if (n <= 20 || n % 3 == 0) r.Add(Cur.Token, 1);
                     break;
                 case 1:
-                    r.Add(Cur.Page, 10 + n / 2);
-                    r.Add(Cur.Silk, 100 + 10 * n);
-                    r.Add(Cur.AnyShard, 3 + ch);
-                    r.Add(Cur.Copper, 800 + 60 * n);
+                    r.Add(Cur.Page, 8 + n / 3);
+                    r.Add(Cur.Silk, 80 + 8 * n);
+                    r.Add(Cur.Copper, 1200 + 95 * n);
+                    r.Add(Cur.AnyShard, 3 + ch / 2);
+                    r.Add(n % 2 == 0 ? Cur.GearBox : Cur.Hammer, 1);
+                    if (n <= 10 && (n % 2 == 0 || big)) r.Add(Cur.Token, 1);
                     break;
                 default:
                     if (big)
                     {
-                        r.Add(Cur.Meteor, 2 + ch);
-                        r.Add(Cur.Tome, ch <= 2 ? 2 : 3);
+                        r.Add(Cur.Meteor, 2 + (ch + 1) / 2);
+                        r.Add(Cur.Tome, n % 10 == 0 ? 2 : 1);
                     }
-                    else r.Add(Cur.Page, 25 + n);
-                    r.Add(Cur.Ingot, big ? 150 : 100);
-                    r.Add(Cur.Silk, 200 + 20 * n);
+                    else
+                    {
+                        r.Add(Cur.Page, 14 + n / 2);
+                        r.Add(Cur.Refine, 2);
+                    }
+                    r.Add(Cur.Ingot, big ? 150 : 90);
+                    r.Add(Cur.Token, big && (n <= 20 || n % 10 == 0) ? 2 : 1);
+                    r.Add(Cur.Silk, 120 + 10 * n);
                     r.Add(Cur.GearBox, 1);
-                    r.Add(Cur.AnyShard, 4 + ch);
                     break;
             }
             return r;
         }
 
-        // ---------------- 扫荡 ----------------
+        // ---------------- 扫荡（1星通关即解锁，每日免费2次 + 广告每次加2次上限3次，固定1倍军饷 + 惊喜掉落） ----------------
 
-        /// <summary>三个宝箱都拿到的关卡可以扫荡：花体力直接拿一局胜利的常规奖励。</summary>
-        public static bool CanSweep(SaveData s, int level) => level <= s.Cleared && s.LevelChest[level - 1] == 7;
+        /// <summary>任意已通关主线关卡（1星起）即可扫荡，卡关时无需满血三星也能把体力转化为全维战力。</summary>
+        public static bool CanSweep(SaveData s, int level) => level >= 1 && level <= s.Cleared;
 
         public static Rewards Sweep(SaveData s, LevelDef st, Rng rng)
         {
-            if (!CanSweep(s, st.No) || !Spend(s, Cur.Stamina, BattleStamina)) return null;
+            if (!CanSweep(s, st.No) || SweepLeft(s) <= 0 || !Spend(s, Cur.Stamina, BattleStamina)) return null;
+            s.SweepUsed++;
             var r = BattleRewards(s, st, true, st.Waves, 1f, 0, rng);
+
+            // 扫荡惊喜掉落：18% 掉招募令（6次必出保底），18% 轮换掉装备箱或寻宝锤
+            s.SweepTokenPity++;
+            if (s.SweepTokenPity >= 6 || rng.Chance(0.18f))
+            {
+                s.SweepTokenPity = 0;
+                r.Add(Cur.Token, 1);
+            }
+            if (rng.Chance(0.18f))
+            {
+                var extra = (s.SweepBoxTurn++ & 1) == 0 ? Cur.GearBox : Cur.Hammer;
+                r.Add(extra, 1);
+            }
+
             Give(s, r);
+            r.Drops.Add(DropEquip(s, st.No, 0, rng));
             s.Battles++;
             s.Wins++;
             Progress(s, Act.Battle);
@@ -96,11 +119,74 @@ namespace Liangshan.Sim
             return r;
         }
 
+        /// <summary>一次领完多场扫荡。次数按剩余额度和调用方给定的体力上限裁剪，奖励合并成一份。</summary>
+        public static Rewards SweepBatch(SaveData s, LevelDef st, int times, Rng rng)
+        {
+            if (times <= 0) return null;
+            Rewards total = null;
+            for (int i = 0; i < times; i++)
+            {
+                var one = Sweep(s, st, rng);
+                if (one == null) break;
+                if (total == null) total = one;
+                else
+                {
+                    foreach (var it in one.Items) total.Add(it.Cur, it.N, it.Hero);
+                    foreach (var eq in one.Drops) total.Drops.Add(eq);
+                }
+            }
+            return total;
+        }
+
+        /// <summary>校场演武免体力速战：今日首胜（或通关第8关后）可直接消耗次数秒领满额胜利奖励。</summary>
+        public static bool CanQuickDaily(SaveData s) => s.DailyWonDay == s.Day + 1 || s.Cleared >= 8;
+
+        public static Rewards SweepDaily(SaveData s, int today, Rng rng)
+        {
+            int maxDaily = DailyTriesMax + s.AdDailyTries;
+            if (!CanQuickDaily(s) || s.DailyTries >= maxDaily) return null;
+            s.DailyTries++;
+            var st = Defs.DailyStage(s.Cleared, today);
+            var r = BattleRewards(s, st, true, st.Waves, 1f, 0, rng);
+            Give(s, r);
+            r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 1, rng));
+            s.Battles++;
+            s.Wins++;
+            s.DailyWonDay = s.Day + 1;
+            Progress(s, Act.Battle);
+            Progress(s, Act.Win);
+            return r;
+        }
+
+        /// <summary>智取生辰纲免体力一键扫荡（对标星球矿场）：首次手打定标后，每日免费/广告次数直接按最高纪录与当前主线进度秒领。</summary>
+        public static int EscortSweepPorters(SaveData s) => Math.Max(12, s.BestEscortPorters);
+
+        public static bool CanSweepEscort(SaveData s) => s.BestEscortPorters > 0 || s.Cleared >= 10;
+
+        public static Rewards SweepEscort(SaveData s, Rng rng)
+        {
+            int maxEscort = EscortTriesMax + s.AdEscortTries;
+            if (!CanSweepEscort(s) || s.EscortTries >= maxEscort) return null;
+            s.EscortTries++;
+            int refCleared = Math.Max(s.Cleared, s.BestEscortStage);
+            var st = Defs.EscortStage(refCleared);
+            int porters = Math.Min(st.Waves * st.PorterCount, EscortSweepPorters(s));
+            var r = BattleRewards(s, st, true, st.Waves, 1f, porters, rng);
+            Give(s, r);
+            if (porters >= 4) r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 1, rng));
+            if (porters >= 10) r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 1, rng));
+            s.Battles++;
+            s.Wins++;
+            Progress(s, Act.Battle);
+            Progress(s, Act.Win);
+            return r;
+        }
+
         // ---------------- 天书（寨主技能） ----------------
 
-        public const int PageMax = 30;
-        public static int PageCost(int lv) => 10 + 5 * lv;
-        public static int PageCopper(int lv) => 500 + 200 * lv;
+        public const int PageMax = 50;
+        public static int PageCost(int lv) => lv < 12 ? 10 + 5 * lv : 10 + 5 * lv + (lv - 11) * 4;
+        public static int PageCopper(int lv) => 400 + 180 * lv + (lv >= 15 ? (lv - 14) * 160 : 0);
         public const float PageLord = 0.06f, PageDmg = 0.005f;
 
         public static bool CanPage(SaveData s) => s.PageLv < PageMax && s.Pages >= PageCost(s.PageLv) && s.Copper >= PageCopper(s.PageLv);
@@ -225,28 +311,27 @@ namespace Liangshan.Sim
 
         public struct GearDrop
         {
-            public int Slot, Quality, Iron;
+            public int Slot, Quality, Tier, Iron;
             public bool Upgraded;
+            public EquipData Item;
         }
 
-        /// <summary>开一个装备箱：随机部位、品质（精良 65 / 史诗 28 / 传说 7）。比身上的好就换上，否则熔成精铁。</summary>
+        /// <summary>开一个神兵装备箱：直接掉落 1 件当阶高品实体装备（保底蓝起、高概率紫/金/红）进背包，若比身上强则自动标记推荐换装。</summary>
         public static GearDrop? OpenGearBox(SaveData s, Rng rng)
         {
             if (s.GearBoxes <= 0) return null;
             s.GearBoxes--;
-            float r = rng.F() * 100;
-            var d = new GearDrop { Slot = rng.Int(Equips.Length), Quality = r < 65 ? 1 : r < 93 ? 2 : 3 };
-            if (d.Quality > s.EquipQ[d.Slot])
+            var eq = DropEquip(s, Math.Max(1, s.Cleared + 1), 2, rng);
+            var cur = GetEquipped(s, eq.Slot);
+            bool better = cur == null || EquipItemScore(eq) > EquipItemScore(cur);
+            return new GearDrop
             {
-                s.EquipQ[d.Slot] = d.Quality;
-                d.Upgraded = true;
-            }
-            else
-            {
-                d.Iron = 8 * (d.Quality + 1);
-                s.Iron += d.Iron;
-            }
-            return d;
+                Slot = eq.Slot,
+                Quality = eq.Quality,
+                Tier = eq.Tier,
+                Upgraded = better,
+                Item = eq,
+            };
         }
 
         // ---------------- 聚义宴（定时体力） ----------------

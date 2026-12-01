@@ -199,6 +199,8 @@ namespace Liangshan
 
         /// <summary>首通解锁的新好汉：回到主页后全屏揭晓一次。</summary>
         HeroId? _pendingReveal;
+        /// <summary>登录集中展示「巡山奖励（挂机 + 扫荡）」：每次启动会话只自动弹出一次。</summary>
+        static bool _loginPatrolShown;
 
         public void ShowHome(int tab = 2)
         {
@@ -212,6 +214,17 @@ namespace Liangshan
                 var h = _pendingReveal.Value;
                 var home = _home;
                 Tween.Run(home, 0.35f, k => { }, () => MetaFx.HeroReveal(home.Layer, h));
+            }
+            else if (!_loginPatrolShown && _shots == null && !Application.isBatchMode && _autoSkill < 0
+                && tab == HomeScreen.TabBattle && Meta.ShouldShowLoginPatrol(Profile.S, Profile.Now))
+            {
+                _loginPatrolShown = true;
+                var home = _home;
+                Tween.Run(home, 0.25f, k => { }, () =>
+                {
+                    if (home && home == _home && !MetaUi.IsOpen(home.Layer, "idle"))
+                        MetaUi.Idle(home.Layer);
+                });
             }
             _pendingReveal = null;
             if (Profile.S.Cleared < Defs.LevelCount)
@@ -279,20 +292,23 @@ namespace Liangshan
             go();
         }
 
-        public void StartLevel(int no, bool bonus2Star = false)
+        public void StartLevel(int no, bool bonus2Star = false, bool gearTrial = false)
         {
             _bonus2Star = bonus2Star;
-            if (!Play(Defs.Level(Mathf.Min(no, Profile.S.Cleared + 1)))) _bonus2Star = false;
+            _gearTrial = gearTrial;
+            if (!Play(Defs.Level(Mathf.Min(no, Profile.S.Cleared + 1)))) { _bonus2Star = false; _gearTrial = false; }
         }
 
         bool _bonus2Star;
+        bool _gearTrial;
         bool _spentStaminaThisRun;
+        bool _escortRecordOnly;
 
         public void StartDaily() => Play(Defs.DailyStage(Profile.S.Cleared, Profile.Today));
 
         public void StartEscort() => Play(Defs.EscortStage(Profile.S.Cleared));
 
-        /// <summary>出征检查体力和次数；不够时弹补给窗或提示，返回 false。</summary>
+        /// <summary>出征检查体力和次数：主线耗体力，校场演武与生辰纲免体力（生辰纲次数用完后仍可纯冲刺最高挑担纪录）。</summary>
         public bool Play(LevelDef st)
         {
             var s = Profile.S;
@@ -300,8 +316,8 @@ namespace Liangshan
             int maxDaily = Meta.DailyTriesMax + s.AdDailyTries;
             int maxEscort = Meta.EscortTriesMax + s.AdEscortTries;
             if (st.Mode == StageMode.Daily && s.DailyTries >= maxDaily && !auto) { Ui.Toast("今日挑战次数已用完", 200); return false; }
-            if (st.Mode == StageMode.Escort && s.EscortTries >= maxEscort && !auto) { Ui.Toast("今日截纲次数已用完", 200); return false; }
-            if (!auto && !Meta.Spend(s, Cur.Stamina, Meta.BattleStamina))
+            bool needStamina = st.Mode == StageMode.Main;
+            if (!auto && needStamina && !Meta.Spend(s, Cur.Stamina, Meta.BattleStamina))
             {
                 if (_home) MetaUi.StaminaShop(_home.Layer);
                 else
@@ -311,9 +327,14 @@ namespace Liangshan
                 }
                 return false;
             }
-            _spentStaminaThisRun = !auto;
+            _spentStaminaThisRun = !auto && needStamina;
+            _escortRecordOnly = false;
             if (st.Mode == StageMode.Daily) s.DailyTries++;
-            if (st.Mode == StageMode.Escort) s.EscortTries++;
+            if (st.Mode == StageMode.Escort)
+            {
+                if (s.EscortTries < maxEscort) s.EscortTries++;
+                else _escortRecordOnly = !auto;
+            }
             if (st.Mode == StageMode.Main) s.Selected = st.No;
             Profile.Save();
             Launch(st);
@@ -361,7 +382,7 @@ namespace Liangshan
             Clear();
             _stage = st;
             _settled = false;
-            var lo = Meta.BuildLoadout(Profile.S);
+            var lo = Meta.BuildLoadout(Profile.S, null, _gearTrial);
             var need = BattleArt(st, lo.Lineup);
             ArtPack.Keep(need);
             WithArt(need, () => Begin(st, lo));
@@ -375,6 +396,13 @@ namespace Liangshan
             bool tutorial = _autoSkill < 0 && Profile.S.TutorialDone == 0 && st.Mode == StageMode.Main && st.No == 1;
             _seed = _autoSkill >= 0 ? 20261031 + _autoSkill : Environment.TickCount;
             _battle.Begin(_seed, st, lo, tutorial);
+            if (_gearTrial)
+            {
+                _gearTrial = false;
+                Profile.S.AdGearTrial++;
+                Profile.Save();
+                _battle.Hud?.Banner("神兵试穿已生效", "全身装备临时+1阶 · 银两+60 · 护盾+15%", Pal.Hex("D87B16"), "ic_temper", true);
+            }
             if (_bonus2Star)
             {
                 _bonus2Star = false;
@@ -405,8 +433,11 @@ namespace Liangshan
             Analytics.LevelStart(st.No, st.Title, mode);
         }
 
-        Rewards Compute(Battle b, bool win) =>
-            Meta.BattleRewards(Profile.S, b.Stage, win, b.Wave, b.WallMax > 0 ? b.Wall / b.WallMax : 0, b.PortersKilled, new Rng(_seed ^ 0x5A5A));
+        Rewards Compute(Battle b, bool win)
+        {
+            if (b.Stage.Mode == StageMode.Escort && _escortRecordOnly) return new Rewards();
+            return Meta.BattleRewards(Profile.S, b.Stage, win, b.Wave, b.WallMax > 0 ? b.Wall / b.WallMax : 0, b.PortersKilled, new Rng(_seed ^ 0x5A5A));
+        }
 
         public Rewards Preview(Battle b, bool win) => Compute(b, win);
 
@@ -418,9 +449,12 @@ namespace Liangshan
             if (win) Analytics.LevelClear(b.Wave, b.Kills);
             else Analytics.LevelFail("lose", b.Wave, b.Kills);
             var s = Profile.S;
+            int prevPorters = s.BestEscortPorters;
             var r = Compute(b, win);
             Meta.Give(s, r);
-            Meta.FinishMain(s, b.Stage, win, r);
+            Meta.FinishMain(s, b.Stage, win, r, b.PortersKilled);
+            if (b.Stage.Mode == StageMode.Escort && b.PortersKilled > prevPorters)
+                Ui.Toast($"刷新生辰纲最高纪录：{b.PortersKilled} 担！", 230);
             Meta.MarkSeen(s, b.Seen);
             Profile.Save();
             if (r.Unlock.HasValue && r.First) _pendingReveal = r.Unlock;
@@ -430,7 +464,7 @@ namespace Liangshan
 
         public void GiveAgain(Rewards r)
         {
-            foreach (var it in r.Items) Meta.Give(Profile.S, it);
+            Meta.GiveDoubleBonus(Profile.S, r);
             Profile.Save();
         }
 
@@ -1457,6 +1491,10 @@ namespace Liangshan
                 MetaUi.ForgeSlot(_home.Layer, 0, null, true);
                 yield return WaitReal(0.5f);
                 Shot("ui_equip_wash");
+                yield return WaitReal(0.2f);
+                MetaEquipUi.SmithCraftModal(_home.Layer);
+                yield return WaitReal(0.6f);
+                Shot("ui_smith_craft");
                 yield return WaitReal(0.3f);
                 Application.Quit(0);
                 yield break;

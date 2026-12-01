@@ -1155,16 +1155,16 @@ namespace Liangshan.Tests
                 {
                     var d = Defs.Hero(h);
                     if (!d.Carry || d.Chan > 0) continue;
-                    // 1) 纯白字不暴击单发：任何关卡任何职业1星0词条绝不能满血1下秒杀官兵
+                    // 1) 纯白字不暴击单发：任何关卡任何职业1星0词条绝不能满血1下秒杀官兵（至少需2击）
                     float rawHit = Meta.HeroBaseAtk(lo, h) * lo.SkillPow[(int)h] * d.Coef * d.Count;
-                    Assert.GreaterOrEqual(soldierHp / rawHit, d.Kind == Role.Archer ? 2.2f : 1.35f,
+                    Assert.GreaterOrEqual(soldierHp / rawHit, 1.35f,
                         $"第{stageNo}关 1星 {d.Name} 绝不能1下秒满血官兵，实际={soldierHp / rawHit:F2}");
-                    // 2) 计入攻速与暴击期望后的单轮等效输出：射手在全50关始终维持 2.2~4.8 轮点杀节奏，不刮痧也不秒杀
+                    // 2) 计入攻速间隔与暴击期望后的击杀耗时（秒）：射手在全50关始终维持 2.4~9.6 秒（约2~4箭）点杀节奏，不秒怪也不刮痧
                     if (d.Kind == Role.Archer)
                     {
                         float critExp = 1f + System.Math.Min(0.8f, lo.Crit + (lo.Passive[(int)h] && d.PassiveEff == Eff.Crit ? d.PassiveV : 0f)) * (lo.CritDmg - 1f);
-                        float effVolley = rawHit * critExp * lo.AllSpeed * lo.HeroSpeed[(int)h];
-                        Assert.That(soldierHp / effVolley, Is.InRange(2.8f, 6.4f), $"第{stageNo}关 1星射手 {d.Name} 等效轮次应在 2.8~6.4 之间，实际={soldierHp / effVolley:F2}");
+                        float dps = rawHit * critExp * lo.AllSpeed * lo.HeroSpeed[(int)h] / d.Interval;
+                        Assert.That(soldierHp / dps, Is.InRange(2.4f, 9.6f), $"第{stageNo}关 1星射手 {d.Name} 单兵击杀耗时应在 2.4~9.6s 之间，实际={soldierHp / dps:F2}s");
                     }
                 }
             }

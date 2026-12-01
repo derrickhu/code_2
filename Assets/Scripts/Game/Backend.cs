@@ -79,8 +79,15 @@ namespace Liangshan
         }
 
         static StoredToken _tok;
+        static bool _announced;
 
         public static string UserId => _tok != null ? _tok.userId : "";
+        /// <summary>云账号已经确定失败，设置页不要再停在「获取中」。</summary>
+        public static bool LoginFailed { get; private set; }
+        /// <summary>拿到 userId 时通知一次。设置页和主页名字可能比登录更早画出来。</summary>
+        public static event Action AccountReady;
+        /// <summary>这次登录失败，而且手里还没有账号。</summary>
+        public static event Action AccountFailed;
 
         static bool UseWx => !Application.isEditor && WxType() != null;
         static string PlatformCode => UseWx ? "wx" : "anon";
@@ -90,11 +97,12 @@ namespace Liangshan
         public static IEnumerator EnsureToken(Action<string> done)
         {
             long now = NowMs();
-            if (_tok != null && _tok.expiresAt - now > 60000L) { done(null); yield break; }
+            if (_tok != null && _tok.expiresAt - now > 60000L) { Announce(); done(null); yield break; }
             StoredToken cached = LoadToken();
             if (cached != null && cached.expiresAt - now > 60000L)
             {
                 _tok = cached;
+                Announce();
                 done(null);
                 yield break;
             }
@@ -109,6 +117,7 @@ namespace Liangshan
                 while (!back && Time.realtimeSinceStartup < until) yield return null;
                 if (string.IsNullOrEmpty(code))
                 {
+                    FailLogin();
                     done("wx.login gave no code: " + (fail ?? "timeout"));
                     yield break;
                 }
@@ -121,6 +130,7 @@ namespace Liangshan
             yield return Post(CloudConfig.LoginPath, JsonUtility.ToJson(body), null, (s, r) => { status = s; reply = r; });
             if (status != 200 || reply == null || !reply.ok || reply.data == null || string.IsNullOrEmpty(reply.data.token))
             {
+                FailLogin();
                 done(Describe(status, reply));
                 yield break;
             }
@@ -134,7 +144,24 @@ namespace Liangshan
             PlayerPrefs.SetString(CloudConfig.TokenKey, JsonUtility.ToJson(_tok));
             PlayerPrefs.Save();
             Debug.Log("[Backend] login ok userId=" + _tok.userId);
+            Announce();
             done(null);
+        }
+
+        static void Announce()
+        {
+            if (string.IsNullOrEmpty(UserId)) return;
+            LoginFailed = false;
+            if (_announced) return;
+            _announced = true;
+            AccountReady?.Invoke();
+        }
+
+        static void FailLogin()
+        {
+            if (!string.IsNullOrEmpty(UserId)) return;
+            LoginFailed = true;
+            AccountFailed?.Invoke();
         }
 
         public static IEnumerator Call(string path, string json, Action<long, CloudReply, string> done)
@@ -179,6 +206,7 @@ namespace Liangshan
         public static void ClearToken()
         {
             _tok = null;
+            _announced = false;
             PlayerPrefs.DeleteKey(CloudConfig.TokenKey);
         }
 

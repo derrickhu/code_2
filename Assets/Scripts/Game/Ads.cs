@@ -68,9 +68,9 @@ namespace Liangshan
             "reel_jackpot",
             "start_2star", "swap_unit", "speed2",
             "recruit", "totem_pull",
-            "gear_box",
+            "gear_box", "gear_temper", "gear_melt2", "gear_smith_wash", "gear_smith_craft", "gear_trial",
             "stamina", "shop_stamina", "shop_ingot", "welfare_double",
-            "idle", "daily_extra", "escort_extra",
+            "idle", "main_sweep", "daily_extra", "escort_extra",
         };
 
         /// <summary>按细分场景解析微信激励视频 adUnitId。</summary>
@@ -103,6 +103,11 @@ namespace Liangshan
                     specific = GachaPull;
                     break;
                 case "gear_box":
+                case "gear_temper":
+                case "gear_melt2":
+                case "gear_smith_wash":
+                case "gear_smith_craft":
+                case "gear_trial":
                     specific = GearBox;
                     break;
                 case "stamina":
@@ -112,6 +117,7 @@ namespace Liangshan
                     specific = Supply;
                     break;
                 case "idle":
+                case "main_sweep":
                 case "daily_extra":
                 case "escort_extra":
                     specific = PatrolDungeon;

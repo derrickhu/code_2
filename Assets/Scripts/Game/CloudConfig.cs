@@ -23,6 +23,7 @@ namespace Liangshan
         public const string RankSubmitPath = Prefix + "/rank/submit";
         public const string RankListPath = Prefix + "/rank/list";
         public const string RankLikePath = Prefix + "/rank/like";
+        public const string AvatarPath = Prefix + "/avatar";
         public const string GameClubSyncPath = Prefix + "/gameclub/sync";
 
         public const int RequestTimeoutSec = 10;

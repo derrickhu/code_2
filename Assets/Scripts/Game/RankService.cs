@@ -82,6 +82,7 @@ namespace Liangshan
         {
             public string Id;
             public string Name;
+            public string Avatar;
             public int Gender; // 0 无, 1 男(♂), 2 女(♀)
             public int Cleared;
             public int Stars;
@@ -120,8 +121,8 @@ namespace Liangshan
         {
             get
             {
-                var s = Profile.S;
-                if (s != null && !string.IsNullOrWhiteSpace(s.Nick)) return s.Nick.Trim();
+                string nick = WxProfile.Nick;
+                if (!string.IsNullOrEmpty(nick)) return nick;
                 string id = Backend.UserId;
                 if (string.IsNullOrEmpty(id)) id = SystemInfo.deviceUniqueIdentifier ?? "liangshan";
                 uint h = 2166136261;
@@ -156,7 +157,7 @@ namespace Liangshan
             var body = new SubmitBody
             {
                 name = MyName,
-                avatar = "",
+                avatar = WxProfile.Avatar,
                 cleared = s.Cleared,
                 stars = Meta.TotalStars(s),
                 power = power,
@@ -254,6 +255,7 @@ namespace Liangshan
             {
                 Id = "me",
                 Name = MyName,
+                Avatar = WxProfile.Avatar,
                 Gender = 0,
                 Cleared = s.Cleared,
                 Stars = Meta.TotalStars(s),
@@ -305,6 +307,7 @@ namespace Liangshan
                 {
                     Id = "c_" + c.userId,
                     Name = string.IsNullOrEmpty(c.name) ? "梁山好汉" : c.name,
+                    Avatar = c.avatar ?? "",
                     Gender = 0,
                     Cleared = c.cleared,
                     Stars = c.stars,

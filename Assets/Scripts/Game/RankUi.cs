@@ -294,8 +294,9 @@ namespace Liangshan
             float textCenterX = 18f;
             float nameY = isFirst ? 12f : 10f;
             float scoreY = isFirst ? -32f : -28f;
-            Ui.Outlined(slot, Truncate(e.Name, 7), isFirst ? 28 : 25, e.IsMe ? Pal.Hex("FFF284") : Color.white,
+            var podName = Ui.Outlined(slot, Truncate(e.Name, 7), isFirst ? 28 : 25, e.IsMe ? Pal.Hex("FFF284") : Color.white,
                 new Vector2(textCenterX, nameY), new Vector2(podSz.x - 84f, 40), plaqueEdge, 2.2f);
+            WxProfile.ApplyFont(podName);
             Ui.GradOutlined(slot, ScoreLabel(e), isFirst ? 32 : 28, Color.white, Pal.Hex("FFE68E"),
                 new Vector2(textCenterX, scoreY), new Vector2(podSz.x - 48f, 44), plaqueEdge, 2.6f);
 
@@ -353,12 +354,13 @@ namespace Liangshan
             }
 
             // 2) 手绘宝剑雕花头像框（前 6 名金翼王冠框，其余冰晶银剑框）
-            BuildOrnateAvatar(row, e.Hero, rank <= 6 || e.Cleared >= 36, new Vector2(-288f, 2f), 116f);
+            BuildOrnateAvatar(row, e.Hero, rank <= 6 || e.Cleared >= 36, new Vector2(-288f, 2f), 116f, e.Avatar);
 
             // 3) 性别徽记 + 深棕粗体昵称 + 下方美术级雕花称号徽章
             string genderPrefix = e.Gender == 2 ? "<color=#FF6EA8>♀</color>" : e.Gender == 1 ? "<color=#3B9EFF>♂</color>" : "";
-            Ui.Label(row, genderPrefix + Truncate(e.Name, 8), 29, Pal.Hex("5A473A"),
+            var rowName = Ui.Label(row, genderPrefix + Truncate(e.Name, 8), 29, Pal.Hex("5A473A"),
                 new Vector2(-58f, 30f), new Vector2(304, 42), TextAnchor.MiddleLeft, Fonts.Heavy, "name");
+            WxProfile.ApplyFont(rowName);
 
             var (titleTxt, titleTier) = Meta.HonorTitle(rank, e.Cleared, e.Power);
             BuildTitleBadge(row, titleTxt, titleTier, new Vector2(-114f, -22f), 0.90f);
@@ -395,7 +397,6 @@ namespace Liangshan
                     new Vector2(-412f, 2f), new Vector2(114, 72), Pal.Hex("543208"), 3.0f);
             }
 
-            // 统帅宋江金翼雕花头像框（点击可改榜上名号）
             var av = Ui.Rect(meSlot, "myAvatar");
             av.anchoredPosition = new Vector2(-288f, 2f);
             av.sizeDelta = new Vector2(114, 114);
@@ -404,9 +405,9 @@ namespace Liangshan
             mask.anchoredPosition = new Vector2(0f, -4f);
             mask.gameObject.AddComponent<RectMask2D>();
             Ui.Box(mask, new Vector2(82, 86), Vector2.zero, Pal.Hex("234466"), Art.White);
-            Ui.Icon(mask, "lord_songjiang", 142, new Vector2(-6, -14));
-            var avFrame = Ui.Icon(av, "ui/rank_av_gold", 116, Vector2.zero, "frame");
-            Ui.Tap(avFrame, () => ShowRenameModal(layer, refresh), av);
+            var myFace = Ui.Icon(mask, "lord_songjiang", 142, new Vector2(-6, -14));
+            Avatars.Fill(myFace, mask, me.Avatar);
+            Ui.Icon(av, "ui/rank_av_gold", 116, Vector2.zero, "frame");
 
             // 中部醒目个人进度 + 精炼追赶目标（清爽两行，绝不拥挤）
             string myMain = _board == RankService.BoardPower
@@ -434,10 +435,11 @@ namespace Liangshan
                         : $"再夺 {Mathf.Max(1, prev.Stars - me.Stars + 1)} 星{goal}";
             }
             else
-                chaseTxt = $"{Truncate(me.Name, 8)} · 点击头像可改名";
+                chaseTxt = WxProfile.HasNick ? Truncate(me.Name, 8) : "可在设置里授权微信昵称";
 
-            Ui.Label(meSlot, chaseTxt, 22, Pal.Hex("7C5526"),
+            var chase = Ui.Label(meSlot, chaseTxt, 22, Pal.Hex("7C5526"),
                 new Vector2(-18f, -22f), new Vector2(400, 32), TextAnchor.MiddleLeft, Fonts.Bold);
+            if (WxProfile.HasNick) WxProfile.ApplyFont(chase);
 
             // 右侧大范围暖金放射光晕 + 发光宝箱【进度奖励】（完全还原参考图右下高光宝箱！）
             var chestSlot = Ui.Rect(meSlot, "rewardBtn");
@@ -587,7 +589,7 @@ namespace Liangshan
             Ui.GradOutlined(b, title, 23, Color.white, bot, new Vector2(2f, 1f), new Vector2(w - 64f, 44), edge, 2.2f);
         }
 
-        static void BuildOrnateAvatar(Transform parent, HeroId h, bool gold, Vector2 pos, float sz)
+        static void BuildOrnateAvatar(Transform parent, HeroId h, bool gold, Vector2 pos, float sz, string photo = null)
         {
             var box = Ui.Rect(parent, "avatar");
             box.anchoredPosition = pos;
@@ -603,7 +605,8 @@ namespace Liangshan
                 gold ? Pal.Hex("2C4E72") : Pal.Hex("24486A"), Art.White, "bg");
 
             var d = Defs.Hero(h);
-            Ui.Icon(mask, d.Art, innerH * 0.98f, new Vector2(0, -innerH * 0.01f));
+            var face = Ui.Icon(mask, d.Art, innerH * 0.98f, new Vector2(0, -innerH * 0.01f));
+            Avatars.Fill(face, mask, photo);
 
             // 雕花外框压在人像上层，形成参考图同款立体压边遮罩感！
             Ui.Icon(box, gold ? "ui/rank_av_gold" : "ui/rank_av_azure", sz, Vector2.zero, "frame");
@@ -777,10 +780,11 @@ namespace Liangshan
             MetaUi.Modal(layer, "rankPlayer", "好汉名片", new Vector2(880, 860), out var p, Pal.Hex("2B6E9A"));
 
             Ui.Skin(p, "dark", new Vector2(804, 210), new Vector2(0, 216f), 1f);
-            BuildOrnateAvatar(p, e.Hero, rank <= 6 || e.Cleared >= 30, new Vector2(-296f, 216f), 146f);
+            BuildOrnateAvatar(p, e.Hero, rank <= 6 || e.Cleared >= 30, new Vector2(-296f, 216f), 146f, e.Avatar);
 
-            Ui.GradOutlined(p, e.Name, 36, Color.white, Pal.Hex("FFE890"),
+            var cardName = Ui.GradOutlined(p, e.Name, 36, Color.white, Pal.Hex("FFE890"),
                 new Vector2(26f, 264f), new Vector2(440, 48), Pal.Ink, 2.4f, TextAnchor.MiddleLeft);
+            WxProfile.ApplyFont(cardName);
             var (titleTxt, titleTier) = Meta.HonorTitle(rank, e.Cleared, e.Power);
             BuildTitleBadge(p, titleTxt, titleTier, new Vector2(-84f, 204f), 0.94f);
             Ui.Outlined(p, $"第 {rank} 名  ·  主线 第{Mathf.Max(1, e.Cleared)}关  ·  总战力 {Ui.Num(e.Power)}",
@@ -823,45 +827,6 @@ namespace Liangshan
                     ShowPlayerCard(layer, e, rank, refresh);
                     refresh?.Invoke();
                 }, 34, null, liked ? (Color?)null : Pal.Hex("543008"));
-        }
-
-        // ---------------- 玩家自定义榜上名号 ----------------
-
-        public static void OpenRename(Transform layer, Action refresh) => ShowRenameModal(layer, refresh);
-
-        static void ShowRenameModal(Transform layer, Action refresh)
-        {
-            var m = MetaUi.Modal(layer, "rankNick", "修改榜上名号", new Vector2(780, 560), out var p, Pal.Hex("3A6E98"));
-            Ui.Label(p, "点击随机切换响亮梁山名号，实时同步至全服排行榜", 25, Pal.SubInk, new Vector2(0, 126f), new Vector2(680, 44));
-
-            var box = Ui.Skin(p, "dark", new Vector2(560, 88), new Vector2(0, 26f), 1f);
-            string curName = RankService.MyName;
-            var txt = Ui.Outlined(box.transform, curName, 34, Pal.Hex("FFE88E"), Vector2.zero, new Vector2(520, 64), Pal.Ink, 2.0f);
-
-            string[] pool =
-            {
-                "及时雨·无双", "水泊少寨主", "梁山第一枪", "天罡破阵子", "风雪山神庙",
-                "剑指东京城", "聚义堂魁首", "八十万禁军", "醉卧芦花荡", "星宿镇九州",
-            };
-            int seedIdx = Mathf.Abs(Environment.TickCount) % pool.Length;
-
-            Ui.Btn(p, "换个名号", new Vector2(248, 86), new Vector2(-150f, -124f), Pal.Azure, () =>
-            {
-                Sfx.Play(Snd.Tap);
-                curName = pool[seedIdx++ % pool.Length] + UnityEngine.Random.Range(10, 99);
-                txt.text = curName;
-            }, 32);
-
-            Ui.Btn(p, "确认上榜", new Vector2(248, 86), new Vector2(150f, -124f), Pal.Gold, () =>
-            {
-                S.Nick = curName;
-                Profile.Save();
-                RankService.SubmitIfChanged(true);
-                Sfx.Play(Snd.Coin);
-                MetaUi.Close(m);
-                refresh?.Invoke();
-                Ui.Toast("名号已更新：" + curName, 240f);
-            }, 32, null, Pal.Hex("543008"));
         }
 
         static string ScoreLabel(RankService.Entry e)
