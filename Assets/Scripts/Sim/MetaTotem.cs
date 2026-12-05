@@ -31,7 +31,15 @@ namespace Liangshan.Sim
         public static readonly string[] TotemRarityNames = { "普通", "稀有", "史诗", "传说", "绝世" };
         public static readonly int[] TotemBaseAtk = { 0, 2, 5, 11, 22 };
 
-        public const int TotemKindCount = 8 + Defs.RoleCount;
+        public const int TotemBaseKindCount = 8 + Defs.RoleCount; // 0..13 常规图腾
+        public const int TotemKindLordCast = TotemBaseKindCount;      // 14 【剑意共鸣】每次挥剑叠全军终伤
+        public const int TotemKindPerkStack = TotemBaseKindCount + 1; // 15 【兵法积势】每选1张卡叠全军伤
+        public const int TotemKindSummon2Star = TotemBaseKindCount + 2; // 16 【星宿降临】召唤直接2星概率
+        public const int TotemKindFlyArmor = TotemBaseKindCount + 3;  // 17 【伏空破甲】对飞行/重甲伤害
+        public const int TotemKindCount = TotemBaseKindCount + 4;     // 共 18 种
+        public const int TotemStartCoinsCap = 240;
+
+        public static bool IsRareMechTotem(int kind) => kind >= TotemBaseKindCount && kind < TotemKindCount;
 
         static readonly float[][] TotemVals =
         {
@@ -40,16 +48,21 @@ namespace Liangshan.Sim
             new[] { 0.08f, 0.14f, 0.22f, 0.32f }, // 2 对前3波怪物伤害
             new[] { 0.10f, 0.18f, 0.28f, 0.40f }, // 3 对减速/眩晕怪物伤害
             new[] { 0.08f, 0.15f, 0.24f, 0.36f }, // 4 对精英与首领伤害
-            new[] { 15f,   25f,   40f,   60f   }, // 5 开局初始银两
+            new[] { 15f,   25f,   40f,   60f   }, // 5 开局初始银两（多枚封顶 +240）
             new[] { 0.02f, 0.035f,0.055f,0.08f }, // 6 全军暴击率
             new[] { 0.02f, 0.04f, 0.06f, 0.09f }, // 7 寨墙受到伤害减免
             new[] { 0.06f, 0.11f, 0.18f, 0.26f }, // 8..13 职业伤害
+            new[] { 0.02f, 0.035f,0.06f, 0.095f}, // 14 【剑意共鸣】每次挥剑全军终伤
+            new[] { 0.008f,0.012f,0.020f,0.032f}, // 15 【兵法积势】每选1张卡全军伤
+            new[] { 0.03f, 0.05f, 0.09f, 0.14f }, // 16 【星宿降临】召唤直接2星概率
+            new[] { 0.08f, 0.14f, 0.22f, 0.34f }, // 17 【伏空破甲】对飞行与重甲伤害
         };
 
         public static float TotemVal(int kind, int rarity)
         {
             int r = Math.Max(1, Math.Min(4, rarity)) - 1;
-            return TotemVals[Math.Min(kind, 8)][r];
+            int row = kind < 8 ? kind : kind < TotemBaseKindCount ? 8 : Math.Min(TotemVals.Length - 1, 9 + (kind - TotemBaseKindCount));
+            return TotemVals[row][r];
         }
 
         public static string TotemFullName(TotemData t) =>
@@ -63,7 +76,7 @@ namespace Liangshan.Sim
         {
             float v = TotemVal(t.Kind, t.Rarity);
             string num = t.Kind == 5 ? $"+{v:0}" : $"+{v * 100:0.#}%";
-            if (richGreen) num = $"<color=#1E9438>{num}</color>";
+            if (richGreen) num = IsRareMechTotem(t.Kind) ? $"<color=#C96A04>{num}</color>" : $"<color=#1E9438>{num}</color>";
             switch (t.Kind)
             {
                 case 0: return $"好汉最终伤害 {num}";
@@ -74,6 +87,10 @@ namespace Liangshan.Sim
                 case 5: return $"开局初始银两 {num}";
                 case 6: return $"全军暴击率 {num}";
                 case 7: return $"寨墙受到的伤害减免 {num}";
+                case TotemKindLordCast: return $"【剑意共鸣】每次挥剑全军终伤 {num}（上限4层）";
+                case TotemKindPerkStack: return $"【兵法积势】局内每选1张卡全军伤 {num}";
+                case TotemKindSummon2Star: return $"【星宿降临】召唤好汉 {num} 概率直接2星";
+                case TotemKindFlyArmor: return $"【伏空破甲】对飞行与重甲官军伤害 {num}";
                 default: return $"{Defs.RoleName((Role)(t.Kind - 8))}职业伤害 {num}";
             }
         }
@@ -147,17 +164,30 @@ namespace Liangshan.Sim
             return -1;
         }
 
+        static int RollTotemKind(int rarity, Rng rng, int exclude = -1)
+        {
+            // 史诗(2)及以上品质有概率出 4 类高追逐机制图腾；稀有(1)只出常规词条
+            int pool = rarity >= 2 ? TotemKindCount : TotemBaseKindCount;
+            if (exclude >= 0 && exclude < pool)
+            {
+                int next = rng.Int(pool - 1);
+                return next >= exclude ? next + 1 : next;
+            }
+            return rng.Int(pool);
+        }
+
         public static TotemData RollTotem(SaveData s, int rarity, Rng rng, int fixedSlot = -1)
         {
             if (s.NextTotemId < 1) s.NextTotemId = 1;
             int slot = fixedSlot >= 0 ? fixedSlot : rng.Int(Equips.Length);
+            int rar = Math.Max(1, Math.Min(4, rarity));
             var t = new TotemData
             {
                 Id = s.NextTotemId++,
                 Beast = rng.Int(BeastNames.Length),
                 Slot = slot,
-                Rarity = Math.Max(1, Math.Min(4, rarity)),
-                Kind = rng.Int(TotemKindCount),
+                Rarity = rar,
+                Kind = RollTotemKind(rar, rng),
             };
             s.Totems.Add(t);
             return t;
@@ -199,9 +229,7 @@ namespace Liangshan.Sim
             var t = FindTotem(s, totemId);
             if (!CanRefineTotem(s, t)) return false;
             s.RefineStones -= RefineStoneCost(t.Rarity);
-            int next = rng.Int(TotemKindCount - 1);
-            if (next >= t.Kind) next++;
-            t.Kind = next;
+            t.Kind = RollTotemKind(t.Rarity, rng, t.Kind);
             return true;
         }
 
@@ -279,12 +307,8 @@ namespace Liangshan.Sim
 
         static void ApplyTotemsAndCloak(SaveData s, Loadout lo)
         {
-            if (s.CloakLv > 0)
-            {
-                lo.WallMul += CloakWallBonus(s.CloakLv);
-                lo.DmgMul += CloakDmgBonus(s.CloakLv);
-            }
             if (s.TotemEquipped == null) return;
+            int totemCoins = 0;
             for (int i = 0; i < s.TotemEquipped.Length; i++)
             {
                 int id = s.TotemEquipped[i];
@@ -300,15 +324,20 @@ namespace Liangshan.Sim
                     case 2: lo.EarlyWaveDmg += v; break;
                     case 3: lo.ControlDmg += v; break;
                     case 4: lo.EliteDmg += v; lo.BossDmg += v; break;
-                    case 5: lo.StartCoins += (int)v; break;
+                    case 5: totemCoins += (int)v; break;
                     case 6: lo.Crit += v; break;
                     case 7: lo.WallResist = Math.Min(0.65f, lo.WallResist + v); break;
+                    case TotemKindLordCast: lo.LordCastDmgStack += v; break;
+                    case TotemKindPerkStack: lo.PerkDmgStack += v; break;
+                    case TotemKindSummon2Star: lo.Summon2StarChance = Math.Min(0.45f, lo.Summon2StarChance + v); break;
+                    case TotemKindFlyArmor: lo.FlyDmg += v; lo.ArmorDmg += v; break;
                     default:
                         int role = t.Kind - 8;
                         if (role >= 0 && role < lo.RoleDmg.Length) lo.RoleDmg[role] += v;
                         break;
                 }
             }
+            lo.StartCoins += Math.Min(TotemStartCoinsCap, totemCoins);
         }
     }
 }

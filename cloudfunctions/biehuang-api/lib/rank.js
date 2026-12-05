@@ -1,26 +1,52 @@
-const { httpError } = require('./http');
 const { requireUser } = require('./auth');
 const { getApp } = require('./db');
 const { getCollectionName } = require('./config');
 
 /**
- * 排行榜（集合 biehuang_rank，一人一条，按 userId 唯一）：
- * - board = "stage"：按 stageScore（cleared * 1000 + stars）降序、同分按先达成在前
- * - board = "power"：按 power 降序、同分按先达成在前
- * - 支持点赞互动（/rank/like）
+ * 排行榜（集合 biehuang_rank，一人一条，按 userId 唯一索引；点赞防重集合 biehuang_rank_likes）：
+ * - board = "stage"：按 stageScore（cleared * 1000 + stars）降序、同分按先达成（stageAt）在前
+ * - board = "power"：按 power 降序、同分按先达成（powerAt）在前
+ * - board = "escort"：按 escortScore（escortStage * 1000 + escortPorters）降序、同分按先达成（escortAt）在前，仅统计已参与劫镖的玩家
+ * - 生产榜单严格隔离 anon: 开发/编辑器测试账号，防止脏数据霸榜
+ * - 点赞接口（/rank/like）做服务端按日唯一索引防重 + 防自赞，彻底杜绝双倍计数与重放刷赞
  */
 
 const LIST_LIMIT = 50;
 const MAX_STAGE = 200;
 const MAX_POWER = 99999999;
+const MAX_PORTERS = 500;
 
 function db() {
   return getApp().database();
 }
 
+function isDevAccount(userId) {
+  const id = String(userId || '').trim();
+  return !id || id.startsWith('anon:');
+}
+
+function todayKey(now = Date.now()) {
+  const d = new Date(now + 8 * 3600 * 1000);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function isDupError(err) {
+  const msg = String((err && (err.message || err.errMsg)) || err || '');
+  const code = err && (err.code || err.errCode);
+  return code === 11000 || code === 'DATABASE_DUPLICATE_KEY' || /E11000|duplicate key|already exists/i.test(msg);
+}
+
 function cleanName(n) {
   const v = Array.from(String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim()).slice(0, 12).join('');
   return v || '梁山好汉';
+}
+
+function isDefaultName(n) {
+  const v = String(n || '').trim();
+  return !v || v === '梁山好汉' || v === '微信用户' || /^梁山[·.]\d{4}$/.test(v);
 }
 
 function cleanAvatar(u) {
@@ -29,9 +55,14 @@ function cleanAvatar(u) {
   return v;
 }
 
-function cleanLineup(raw) {
+function cleanLineupIds(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 4).map((x) => Math.max(0, Math.min(64, Math.floor(Number(x) || 0))));
+}
+
+function cleanLineupLvs(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 4).map((x) => Math.max(1, Math.min(999, Math.floor(Number(x) || 1))));
 }
 
 async function findMine(col, userId) {
@@ -39,117 +70,240 @@ async function findMine(col, userId) {
   return res && Array.isArray(res.data) ? res.data[0] : null;
 }
 
+async function fetchLikedToday(fromUserId, day) {
+  if (isDevAccount(fromUserId)) return [];
+  try {
+    const likesCol = db().collection(getCollectionName('rank_likes'));
+    const res = await likesCol.where({ fromUserId, day }).limit(100).get();
+    const rows = (res && Array.isArray(res.data)) ? res.data : [];
+    return rows.map((r) => String(r.targetUserId || '')).filter(Boolean);
+  } catch (err) {
+    console.warn('[rank] fetchLikedToday warn:', err && err.message ? err.message : err);
+    return [];
+  }
+}
+
 async function handleRankSubmit(req) {
   const { userId } = requireUser(req);
+  if (isDevAccount(userId)) {
+    return { ok: true, skipped: 'dev_account' };
+  }
+
   const body = req.body || {};
   const cleared = Math.max(0, Math.min(MAX_STAGE, Math.floor(Number(body.cleared) || 0)));
   const stars = Math.max(0, Math.min(MAX_STAGE * 3, Math.floor(Number(body.stars) || 0)));
   const power = Math.max(0, Math.min(MAX_POWER, Math.floor(Number(body.power) || 0)));
+  const escortStage = Math.max(0, Math.min(MAX_STAGE, Math.floor(Number(body.escortStage) || 0)));
+  const escortPorters = Math.max(0, Math.min(MAX_PORTERS, Math.floor(Number(body.escortPorters) || 0)));
   const hero = Math.max(0, Math.min(64, Math.floor(Number(body.hero) || 0)));
   const lordLv = Math.max(1, Math.min(200, Math.floor(Number(body.lordLv) || 1)));
   const equipSum = Math.max(0, Math.min(2000, Math.floor(Number(body.equipSum) || 0)));
-  const stageScore = cleared * 1000 + stars;
 
   const col = db().collection(getCollectionName('rank'));
   const prev = await findMine(col, userId);
   const now = Date.now();
-  // 若主线分数与战力均未提高，保留原先达成时间戳，保证先通关者排前
-  const prevStage = (prev && Number(prev.stageScore)) || 0;
+
+  const prevCleared = (prev && Number(prev.cleared)) || 0;
+  const prevStars = (prev && Number(prev.stars)) || 0;
+  const prevStageScore = (prev && Number(prev.stageScore)) || (prevCleared * 1000 + prevStars);
+  const finalCleared = Math.max(cleared, prevCleared);
+  const finalStars = Math.max(stars, prevStars);
+  const finalStageScore = Math.max(finalCleared * 1000 + finalStars, prevStageScore);
+
   const prevPower = (prev && Number(prev.power)) || 0;
-  const stageAt = stageScore > prevStage ? now : ((prev && Number(prev.stageAt)) || now);
-  const powerAt = power > prevPower ? now : ((prev && Number(prev.powerAt)) || now);
+  const finalPower = Math.max(power, prevPower);
+
+  const prevEscortStage = (prev && Number(prev.escortStage)) || 0;
+  const prevEscortPorters = (prev && Number(prev.escortPorters)) || 0;
+  const prevEscortScore = (prev && Number(prev.escortScore)) || (prevEscortPorters > 0 ? prevEscortStage * 1000 + prevEscortPorters : 0);
+  const incomingEscortScore = escortPorters > 0 ? escortStage * 1000 + escortPorters : 0;
+  const keepIncomingEscort = incomingEscortScore > prevEscortScore;
+  const finalEscortStage = keepIncomingEscort ? escortStage : prevEscortStage;
+  const finalEscortPorters = keepIncomingEscort ? escortPorters : prevEscortPorters;
+  const finalEscortScore = keepIncomingEscort ? incomingEscortScore : prevEscortScore;
+
+  // 若分数未提高，保留原先达成时间戳，保证先达成者排前
+  const stageAt = finalStageScore > prevStageScore ? now : ((prev && Number(prev.stageAt)) || now);
+  const powerAt = finalPower > prevPower ? now : ((prev && Number(prev.powerAt)) || now);
+  const escortAt = finalEscortScore > prevEscortScore
+    ? now
+    : ((prev && Number(prev.escortAt)) || (finalEscortScore > 0 ? now : 0));
+
+  // 已授权的真实微信昵称不可被回退默认名（如 梁山·xxxx）覆盖
+  const incomingName = cleanName(body.name);
+  const prevName = prev && prev.name ? cleanName(prev.name) : '';
+  const finalName = (!isDefaultName(incomingName) || isDefaultName(prevName)) ? incomingName : prevName;
+
+  const incomingLineup = cleanLineupIds(body.lineup);
+  const incomingLineupLv = cleanLineupLvs(body.lineupLv);
 
   const doc = {
     userId,
-    name: cleanName(body.name),
+    name: finalName,
     avatar: cleanAvatar(body.avatar) || (prev && cleanAvatar(prev.avatar)) || '',
-    cleared: Math.max(cleared, (prev && Number(prev.cleared)) || 0),
-    stars: Math.max(stars, (prev && Number(prev.stars)) || 0),
-    stageScore: Math.max(stageScore, prevStage),
-    power: Math.max(power, prevPower),
+    cleared: finalCleared,
+    stars: finalStars,
+    stageScore: finalStageScore,
+    power: finalPower,
+    escortStage: finalEscortStage,
+    escortPorters: finalEscortPorters,
+    escortScore: finalEscortScore,
     hero,
     lordLv,
     equipSum,
-    lineup: cleanLineup(body.lineup),
-    lineupLv: cleanLineup(body.lineupLv),
+    lineup: incomingLineup.length > 0 ? incomingLineup : ((prev && Array.isArray(prev.lineup)) ? prev.lineup : []),
+    lineupLv: incomingLineupLv.length > 0 ? incomingLineupLv : ((prev && Array.isArray(prev.lineupLv)) ? prev.lineupLv : []),
     likes: Math.max(0, Number(prev && prev.likes) || 0),
     stageAt,
     powerAt,
+    escortAt,
     updatedAt: now,
   };
 
-  if (prev && prev._id) await col.doc(prev._id).update(doc);
-  else await col.add(doc);
+  if (prev && prev._id) {
+    await col.doc(prev._id).update(doc);
+  } else {
+    try {
+      await col.add(doc);
+    } catch (err) {
+      if (isDupError(err)) {
+        const again = await findMine(col, userId);
+        if (again && again._id) {
+          doc.likes = Math.max(doc.likes, Number(again.likes) || 0);
+          await col.doc(again._id).update(doc);
+        }
+      } else {
+        throw err;
+      }
+    }
+  }
   return { ok: true };
+}
+
+function parseBoard(raw) {
+  const b = String(raw || 'stage').trim().toLowerCase();
+  if (b === 'power') return 'power';
+  if (b === 'escort') return 'escort';
+  return 'stage';
 }
 
 async function handleRankList(req) {
   const { userId } = requireUser(req);
   const body = req.body || {};
-  const board = String(body.board || 'stage') === 'power' ? 'power' : 'stage';
-  const scoreField = board === 'power' ? 'power' : 'stageScore';
-  const timeField = board === 'power' ? 'powerAt' : 'stageAt';
+  const board = parseBoard(body.board);
+  const scoreField = board === 'power' ? 'power' : board === 'escort' ? 'escortScore' : 'stageScore';
+  const timeField = board === 'power' ? 'powerAt' : board === 'escort' ? 'escortAt' : 'stageAt';
 
   const col = db().collection(getCollectionName('rank'));
   const _ = db().command;
+  const day = todayKey();
 
-  const topRes = await col
-    .orderBy(scoreField, 'desc')
-    .orderBy(timeField, 'asc')
-    .limit(LIST_LIMIT)
-    .get();
+  const baseQuery = board === 'escort' ? col.where({ escortScore: _.gt(0) }) : col;
+
+  const [topRes, me, countRes, likedToday] = await Promise.all([
+    baseQuery
+      .orderBy(scoreField, 'desc')
+      .orderBy(timeField, 'asc')
+      .limit(LIST_LIMIT)
+      .get(),
+    isDevAccount(userId) ? Promise.resolve(null) : findMine(col, userId),
+    baseQuery.count(),
+    fetchLikedToday(userId, day),
+  ]);
 
   const rawRows = (topRes && Array.isArray(topRes.data)) ? topRes.data : [];
-  const top = rawRows.map((r) => ({
-    userId: String(r.userId || ''),
-    name: cleanName(r.name),
-    avatar: cleanAvatar(r.avatar),
-    cleared: Number(r.cleared) || 0,
-    stars: Number(r.stars) || 0,
-    power: Number(r.power) || 0,
-    hero: Number(r.hero) || 0,
-    lordLv: Number(r.lordLv) || 1,
-    equipSum: Number(r.equipSum) || 0,
-    lineup: Array.isArray(r.lineup) ? r.lineup : [],
-    lineupLv: Array.isArray(r.lineupLv) ? r.lineupLv : [],
-    likes: Math.max(0, Number(r.likes) || 0),
-    me: r.userId === userId,
-  }));
+  const top = rawRows
+    .filter((r) => r && !isDevAccount(r.userId))
+    .map((r) => ({
+      userId: String(r.userId || ''),
+      name: cleanName(r.name),
+      avatar: cleanAvatar(r.avatar),
+      cleared: Number(r.cleared) || 0,
+      stars: Number(r.stars) || 0,
+      power: Number(r.power) || 0,
+      escortStage: Number(r.escortStage) || 0,
+      escortPorters: Number(r.escortPorters) || 0,
+      escortScore: Number(r.escortScore) || 0,
+      hero: Number(r.hero) || 0,
+      lordLv: Number(r.lordLv) || 1,
+      equipSum: Number(r.equipSum) || 0,
+      lineup: Array.isArray(r.lineup) ? r.lineup : [],
+      lineupLv: Array.isArray(r.lineupLv) ? r.lineupLv : [],
+      likes: Math.max(0, Number(r.likes) || 0),
+      me: r.userId === userId,
+    }));
 
   let rank = 0;
-  const me = await findMine(col, userId);
+  const myLikes = Math.max(0, Number(me && me.likes) || 0);
   if (me) {
-    const at = top.findIndex((r) => r.me);
-    if (at >= 0) {
-      rank = at + 1;
-    } else {
-      const myScore = Number(me[scoreField]) || 0;
-      const myTime = Number(me[timeField]) || 0;
-      const higher = await col.where({ [scoreField]: _.gt(myScore) }).count();
-      const earlier = await col.where({ [scoreField]: myScore, [timeField]: _.lt(myTime) }).count();
-      rank = ((higher && higher.total) || 0) + ((earlier && earlier.total) || 0) + 1;
+    const myScore = Number(me[scoreField]) || 0;
+    const eligible = board !== 'escort' || myScore > 0;
+    if (eligible) {
+      const at = top.findIndex((r) => r.me);
+      if (at >= 0) {
+        rank = at + 1;
+      } else {
+        const myTime = Number(me[timeField]) || 0;
+        const [higher, earlier] = await Promise.all([
+          col.where({ [scoreField]: _.gt(myScore) }).count(),
+          col.where({ [scoreField]: myScore, [timeField]: _.lt(myTime) }).count(),
+        ]);
+        rank = ((higher && higher.total) || 0) + ((earlier && earlier.total) || 0) + 1;
+      }
     }
   }
-  const count = await col.count();
+
   return {
     board,
     top,
     rank,
-    total: (count && count.total) || 0,
+    total: (countRes && countRes.total) || 0,
+    myLikes,
+    likedToday,
   };
 }
 
 async function handleRankLike(req) {
-  requireUser(req);
+  const { userId } = requireUser(req);
   const body = req.body || {};
   const targetId = String(body.targetId || '').trim().slice(0, 80);
-  if (!targetId) return { ok: true, likes: 0 };
+  if (!targetId) return { ok: true, likes: 0, alreadyLiked: false };
+  if (targetId === userId) return { ok: true, likes: 0, selfBlocked: true, alreadyLiked: false };
+  if (isDevAccount(userId)) return { ok: true, likes: 0, skipped: 'dev_account', alreadyLiked: false };
+
   const col = db().collection(getCollectionName('rank'));
+  const likesCol = db().collection(getCollectionName('rank_likes'));
   const _ = db().command;
+
   const row = await findMine(col, targetId);
-  if (!row || !row._id) return { ok: true, likes: 0 };
+  if (!row || !row._id) return { ok: true, likes: 0, alreadyLiked: false };
+  const currentLikes = Math.max(0, Number(row.likes) || 0);
+
+  const day = todayKey();
+  const existed = await likesCol
+    .where({ fromUserId: userId, day, targetUserId: targetId })
+    .limit(1)
+    .get();
+  if (existed && Array.isArray(existed.data) && existed.data.length > 0) {
+    return { ok: true, likes: currentLikes, alreadyLiked: true };
+  }
+
+  try {
+    await likesCol.add({
+      fromUserId: userId,
+      targetUserId: targetId,
+      day,
+      createdAt: Date.now(),
+    });
+  } catch (err) {
+    if (isDupError(err)) {
+      return { ok: true, likes: currentLikes, alreadyLiked: true };
+    }
+    throw err;
+  }
+
   await col.doc(row._id).update({ likes: _.inc(1) });
-  return { ok: true, likes: (Number(row.likes) || 0) + 1 };
+  return { ok: true, likes: currentLikes + 1, alreadyLiked: false };
 }
 
 module.exports = {

@@ -25,5 +25,6 @@ node_modules/
 /Assets/StreamingAssets/art.meta
 /Assets/Resources/ArtPacks.txt
 /Assets/Resources/ArtPacks.txt.meta
-# CDN 上传密钥
+# CDN 上传密钥与临时二维码
 /tools/.cdn_secret
+/tools/*.qrcode.png

@@ -14,7 +14,10 @@ namespace Liangshan
         /// <summary>云存储上的按需资源，和别的游戏同一个桶。曲子在 biehuang/StreamingAssets/Music，用到哪首下哪首。</summary>
         public const string AssetCdn = "https://726f-rosa-env-d7grf78r5dbd37323-1414200063.tcb.qcloud.la/" + GameKey;
 
-        public const string BaseUrl = "https://rosa-env-d7grf78r5dbd37323-1414200063.ap-shanghai.app.tcloudbase.com";
+        // 微信真机仅放行公众平台「request 合法域名」白名单内的域名；工作室全线统一配的是 *.service.tcloudbase.com。
+        public const string BaseUrl = "https://rosa-env-d7grf78r5dbd37323.service.tcloudbase.com";
+        // CloudBase 默认 HTTP 访问域名作为兜底：仅当主域名被域名校验或网络拦住（status == 0）时自动回退。
+        public const string AltUrl = "https://rosa-env-d7grf78r5dbd37323-1414200063.ap-shanghai.app.tcloudbase.com";
         const string Prefix = "/" + GameKey + "-api";
 
         public const string LoginPath = Prefix + "/login";
@@ -26,12 +29,23 @@ namespace Liangshan
         public const string AvatarPath = Prefix + "/avatar";
         public const string GameClubSyncPath = Prefix + "/gameclub/sync";
 
+        /// <summary>
+        /// 经分「通用游戏管理」纯旁路客户端接口（schema_version = 1，fail-closed，绝不承担登录主路径）。
+        /// 复用与 biehuang-api 相同的 CloudBase 网关域名，微信真机无需额外新增合法域名。
+        /// </summary>
+        public const string ManageConfigPath = "/game-analysis/api/client/v1/game-config";
+        public const string ManageConfigUrl = BaseUrl + ManageConfigPath;
+        public const string ManageClaimCodePath = "/game-analysis/api/client/v1/identity/claim-code";
+        public const string ManageClaimCodeUrl = BaseUrl + ManageClaimCodePath;
+        public const int ManageTimeoutSec = 6;
+
         public const int RequestTimeoutSec = 10;
         public const int SchemaVersion = 1;
 
         public const string TokenKey = GameKey + "_token";
         public const string AnonKey = GameKey + "_anon_id";
         public const string SyncMetaKey = GameKey + "_cloud_meta";
+        public const string ManageIdentityKey = GameKey + "_manage_identity";
 
         public const float StartupTimeout = 6f;
         public const float Debounce = 1.5f;

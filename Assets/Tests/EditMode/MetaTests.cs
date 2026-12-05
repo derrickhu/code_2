@@ -473,17 +473,19 @@ namespace Liangshan.Tests
         [Test]
         public void TalentsCostCopperAndAddKingStats()
         {
+            // 2.0 剑诀左轨 + 寨主等级真实成长验证
             var s = Meta.NewSave(0);
             s.Copper = 1000000;
+            s.Pages = 2000;
             var before = Meta.BuildLoadout(s);
-            while (Meta.LearnTalent(s)) { }
-            Assert.AreEqual(Meta.TalentCap(s), s.Talent);
+            for (int i = 0; i < 15; i++) Assert.IsTrue(Meta.LearnPage(s));
             var lo = Meta.BuildLoadout(s);
-            Assert.AreEqual(before.Atk + 6, lo.Atk, 0.01f);
-            Assert.Greater(lo.Crit, before.Crit);
-            Assert.Greater(lo.StartCoins, 0);
-            s.Cleared = 10;
-            Assert.IsTrue(Meta.LearnTalent(s));
+            Assert.AreEqual(before.Atk + 15 * Meta.PageAtkPerLv, lo.Atk, 0.01f);
+            Assert.Greater(lo.WallMul, before.WallMul);
+            Assert.Greater(lo.StartCoins, before.StartCoins);
+            Assert.Greater(lo.DmgMul, before.DmgMul);
+            Assert.Greater(lo.LordPct, before.LordPct);
+            Assert.AreEqual(15, s.Task[(int)Act.Talent]);
         }
 
         [Test]
@@ -755,24 +757,28 @@ namespace Liangshan.Tests
         [Test]
         public void FlagRerollKeepsLockedAffixAndAppliesStats()
         {
+            // 2.0 披风（天罡战氅）洗炼即升阶 + 锁定词条 + 罡风护主技
             var s = Meta.NewSave(0);
-            s.Meteor = 100;
             s.Copper = 1000000;
             s.Silk = 100000;
-            Assert.IsFalse(Meta.CanReroll(s));
-            for (int i = 0; i < 8; i++) Assert.IsTrue(Meta.FlagUp(s, new Rng(i)));
-            Assert.AreEqual(Meta.FlagSlotsMax, Meta.FlagSlots(s.FlagLv));
-            for (int i = 0; i < Meta.FlagSlotsMax; i++) Assert.Greater(s.FlagAffix[i], 0);
-            int keep = s.FlagAffix[0];
-            Meta.ToggleLock(s, 0);
-            int silk = s.Silk, cost = Meta.RerollCost(s);
-            Assert.AreEqual(400, cost);
-            for (int i = 0; i < 20; i++) Assert.IsTrue(Meta.Reroll(s, new Rng(100 + i)));
-            Assert.AreEqual(keep, s.FlagAffix[0]);
-            Assert.AreEqual(silk - 20 * cost, s.Silk);
+            int tier0 = Meta.CloakTier(s);
+            for (int i = 0; i < 15; i++) Assert.IsTrue(Meta.WashCloak(s, new Rng(10 + i)));
+            Assert.Greater(Meta.CloakTier(s), tier0, "洗炼消耗锦缎自动升阶披风");
+            Assert.GreaterOrEqual(Meta.CloakSlots(Meta.CloakTier(s)), 3);
+            int keep = s.CloakAffix[0];
+            Meta.ToggleCloakLock(s, 0);
+            int silk = s.Silk, cost = Meta.CloakWashCost(s);
+            Assert.AreEqual(Meta.CloakWashCosts[1], cost);
+            for (int i = 0; i < 10; i++) Assert.IsTrue(Meta.WashCloak(s, new Rng(100 + i)));
+            Assert.AreEqual(keep, s.CloakAffix[0], "锁定词条洗炼后必须保留");
+            Assert.AreEqual(silk - 10 * cost, s.Silk);
+            int expBeforeSkill = s.CloakExp;
+            Assert.IsTrue(Meta.UpgradeCloakSkill(s));
+            Assert.AreEqual(expBeforeSkill, s.CloakExp, "升级披风特技不增加洗炼经验");
             var lo = Meta.BuildLoadout(s);
-            Assert.Greater(lo.WallMul, 1f + Meta.FlagWall(s.FlagLv) - 1e-4f);
+            Assert.Greater(lo.WallMul, 1f + Meta.CloakTierWall(Meta.CloakTier(s)) - 1e-4f);
             Assert.Greater(lo.FlagStun, 0f);
+            Assert.Greater(lo.CloakShieldPct, 0f);
         }
 
         [Test]
@@ -877,8 +883,9 @@ namespace Liangshan.Tests
             Assert.AreNotEqual(oldKind, epic.Kind, "洗炼必换新词条");
             Assert.IsTrue(Meta.ToggleInlayTotem(s, epic.Id));
             Assert.IsTrue(Meta.IsTotemEquipped(s, epic.Id));
-            Assert.IsTrue(Meta.UpgradeCloak(s));
-            Assert.Greater(Meta.TeamPower(s), pw0, "镶嵌图腾与升阶战氅提升全队战力");
+            Assert.IsTrue(Meta.WashCloak(s, new Rng(123)));
+            Assert.IsTrue(Meta.UpgradeCloakSkill(s));
+            Assert.Greater(Meta.TeamPower(s), pw0, "镶嵌图腾与洗炼升阶战氅提升全队战力");
 
             // 三合一合成
             var rng = new Rng(99);
@@ -1000,6 +1007,32 @@ namespace Liangshan.Tests
             s.RankLikes = 3;
             Meta.RollDay(s, s.Day + 1);
             Assert.AreEqual(0, s.RankLikes, "跨天自动重置每日排行榜点赞奖励次数");
+        }
+
+        [Test]
+        public void PowerMilestonesAndEscortScoreWork()
+        {
+            var s = Meta.NewSave(0);
+            Assert.AreEqual(0, Meta.PowerRewardBadge(s), "新号初始战力不误触战力冲榜红点");
+            Assert.AreEqual(0, Meta.EscortScore(s), "未打生辰纲时劫纲分为 0");
+
+            // 升级开局好汉提升战力后可领战力里程碑，且独立于主线里程碑位掩码
+            foreach (var h in Meta.Starters) s.HeroLv[(int)h] = 10;
+            Assert.GreaterOrEqual(Meta.TeamPower(s), Meta.PowerMilestones[0].Power);
+            int badge0 = Meta.PowerRewardBadge(s);
+            Assert.GreaterOrEqual(badge0, 1);
+            Assert.AreEqual(Meta.RankRewardBadge(s) + badge0, Meta.RankAllRewardBadge(s));
+
+            int ingots0 = s.Ingots;
+            var got = Meta.ClaimAllPowerMilestones(s);
+            Assert.IsNotEmpty(got);
+            Assert.AreEqual(0, Meta.PowerRewardBadge(s));
+            Assert.Greater(s.Ingots, ingots0);
+            Assert.AreEqual(0, s.RankClaimed, "战力冲榜位掩码不与主线冲榜冲突");
+
+            s.BestEscortStage = 12;
+            s.BestEscortPorters = 18;
+            Assert.AreEqual(12018, Meta.EscortScore(s));
         }
 
         [Test]
@@ -1197,6 +1230,32 @@ namespace Liangshan.Tests
         }
 
         [Test]
+        public void GameClubWxErrorClassificationSeparatesPrivacyAndScope()
+        {
+            // 1) MP 后台未声明游戏圈隐私指引（errno 112）绝不误判为 scope.gameClubData 拒权
+            Assert.AreEqual(Meta.ClubWxErrKind.PrivacyNotDeclared,
+                Meta.ClassifyClubWxError("getGameClubData:fail api scope is not declared in the privacy agreement (errno 112)"));
+            Assert.AreEqual(Meta.ClubWxErrKind.PrivacyNotDeclared,
+                Meta.ClassifyClubWxError("getGameClubData:fail no privacy api permission"));
+
+            // 2) 用户未点同意隐私弹窗（含 "authorized" 字样）绝不误判为 ScopeDenied
+            Assert.AreEqual(Meta.ClubWxErrKind.PrivacyNotAgreed,
+                Meta.ClassifyClubWxError("getGameClubData:fail privacy permission is not authorized (errno 104)"));
+
+            // 3) scope.gameClubData 拒权准确引导 OpenSetting
+            Assert.AreEqual(Meta.ClubWxErrKind.ScopeDenied,
+                Meta.ClassifyClubWxError("getGameClubData:fail auth deny"));
+            Assert.AreEqual(Meta.ClubWxErrKind.ScopeDenied,
+                Meta.ClassifyClubWxError("authorize:fail auth denied"));
+
+            // 4) 其他错误保留简短诊断原文
+            Assert.AreEqual(Meta.ClubWxErrKind.Other,
+                Meta.ClassifyClubWxError("getGameClubData:fail network timeout"));
+            StringAssert.Contains("network timeout",
+                Meta.FormatClubWxUserError(Meta.ClubWxErrKind.Other, "getGameClubData:fail network timeout"));
+        }
+
+        [Test]
         public void EntityEquipDropPityMeltWashAndIaaAllHold()
         {
             var s = Meta.NewSave(0);
@@ -1370,6 +1429,514 @@ namespace Liangshan.Tests
             var same = Meta.RollTotem(s, 1, new Rng(9), 0);
             Assert.IsFalse(Meta.TotemStrengthensEquip(s, same), "不高于当前最弱镶嵌时不标绿箭头");
             Assert.IsTrue(Meta.HasAnyBetterTotem(s));
+        }
+
+        [Test]
+        public void LordV2_BuildLoadoutOrderBugsFixed()
+        {
+            var s = Meta.ExpectedSave(20);
+            var lo0 = Meta.BuildLoadout(s);
+            // 1) 给龙泉剑加「疾风号令（替天行道冷却 -9%）」与「连珠快手（全军攻速 +4.5%）」
+            var sw = Meta.GetEquipped(s, 0);
+            sw.AffixKind = new[] { Meta.AffixUltCd, Meta.AffixSpeed };
+            sw.AffixRank = new[] { 3, 3 };
+            var lo1 = Meta.BuildLoadout(s);
+            Assert.Less(lo1.LordCd, lo0.LordCd * 0.92f, "疾风号令词条必须真正缩短替天行道冷却 LordCd");
+            Assert.Greater(lo1.LordMul, lo0.LordMul * 1.02f, "LordMul 必须吃满装备攻速与职业突破加成");
+        }
+
+        [Test]
+        public void LordV2_EquipSixSlotsCurveBalancedAndNoEarlyCap()
+        {
+            // 明光铠(2) & 盘龙角(5) 在 20→60 级仍有显著递增，不再早期撞天花板
+            float arm20 = Meta.EquipValueByTier(2, 20, 4, 4);
+            float arm60 = Meta.EquipValueByTier(2, 60, 10, 5);
+            Assert.Greater(arm60, arm20 + 0.08f, "明光铠 20→60 级仍应保持稳定收益");
+            Assert.LessOrEqual(arm60, 0.45f);
+
+            float horn20 = Meta.EquipValueByTier(5, 20, 4, 4);
+            float horn60 = Meta.EquipValueByTier(5, 60, 10, 5);
+            Assert.Greater(horn60, horn20 + 0.07f, "盘龙角 20→60 级仍应保持稳定收益");
+            Assert.LessOrEqual(horn60, 0.40f);
+
+            // 踏云靴(3) 60 级绝世红装控制在合理区间（60%~85%），绝不再出现 +322% 鬼畜攻速
+            float boots60 = Meta.EquipValueByTier(3, 60, 10, 5);
+            Assert.That(boots60, Is.InRange(0.55f, 0.85f), "踏云靴满级攻速应在 55%~85% 之间");
+
+            // 龙泉剑(0) 60 级红装攻击力高于满级剑诀，稳坐第一核心
+            float sword60 = Meta.EquipValueByTier(0, 60, 10, 5);
+            Assert.Greater(sword60, Meta.PageAtk(Meta.PageMax), "满级红龙泉剑攻击应高于免费剑诀修为");
+        }
+
+        [Test]
+        public void LordV2_WeaponSkinsAndEightTomeNodesWorkInBattle()
+        {
+            var s = Meta.ExpectedSave(61);
+            s.Tomes = 100;
+            while (s.TomeNodes < Meta.TomeNodes.Length) Assert.IsTrue(Meta.LearnTome(s));
+            Assert.AreEqual(8, s.TomeNodes);
+            float atkBefore = Meta.BuildLoadout(s).Atk;
+            Assert.IsTrue(Meta.UnlockWeaponSkin(s, 1)); // 玄冰寒霜（通关60免费）
+            Assert.IsTrue(Meta.UnlockWeaponSkin(s, 2)); // 赤焰龙渊
+            Assert.IsTrue(Meta.UnlockWeaponSkin(s, 3)); // 紫电惊雷
+            Assert.AreEqual(atkBefore + 20 + 35 + 50, Meta.BuildLoadout(s).Atk, 0.01f, "所有武器幻化收集攻击应永久累加");
+
+            // 验证玄冰寒霜 + 天书破军/天罡在战斗中真实生效
+            Assert.IsTrue(Meta.EquipWeaponSkin(s, 1));
+            var lo = Meta.BuildLoadout(s);
+            Assert.AreEqual(1, lo.WeaponSkin);
+            Assert.Greater(lo.LordWideMul, 1.3f);
+            Assert.Greater(lo.LordArmorBreak, 0.1f);
+            Assert.IsTrue(lo.LordThirdCrit);
+
+            var b = new Battle(11, lo.Lineup, Defs.Level(20), lo);
+            var e = new Enemy { Id = 910, Def = Defs.Enemy(EnemyKind.Soldier), Hp = 1e8f, MaxHp = 1e8f, Pos = new V2(0, Layout.StopY + 1f) };
+            b.Enemies.Add(e);
+            b.LordT = 0.01f;
+            for (int i = 0; i < 60; i++) { b.Update(1f / 30f); b.Events.Clear(); }
+            Assert.AreEqual(1, b.LordCasts);
+            Assert.AreEqual(1, b.LordCastStacks, "天书8阶天罡每次挥剑叠加全军终伤层数");
+            Assert.Greater(e.SlowT, 0f, "玄冰寒霜命中应附加减速");
+            Assert.Greater(e.VulnT, 0f, "天书6阶破军命中应附加破甲易伤");
+
+            // 验证赤焰龙渊灼烧
+            Assert.IsTrue(Meta.EquipWeaponSkin(s, 2));
+            var b2 = new Battle(12, lo.Lineup, Defs.Level(20), Meta.BuildLoadout(s));
+            var e2 = new Enemy { Id = 911, Def = Defs.Enemy(EnemyKind.Soldier), Hp = 1e8f, MaxHp = 1e8f, Pos = new V2(0, Layout.StopY + 1f) };
+            b2.Enemies.Add(e2);
+            b2.LordT = 0.01f;
+            for (int i = 0; i < 60; i++) { b2.Update(1f / 30f); b2.Events.Clear(); }
+            Assert.Greater(e2.BurnT, 0f, "赤焰龙渊命中应附加灼烧");
+        }
+
+        [Test]
+        public void LordV2_CloakPresetSyncsWithEquipPreset()
+        {
+            var s = Meta.NewSave(0);
+            s.Silk = 50000;
+            for (int i = 0; i < 10; i++) Meta.WashCloak(s, new Rng(200 + i));
+            // 方案 0 设为全主线增伤，方案 1 设为全暴伤
+            s.CloakAffix[0] = 0 * Meta.CloakRarityCount + 4 + 1;
+            s.CloakAffix[Meta.CloakSlotsMax + 0] = 1 * Meta.CloakRarityCount + 4 + 1;
+            var lo0 = Meta.BuildLoadout(s);
+            Assert.IsTrue(Meta.SwitchEquipPreset(s, 1));
+            var lo1 = Meta.BuildLoadout(s);
+            Assert.Greater(lo0.MainStageDmg, lo1.MainStageDmg, "方案 0 应有更高主线增伤");
+            Assert.Greater(lo1.CritDmg, lo0.CritDmg, "切换至方案 1 后披风暴伤词条应同步生效");
+        }
+
+        [Test]
+        public void LordV2_CastleDefenseSixMechsWorkInBattle()
+        {
+            var s = Meta.NewSave(0);
+            s.Cleared = 50;
+            s.Meteor = 500;
+            s.Copper = 5000000;
+            Assert.AreEqual(3, Meta.OpenMechSlots(s));
+            for (int m = 0; m < Meta.MechCount; m++)
+                for (int k = 0; k < 5; k++) Assert.IsTrue(Meta.UpgradeMech(s, m));
+
+            // 装配：杏黄大旗(0) + 轰天雷炮(1) + 吸星钩锁阵(5)
+            s.MechSlot[0] = Meta.MechFlag + 1;
+            s.MechSlot[1] = Meta.MechCannon + 1;
+            s.MechSlot[2] = Meta.MechHook + 1;
+            var lo = Meta.BuildLoadout(s);
+            Assert.AreEqual(3, lo.MechIds.Length);
+
+            var b = new Battle(33, lo.Lineup, Defs.Level(20), lo);
+            var e = new Enemy { Id = 920, Def = Defs.Enemy(EnemyKind.Soldier), Hp = 1e7f, MaxHp = 1e7f, Shield = 500f, Pos = new V2(2f, Layout.StopY + 5f) };
+            b.Enemies.Add(e);
+            b.MechCd[0] = b.MechCd[1] = b.MechCd[2] = 0f;
+            float spdBefore = b.HeroSpeedMul(lo.Lineup[0]);
+            Assert.IsTrue(b.CastMech(0), "杏黄大旗主动释放");
+            Assert.Greater(b.HeroSpeedMul(lo.Lineup[0]), spdBefore * 1.25f, "杏黄大旗应显著提升全军攻速");
+            Assert.IsTrue(b.CastMech(2), "吸星钩锁阵主动释放");
+            Assert.AreEqual(0f, e.Shield, "吸星钩锁阵应清除敌军护盾");
+            Assert.Greater(e.VulnT, 0f, "Lv.5 吸星钩锁阵应附加易伤");
+            Assert.IsTrue(b.CastMech(1), "轰天雷炮主动释放");
+            for (int i = 0; i < 60; i++) { b.Update(1f / 30f); b.Events.Clear(); }
+            Assert.Greater(e.BurnT, 0f, "轰天雷炮应附带灼烧");
+
+            // 装配自动机关：陷马拒马阵(2) + 连环铁壁盾(3) + 聚义战鼓(4)
+            s.MechSlot[0] = Meta.MechTrap + 1;
+            s.MechSlot[1] = Meta.MechShield + 1;
+            s.MechSlot[2] = Meta.MechDrum + 1;
+            var loAuto = Meta.BuildLoadout(s);
+            Assert.Greater(loAuto.DmgMul, lo.DmgMul + 0.10f, "聚义战鼓应提供独立全局终伤光环");
+            var bAuto = new Battle(34, loAuto.Lineup, Defs.Level(20), loAuto);
+            bAuto.Wall = bAuto.WallMax * 0.32f;
+            var shot = new Shot { Id = 1, Kind = ShotKind.Bolt, From = new V2(0, 3), To = new V2(0, Layout.WallRowY), Dur = 0.01f, Damage = bAuto.WallMax * 0.05f };
+            bAuto.Shots.Add(shot);
+            for (int i = 0; i < 5; i++) bAuto.Update(1f / 30f);
+            Assert.Greater(bAuto.MechShieldInvRemain, 0f, "连环铁壁盾跌破 30% 血应触发无敌回血");
+        }
+
+        [Test]
+        public void LordV2_RareMechTotemsAndCoinCapWork()
+        {
+            var s = Meta.NewSave(0);
+            s.Cleared = 30;
+            // 镶嵌 10 颗绝世开局银两图腾（每颗 60 = 600），验证软上限 240
+            for (int i = 0; i < 10; i++)
+            {
+                var td = Meta.RollTotem(s, 4, new Rng(1 + i), i % 6);
+                td.Kind = 5;
+                Meta.ToggleInlayTotem(s, td.Id);
+            }
+            var loCap = Meta.BuildLoadout(s);
+            Assert.LessOrEqual(loCap.StartCoins, Meta.TotemStartCoinsCap, "图腾开局银两应受 240 上限约束");
+
+            // 镶嵌 4 类新机制图腾验证
+            Array.Clear(s.TotemEquipped, 0, s.TotemEquipped.Length);
+            int[] kinds = { Meta.TotemKindLordCast, Meta.TotemKindPerkStack, Meta.TotemKindSummon2Star, Meta.TotemKindFlyArmor };
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var td = Meta.RollTotem(s, 4, new Rng(50 + i), i);
+                td.Kind = kinds[i];
+                Meta.ToggleInlayTotem(s, td.Id);
+            }
+            var lo = Meta.BuildLoadout(s);
+            Assert.Greater(lo.LordCastDmgStack, 0.08f);
+            Assert.Greater(lo.PerkDmgStack, 0.025f);
+            Assert.Greater(lo.Summon2StarChance, 0.10f);
+            Assert.Greater(lo.FlyDmg, 0.30f);
+
+            // 验证兵法积势图腾在选卡后实时提升好汉伤害
+            var b = new Battle(41, lo.Lineup, Defs.Level(10), lo);
+            float dmg0 = b.HeroDmgMul(lo.Lineup[0]);
+            b.Coins = 10000;
+            b.Summon();
+            Assert.IsTrue(b.Enhance());
+            b.Pick(0);
+            Assert.AreEqual(1, b.PickedPerks);
+            Assert.Greater(b.HeroDmgMul(lo.Lineup[0]), dmg0);
+        }
+
+        [Test]
+        public void LordV2_OldSaveMigrationPreservesValueAndIsIdempotent()
+        {
+            var s = new SaveData
+            {
+                Cleared = 25,
+                Talent = 60,
+                PageLv = 5,
+                CloakLv = 10,
+                FlagLv = 5,
+                FlagLock = 1,
+                FlagAffix = new[] { 0 * 4 + 3 + 1, 2 * 4 + 2 + 1, 6 * 4 + 1 + 1, 0, 0 },
+                Copper = 1000,
+                LordV2Migrated = 0,
+            };
+            Meta.Normalize(s);
+            Assert.AreEqual(1, s.LordV2Migrated);
+            Assert.AreEqual(0, s.Talent, "旧天赋应迁出清零防止双算");
+            Assert.GreaterOrEqual(s.PageLv, 20, "旧 60 格天赋应折算进剑诀左轨");
+            Assert.Greater(s.Copper, 1000, "旧天赋差额铜钱应退还玩家");
+            Assert.Greater(s.CloakExp, 5000, "旧披风+旧战旗投入应折算进披风洗炼经验");
+            Assert.GreaterOrEqual(Meta.CloakTier(s), 5);
+            Assert.GreaterOrEqual(s.CloakSkillLv, 5, "旧战旗等级应转为罡风护主技等级");
+            Assert.AreEqual(5, s.MechLv[Meta.MechFlag], "旧战旗等级应自动解锁并继承至城防杏黄大旗");
+            Assert.AreEqual(Meta.MechFlag + 1, s.MechSlot[0]);
+
+            // 二次调用 Normalize 必须幂等
+            int copperOnce = s.Copper, expOnce = s.CloakExp;
+            Meta.Normalize(s);
+            Assert.AreEqual(copperOnce, s.Copper);
+            Assert.AreEqual(expOnce, s.CloakExp);
+        }
+
+        [Test]
+        public void LordV3_LordSkinsCollectAndAvatarSkillsWorkInBattle()
+        {
+            var s = Meta.ExpectedSave(71);
+            float atk0 = Meta.BuildLoadout(s).Atk;
+            float wall0 = Meta.BuildLoadout(s).WallMul;
+            Assert.IsTrue(Meta.HasAnyLordSkinRedDot(s), "通关 70 关应有免费可领华服红点");
+            Assert.IsTrue(Meta.UnlockLordSkin(s, 1)); // 霜雪梁山
+            Assert.IsTrue(Meta.UnlockLordSkin(s, 2)); // 赤焰聚义
+            Assert.IsTrue(Meta.UnlockLordSkin(s, 3)); // 天罡星君
+            var loAll = Meta.BuildLoadout(s);
+            Assert.AreEqual(atk0 + 18 + 30 + 48, loAll.Atk, 0.01f, "华服收集攻击应永久累加");
+            Assert.AreEqual(wall0 + 0.08f + 0.12f + 0.16f, loAll.WallMul, 0.001f, "华服收集寨墙生命应永久累加");
+            Assert.AreEqual("lord_star", Meta.LordPortrait(s));
+            Assert.AreEqual("lord_star", Meta.LordBattleArt(loAll.LordSkin));
+
+            // 1) 霜雪梁山 + 玄冰寒霜联动：第 2 次挥剑触发风雪封山，冻结 1.8s + 全军终伤叠层
+            Assert.IsTrue(Meta.UnlockWeaponSkin(s, 1));
+            Assert.IsTrue(Meta.EquipWeaponSkin(s, 1));
+            Assert.IsTrue(Meta.EquipLordSkin(s, 1));
+            var lo1 = Meta.BuildLoadout(s);
+            var b1 = new Battle(51, lo1.Lineup, Defs.Level(20), lo1);
+            var e1 = new Enemy { Id = 931, Def = Defs.Enemy(EnemyKind.Soldier), Hp = 1e8f, MaxHp = 1e8f, Pos = new V2(0, Layout.StopY + 1.5f) };
+            b1.Enemies.Add(e1);
+            float dmgBefore = b1.HeroDmgMul(lo1.Lineup[0]);
+            bool gotAvatar1 = false;
+            for (int cast = 0; cast < 2; cast++)
+            {
+                b1.LordT = 0.01f;
+                for (int i = 0; i < 40; i++)
+                {
+                    b1.Update(1f / 30f);
+                    foreach (var ev in b1.Events) if (ev.Type == Ev.LordAvatar && ev.Slot == 1) gotAvatar1 = true;
+                    b1.Events.Clear();
+                }
+            }
+            Assert.IsTrue(gotAvatar1, "霜雪梁山第 2 次挥剑应触发风雪封山");
+            Assert.AreEqual(1, b1.AvatarStacks);
+            Assert.Greater(b1.HeroDmgMul(lo1.Lineup[0]), dmgBefore * 1.01f, "风雪封山应永久叠加本局全军终伤");
+
+            // 2) 赤焰聚义：第 2 次挥剑触发焚营天火（全屏灼烧 + 攻速叠层）
+            Assert.IsTrue(Meta.EquipLordSkin(s, 2));
+            var lo2 = Meta.BuildLoadout(s);
+            var b2 = new Battle(52, lo2.Lineup, Defs.Level(20), lo2);
+            var e2 = new Enemy { Id = 932, Def = Defs.Enemy(EnemyKind.Soldier), Hp = 1e8f, MaxHp = 1e8f, Pos = new V2(0, Layout.StopY + 2f) };
+            b2.Enemies.Add(e2);
+            float spdBefore = b2.HeroSpeedMul(lo2.Lineup[0]);
+            for (int cast = 0; cast < 2; cast++)
+            {
+                b2.LordT = 0.01f;
+                for (int i = 0; i < 40; i++) { b2.Update(1f / 30f); b2.Events.Clear(); }
+            }
+            Assert.AreEqual(1, b2.AvatarStacks);
+            Assert.Greater(e2.BurnT, 0f, "焚营天火应引燃敌军");
+            Assert.Greater(b2.HeroSpeedMul(lo2.Lineup[0]), spdBefore * 1.02f, "焚营天火应叠加全军攻速");
+
+            // 3) 天罡星君 + 紫电惊雷联动：击退 + 易伤 + 终伤叠层
+            Assert.IsTrue(Meta.UnlockWeaponSkin(s, 3));
+            Assert.IsTrue(Meta.EquipWeaponSkin(s, 3));
+            Assert.IsTrue(Meta.EquipLordSkin(s, 3));
+            var lo3 = Meta.BuildLoadout(s);
+            var b3 = new Battle(53, lo3.Lineup, Defs.Level(20), lo3);
+            var e3 = new Enemy { Id = 933, Def = Defs.Enemy(EnemyKind.Soldier), Hp = 1e8f, MaxHp = 1e8f, Pos = new V2(0, Layout.StopY + 1.5f) };
+            b3.Enemies.Add(e3);
+            b3.LordT = 0.01f;
+            for (int i = 0; i < 10; i++) { b3.Update(1f / 30f); b3.Events.Clear(); }
+            float yBeforeKnock = e3.Pos.Y;
+            b3.LordT = 0.01f;
+            b3.Update(1f / 30f);
+            Assert.AreEqual(1, b3.AvatarStacks);
+            Assert.Greater(e3.VulnT, 0f, "金龙破阵应附加破甲易伤");
+            Assert.Greater(e3.Pos.Y, yBeforeKnock + 1.0f, "金龙破阵触发瞬间应将敌军显著击退");
+        }
+
+        [Test]
+        public void Guide_FullCoreLoop_And_FirstPullHuaRong()
+        {
+            var s = Meta.NewSave(10000);
+            Assert.IsTrue(Meta.ShouldAutoStartFirstBattle(s), "纯新号应首登直入第1关导演战斗");
+            Assert.IsFalse(Meta.GuideShowFortTab(s), "0关应隐藏山寨页签");
+            Assert.IsFalse(Meta.GuideShowSideDocks(s), "核心新手闭环前应隐藏左右9枚活动圆章");
+
+            // 模拟通第 1 关，发放首通奖励
+            var st1 = Defs.Level(1);
+            var rw = Meta.BattleRewards(s, st1, true, st1.Waves, 1f, 0, new Rng(2026));
+            Meta.Give(s, rw);
+            Meta.FinishMain(s, st1, true, rw, 0);
+            s.GuideStage = Meta.GuideBattleDone;
+            s.TutorialDone = 1;
+            int pwAfterLv1 = Meta.TeamPower(s);
+
+            // 1) 首抽必出史诗花荣，并附赠 4 枚碎片
+            Assert.IsTrue(Meta.Spend(s, Cur.Token, 1));
+            var pulls = Meta.Recruit(s, 1, new Rng(77));
+            Assert.AreEqual(1, pulls.Count);
+            Assert.AreEqual(Meta.GuideFirstHero, pulls[0].Hero, "账号第1抽应100%保底史诗花荣");
+            Assert.IsTrue(pulls[0].New);
+            Assert.GreaterOrEqual(s.Shards[(int)Meta.GuideFirstHero], 4, "首抽应附赠足够立刻升2级的碎片");
+            Meta.SyncGuideProgress(s);
+            Assert.AreEqual(Meta.GuideRecruitDone, s.GuideStage);
+
+            // 2) 花荣上阵替换初始射手位
+            Meta.SetLineup(s, 1, Meta.GuideFirstHero);
+            Meta.SyncGuideProgress(s);
+            Assert.AreEqual(Meta.GuideLineupDone, s.GuideStage);
+
+            // 3) 升级花荣 1→2 级
+            Assert.IsTrue(Meta.CanLevel(s, Meta.GuideFirstHero), "首抽后应能直接升级花荣不缺料");
+            Assert.IsTrue(Meta.LevelUp(s, Meta.GuideFirstHero));
+            Meta.SyncGuideProgress(s);
+            Assert.AreEqual(Meta.GuideHeroUpDone, s.GuideStage);
+
+            // 4) 强化龙泉剑 0→1 级
+            Assert.IsTrue(Meta.CanForge(s, 0), "首通精铁应足够直接强化龙泉剑");
+            Assert.IsTrue(Meta.Forge(s, 0));
+            Meta.SyncGuideProgress(s);
+            Assert.AreEqual(Meta.GuideForgeDone, s.GuideStage);
+
+            // 5) 镶嵌开局自带紫色图腾
+            int bestTotem = Meta.FindGuideTotemId(s);
+            Assert.Greater(bestTotem, 0, "开局应有可镶嵌的兽魂图腾");
+            Assert.IsTrue(Meta.ToggleInlayTotem(s, bestTotem));
+            Meta.SyncGuideProgress(s);
+            Assert.AreEqual(Meta.GuideTotemDone, s.GuideStage);
+
+            int pwAfterLoop = Meta.TeamPower(s);
+            Assert.Greater(pwAfterLoop, pwAfterLv1 * 1.15f, $"局外四连变强后战力应明显跃升（前={pwAfterLv1} 后={pwAfterLoop}）");
+        }
+
+        [Test]
+        public void Guide_OldSaveMigration_And_ProgressiveDisclosure()
+        {
+            // 老存档（仅带 TutorialDone=1，GuideStage=0）应无损迁为已完成
+            var old = Meta.NewSave(10000);
+            old.TutorialDone = 1;
+            old.GuideStage = 0;
+            Meta.Normalize(old);
+            Assert.AreEqual(Meta.GuideLoopDone, old.GuideStage, "老存档必须自动跳过核心强引导");
+
+            // 渐进解锁里程碑验证
+            var s = Meta.NewSave(10000);
+            s.GuideStage = Meta.GuideLoopDone;
+            s.Cleared = 2;
+            Assert.IsTrue(Meta.GuideShowSideDocks(s), "通第2关应开放日常与补给圆章");
+            Assert.IsTrue(Meta.GuideShowPatrol(s), "通第2关应开放巡山扫荡");
+            Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s));
+            Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
+
+            s.Cleared = 3;
+            Assert.IsTrue(Meta.GuideShowFortTab(s), "通第3关应开放底部山寨页签");
+            Assert.AreEqual(Meta.GF_FortUnlock, Meta.PendingSoftGuide(s));
+            Meta.SetGuideFlag(s, Meta.GF_FortUnlock);
+
+            s.Cleared = 5;
+            s.GearBoxes = 1;
+            Assert.AreEqual(Meta.GF_GearBox, Meta.PendingSoftGuide(s));
+            Meta.SetGuideFlag(s, Meta.GF_GearBox);
+
+            s.Cleared = 6;
+            Assert.AreEqual(Meta.GF_EscortUnlock, Meta.PendingSoftGuide(s));
+            Meta.SetGuideFlag(s, Meta.GF_EscortUnlock);
+
+            s.Cleared = 10;
+            Assert.AreEqual(Meta.GF_DefenseUnlock, Meta.PendingSoftGuide(s));
+        }
+
+        [Test]
+        public void Guide_ScriptedTutorialBattle_GuaranteedMergeAndRecommendPerk()
+        {
+            var s = Meta.NewSave(10000);
+            var lo = Meta.BuildLoadout(s);
+            var b = new Battle(999, lo.Lineup, Defs.Level(1), lo);
+            b.ScriptedTutorial = true;
+            b.Coins = 1000;
+
+            var s1 = b.Summon();
+            var s2 = b.Summon();
+            Assert.IsNotNull(s1);
+            Assert.IsNotNull(s2);
+            Assert.AreEqual(s1.Unit.Hero, s2.Unit.Hero, "导演模式前2次召唤必须100%出同名好汉，确保零等待合成教学");
+            Assert.IsTrue(b.CanMerge(s1.Index, s2.Index), "前2位好汉必须可直接拖拽合成");
+
+            b.Drop(s1.Index, s2.Index);
+            var s3 = b.Summon();
+            Assert.IsNotNull(s3);
+            Assert.IsTrue(b.Enhance(), "满3次召唤后应可打开书案三选一");
+            Assert.IsNotNull(b.Choices);
+            Assert.GreaterOrEqual(b.Choices.Length, 1);
+            Assert.AreEqual(s2.Unit.Hero, b.Choices[0].Hero, "首次书案强化推荐卡应匹配场上最高星主力");
+        }
+
+        [Test]
+        public void Guide_DefeatDiagnosis_PrioritizesRealUpgrades()
+        {
+            var s = Meta.NewSave(10000);
+            s.Cleared = 4;
+            s.GuideStage = Meta.GuideLoopDone;
+            // 设置首位上阵好汉正好 4 级（差 1 级开大招）且碎片充足
+            var h0 = Meta.Lineup(s)[0];
+            s.HeroLv[(int)h0] = Meta.UltLv - 1;
+            s.Shards[(int)h0] = 50;
+            s.Copper = 50000;
+            s.GearBoxes = 2;
+            s.Tokens = 5;
+
+            var hints = Meta.DiagnoseUpgrades(s, 3);
+            Assert.AreEqual(3, hints.Count);
+            Assert.AreEqual("hero_up", hints[0].Id, "差1级到5级解锁大招的好汉应获得最高诊断优先级");
+            Assert.IsTrue(hints[0].Sub.Contains("5级"), "副标题应明确点出升5级解锁大招/奥义");
+            Assert.AreEqual("equip_gear", hints[1].Id, "持有神兵装备箱应排在第2位");
+        }
+
+        [Test]
+        public void Guide_LevelChestStageMismatch_AndScriptedMergeProtected()
+        {
+            var s = Meta.NewSave(10000);
+            var st1 = Defs.Level(1);
+            var r1 = Meta.BattleRewards(s, st1, true, 5, 1.0f, 0, new Rng(1));
+            Meta.Give(s, r1);
+            Meta.FinishMain(s, st1, true, r1);
+
+            Assert.AreEqual(1, s.Cleared);
+            Assert.AreEqual(2, s.Selected, "首通第1关后默认选中第2关");
+            Assert.AreEqual(-1, Meta.FirstClaimableChest(s, 2), "第2关未通，绝对不可对第2关锁箱做领取引导");
+            Assert.AreEqual(0, Meta.FirstClaimableChest(s, 1), "第1关应有可领取的0号星级宝箱");
+            Assert.IsTrue(Meta.HasClaimableChestInRange(s, 1, s.Selected - 1), "左箭头方向应检测到第1关有未领宝箱");
+
+            for (int k = 0; k < 3; k++) Meta.OpenLevelChest(s, 1, k, new Rng(10 + k));
+            Assert.AreEqual(-1, Meta.FirstClaimableChest(s, 1));
+            Assert.IsFalse(Meta.HasClaimableChestInRange(s, 1, s.Selected - 1));
+
+            // 即使高配图腾提供 100% 直出2星概率，导演教学前2抽仍保留双1星以稳定触发合成指引
+            var lo = Meta.BuildLoadout(s);
+            lo.Summon2StarChance = 1f;
+            var b = new Battle(77, lo.Lineup, Defs.Level(1), lo);
+            b.ScriptedTutorial = true;
+            b.Coins = 1000;
+            var s1 = b.Summon();
+            var s2 = b.Summon();
+            Assert.AreEqual(1, s1.Unit.Star);
+            Assert.AreEqual(1, s2.Unit.Star);
+            Assert.IsTrue(b.CanMerge(s1.Index, s2.Index));
+        }
+
+        [Test]
+        public void Guide_GearBox_And_BetterEquip_SoftGuideTrigger()
+        {
+            var s = Meta.NewSave(10000);
+            s.GuideStage = Meta.GuideLoopDone;
+            s.Cleared = 5;
+            Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
+            Meta.SetGuideFlag(s, Meta.GF_FortUnlock);
+            s.GearBoxes = 0;
+
+            // 既无箱也无更强装备时不误触发实体神兵引导
+            Assert.IsFalse(Meta.HasAnyBetterEquip(s));
+            Assert.AreEqual(0, Meta.PendingSoftGuide(s));
+
+            // 掉落更强紫装进背包后应触发 GF_GearBox 引导玩家换装
+            var drop = new EquipData { Id = s.NextEquipId++, Slot = 0, Tier = 2, Quality = 3 };
+            s.EquipBag.Add(drop);
+            Assert.IsTrue(Meta.HasAnyBetterEquip(s));
+            Assert.AreEqual(Meta.GF_GearBox, Meta.PendingSoftGuide(s));
+
+            // 穿戴完更强装后不再满足触发条件，由 GuideCtrl 收口引导回出征开局
+            Assert.IsTrue(Meta.EquipItem(s, drop.Id));
+            Assert.IsFalse(Meta.HasAnyBetterEquip(s));
+            Assert.AreEqual(0, Meta.PendingSoftGuide(s));
+        }
+
+        [Test]
+        public void Guide_Day1SevenGoals_And_Stage10CastleDefense_AreImmediatelyActionable()
+        {
+            // 1) 通第 1~2 关（含 GM 跳过）时，七日目标第1天必须立刻有可领目标（绝不能让玩家进空窗）
+            var s = Meta.NewSave(10000);
+            Meta.RollDay(s, 100);
+            var st1 = Defs.Level(1);
+            var r1 = Meta.BattleRewards(s, st1, true, st1.Waves, 1f, 0, new Rng(101));
+            Meta.Give(s, r1);
+            Meta.FinishMain(s, st1, true, r1);
+            Assert.Greater(Meta.SevenBadge(s, 100), 0, "通第1关后七日目标第1天应立即可领");
+
+            // 2) 连跳到第 10 关时，第 10 关首通必须投放足够玄铁（>=2）以立即打造并装配首个城防机关
+            for (int lv = 2; lv <= 10; lv++)
+            {
+                var st = Defs.Level(lv);
+                var r = Meta.BattleRewards(s, st, true, st.Waves, 1f, 0, new Rng(lv * 97 + 11));
+                Meta.Give(s, r);
+                Meta.FinishMain(s, st, true, r);
+            }
+            Assert.GreaterOrEqual(s.Meteor, Meta.MechMeteorCost(0), "第10关首通后应直接够玄铁打造首个城防机关");
+            Assert.IsTrue(Meta.CanUpgradeMech(s, 0), "解锁梁山城防时应可立即打造第1个机关");
         }
 
         static int SkillRowLevel(Meta.TalentSkill kind)

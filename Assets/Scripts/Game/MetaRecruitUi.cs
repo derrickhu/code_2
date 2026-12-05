@@ -81,6 +81,30 @@ namespace Liangshan
             }
         }
 
+        /// <summary>奥义说明按逗号拆成两行，每行单独占位，避免换行后叠到上一行。</summary>
+        static void PlaceSkillDesc(RectTransform card, string desc, Vector2 anchor)
+        {
+            desc = desc ?? "";
+            string lineA = desc, lineB = "";
+            int cut = desc.IndexOf('，');
+            if (cut >= 6 && cut <= desc.Length - 4)
+            {
+                lineA = desc.Substring(0, cut);
+                lineB = desc.Substring(cut + 1).TrimStart();
+            }
+            bool two = lineB.Length > 0;
+            var a = Ui.Outlined(card, lineA, 22, Pal.Hex("DCEEFF"),
+                anchor + new Vector2(0, two ? 20f : 0f), new Vector2(620, two ? 36 : 72), Pal.Ink, 1.5f, TextAnchor.MiddleLeft);
+            a.horizontalOverflow = two ? HorizontalWrapMode.Overflow : HorizontalWrapMode.Wrap;
+            a.verticalOverflow = VerticalWrapMode.Overflow;
+            a.lineSpacing = 0.92f;
+            if (!two) return;
+            var b = Ui.Outlined(card, lineB, 22, Pal.Hex("DCEEFF"),
+                anchor + new Vector2(0, -22f), new Vector2(620, 36), Pal.Ink, 1.5f, TextAnchor.MiddleLeft);
+            b.horizontalOverflow = HorizontalWrapMode.Overflow;
+            b.verticalOverflow = VerticalWrapMode.Overflow;
+        }
+
         /// <summary>
         /// 单点招募专属·全屏一体式天罡点将台（无下半屏空托盘，一镜到底！）：
         /// 抽出传说好汉时触发三幕式「紫极生金异变 → 双环金阵剪影 → 破晓金刃封神常驻画卷 + 皇家冠冕 + 天罡大招名帖」！
@@ -356,29 +380,37 @@ namespace Liangshan
                     if (!string.IsNullOrEmpty(d.UltIcon)) Ui.Icon(uSlot.transform, d.UltIcon, 78, Vector2.zero);
                     Badge(skillCard, "天罡大招", Pal.Red, new Vector2(112, 32), new Vector2(-346, 54), 18);
                     string tipFlat = string.IsNullOrEmpty(d.UltTip) ? d.Desc : d.UltTip.Replace("\n", "，");
-                    Ui.Outlined(skillCard, $"【{d.UltName}】 <size=22><color=#FFE6A0>招牌：{d.AtkName}</color></size>",
+                    var ultTitle = Ui.Outlined(skillCard, $"【{d.UltName}】 <size=22><color=#FFE6A0>招牌：{d.AtkName}</color></size>",
                         29, Pal.Hex("FFF4C2"), new Vector2(44, 24), new Vector2(640, 42), Pal.Ink, 2.0f, TextAnchor.MiddleLeft);
-                    Ui.Outlined(skillCard, tipFlat, 23, Pal.Hex("E6F2FF"),
+                    ultTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    var ultTip = Ui.Outlined(skillCard, tipFlat, 23, Pal.Hex("E6F2FF"),
                         new Vector2(44, -24), new Vector2(640, 40), Pal.Ink, 1.6f, TextAnchor.MiddleLeft);
+                    ultTip.horizontalOverflow = HorizontalWrapMode.Overflow;
                 }
                 else
                 {
                     var kit = HeroKits.Of(d.Id);
-                    skillCard.sizeDelta = new Vector2(840, 144);
-                    Ui.Skin(skillCard, r == 3 ? "gacha_dock_purple" : "gacha_tray", new Vector2(840, 144), Vector2.zero, 0.70f);
-                    var aSlot = Slot(skillCard, RaritySlot(r), 96, new Vector2(-340, 0));
-                    Ui.Icon(aSlot.transform, kit.FinisherIcon, 74, Vector2.zero);
-                    Badge(skillCard, "本命奥义", Pal.Hex("C48A14"), new Vector2(108, 30), new Vector2(-340, 50), 17);
-                    Ui.Outlined(skillCard, $"【{kit.FinisherName}】 <size=21><color=#FFE6A0>绝技：{kit.SigName}</color></size>",
-                        27, Pal.Hex("FFE89E"), new Vector2(40, 22), new Vector2(630, 40), Pal.Ink, 1.9f, TextAnchor.MiddleLeft);
-                    Ui.Outlined(skillCard, kit.TraitDesc, 22, Pal.Hex("DCEEFF"),
-                        new Vector2(40, -22), new Vector2(630, 36), Pal.Ink, 1.5f, TextAnchor.MiddleLeft);
+                    // 奥义说明经常超过一行。卡片加高，标题独占一行，说明按逗号拆成两行，避免换行后叠字。
+                    const float cardH = 196f;
+                    skillCard.anchoredPosition = new Vector2(0, -232f);
+                    skillCard.sizeDelta = new Vector2(840, cardH);
+                    Ui.Skin(skillCard, r == 3 ? "gacha_dock_purple" : "gacha_tray", new Vector2(840, cardH), Vector2.zero, 0.70f);
+                    var aSlot = Slot(skillCard, RaritySlot(r), 104, new Vector2(-340, 2));
+                    Ui.Icon(aSlot.transform, kit.FinisherIcon, 78, Vector2.zero);
+                    Badge(skillCard, "本命奥义", Pal.Hex("C48A14"), new Vector2(108, 30), new Vector2(-340, 58), 17);
+                    var skillTitle = Ui.Outlined(skillCard, $"【{kit.FinisherName}】 <size=21><color=#FFE6A0>绝技：{kit.SigName}</color></size>",
+                        27, Pal.Hex("FFE89E"), new Vector2(48, 52), new Vector2(620, 44), Pal.Ink, 1.9f, TextAnchor.MiddleLeft);
+                    skillTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    skillTitle.verticalOverflow = VerticalWrapMode.Overflow;
+                    PlaceSkillDesc(skillCard, kit.TraitDesc, new Vector2(48, -8));
                 }
                 Tween.Pop(skillCard, 0.24f, 0.06f);
 
-                // 一体式碎片等级进度 + 额外获赠信物横条
+                // 一体式碎片等级进度 + 额外获赠信物横条。奥义卡加高后下移，避免压住说明。
+                float cardBottom = skillCard.anchoredPosition.y - skillCard.sizeDelta.y * 0.5f;
+                float rewardY = Mathf.Min(-396f, cardBottom - 36f - 68f);
                 var rewardStrip = Ui.Rect(hudLayer, "rewardStrip");
-                rewardStrip.anchoredPosition = new Vector2(0, -396f);
+                rewardStrip.anchoredPosition = new Vector2(0, rewardY);
                 rewardStrip.sizeDelta = new Vector2(860, 136);
                 Ui.Box(rewardStrip, new Vector2(860, 132), Vector2.zero, new Color(0.04f, 0.09f, 0.18f, 0.88f), Art.Rounded);
                 Ui.Box(rewardStrip, new Vector2(856, 2), new Vector2(0, 64), trueCol.A(0.55f), Art.White);

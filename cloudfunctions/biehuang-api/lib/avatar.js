@@ -16,9 +16,9 @@ function avatarUrlOf(raw) {
 
 function isImage(buf) {
   if (!buf || buf.length < 8) return false;
+  // Unity Texture2D.LoadImage 仅支持 JPEG 与 PNG（不解码 GIF），避免中转回客户端后解码失败。
   if (buf[0] === 0xff && buf[1] === 0xd8) return true;
   if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return true;
-  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) return true;
   return false;
 }
 

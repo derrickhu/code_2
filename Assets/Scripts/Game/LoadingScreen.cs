@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Gp.PublishSdk;
 using UnityEngine;
 using UnityEngine.UI;
 #if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
@@ -99,9 +100,21 @@ namespace Liangshan
             img.color = img.sprite == null ? Pal.Hex("140D09") : Color.white;
 
             BuildBar();
+            if (_boot) BuildVersionCorner();
             Canvas.ForceUpdateCanvases();
             Fit();
             _root.SetAsLastSibling();
+        }
+
+        /// <summary>业界标准启动页角落版本号水印（不干扰主视觉，卡在 Loading 阶段截图也能秒定版本）。</summary>
+        void BuildVersionCorner()
+        {
+            var ver = Ui.Label(_root, AppVersionInfo.Display, 22, Pal.Hex("EBDDBE").A(0.66f),
+                Vector2.zero, new Vector2(360f, 34f), TextAnchor.LowerRight, Fonts.Bold, "versionCorner");
+            var rt = ver.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(1f, 0f);
+            rt.anchoredPosition = new Vector2(-24f, Ui.SafeBottom + 18f);
         }
 
         /// <summary>金色进度落在图上画好的黑漆槽里，前端一颗亮点；上面一行状态字。</summary>

@@ -91,13 +91,29 @@ namespace Liangshan
             float until = Time.realtimeSinceStartup + 6.5f;
             while (!_cloudReady && Time.realtimeSinceStartup < until) yield return null;
             if (!LoadingScreen.InWeChat && loading != null) yield return loading.WaitMin();
-            try { ShowHome(); }
+            try
+            {
+                if (Meta.ShouldAutoStartFirstBattle(Profile.S))
+                    StartLevel(1);
+                else
+                    ShowHome();
+                Analytics.BootMilestone("home_ready");
+            }
             catch (Exception e) { Debug.LogException(e); }
             if (LoadingScreen.InWeChat)
             {
+                WxProfile.InstallShare();
                 yield return null;
                 yield return null;
                 LoadingScreen.HideWeChatCover();
+                yield return null;
+                // 进游戏即按微信合规要求拉起官方隐私保护指引弹窗（已同意过的玩家微信静默秒过不打扰）；
+                // 战斗首关自动进入时先暂停，等隐私弹窗关闭后恢复，避免玩家看弹窗期间受击。
+                float prevScale = Time.timeScale;
+                bool pausedForPrivacy = _battle != null && prevScale > 0f;
+                if (pausedForPrivacy) Time.timeScale = 0f;
+                yield return WxProfile.EnsurePrivacyRoutine(true, null);
+                if (pausedForPrivacy && _battle != null) Time.timeScale = prevScale;
                 yield break;
             }
             if (loading != null)
@@ -206,6 +222,7 @@ namespace Liangshan
         {
             Clear();
             _home = HomeScreen.Create(tab);
+            PowerBanner.Attach(_floatLayer);
             Sfx.PlayMusic(Bgm.Menu);
             RankService.SubmitIfChanged();
             GameClubWatcher.EnsureBackgroundHook();
@@ -216,6 +233,7 @@ namespace Liangshan
                 Tween.Run(home, 0.35f, k => { }, () => MetaFx.HeroReveal(home.Layer, h));
             }
             else if (!_loginPatrolShown && _shots == null && !Application.isBatchMode && _autoSkill < 0
+                && !Meta.InCoreGuide(Profile.S)
                 && tab == HomeScreen.TabBattle && Meta.ShouldShowLoginPatrol(Profile.S, Profile.Now))
             {
                 _loginPatrolShown = true;
@@ -301,6 +319,7 @@ namespace Liangshan
 
         bool _bonus2Star;
         bool _gearTrial;
+        bool _guideLv2Debut;
         bool _spentStaminaThisRun;
         bool _escortRecordOnly;
 
@@ -316,7 +335,8 @@ namespace Liangshan
             int maxDaily = Meta.DailyTriesMax + s.AdDailyTries;
             int maxEscort = Meta.EscortTriesMax + s.AdEscortTries;
             if (st.Mode == StageMode.Daily && s.DailyTries >= maxDaily && !auto) { Ui.Toast("今日挑战次数已用完", 200); return false; }
-            bool needStamina = st.Mode == StageMode.Main;
+            bool freeFirstGuide = st.Mode == StageMode.Main && st.No == 1 && s.Cleared == 0 && s.Battles == 0 && s.GuideStage == Meta.GuideNone;
+            bool needStamina = st.Mode == StageMode.Main && !freeFirstGuide;
             if (!auto && needStamina && !Meta.Spend(s, Cur.Stamina, Meta.BattleStamina))
             {
                 if (_home) MetaUi.StaminaShop(_home.Layer);
@@ -329,11 +349,24 @@ namespace Liangshan
             }
             _spentStaminaThisRun = !auto && needStamina;
             _escortRecordOnly = false;
-            if (st.Mode == StageMode.Daily) s.DailyTries++;
+            if (st.Mode == StageMode.Main && st.No >= 2 && s.GuideStage >= Meta.GuideTotemDone && s.GuideStage < Meta.GuideLoopDone)
+            {
+                s.GuideStage = Meta.GuideLoopDone;
+                s.TutorialDone = 1;
+                _guideLv2Debut = true;
+                Analytics.GuideStep("guide_loop_complete_lv2", s.GuideStage);
+            }
+            if (st.Mode == StageMode.Main) GuideCtrl.OnEnterMainBattle(s);
+            if (st.Mode == StageMode.Daily)
+            {
+                s.DailyTries++;
+                if (!Meta.HasGuideFlag(s, Meta.GF_FortUnlock)) Meta.SetGuideFlag(s, Meta.GF_FortUnlock);
+            }
             if (st.Mode == StageMode.Escort)
             {
                 if (s.EscortTries < maxEscort) s.EscortTries++;
                 else _escortRecordOnly = !auto;
+                if (!Meta.HasGuideFlag(s, Meta.GF_EscortUnlock)) Meta.SetGuideFlag(s, Meta.GF_EscortUnlock);
             }
             if (st.Mode == StageMode.Main) s.Selected = st.No;
             Profile.Save();
@@ -393,9 +426,15 @@ namespace Liangshan
             var go = new GameObject("Battle");
             go.transform.SetParent(transform, false);
             _battle = go.AddComponent<BattleView>();
-            bool tutorial = _autoSkill < 0 && Profile.S.TutorialDone == 0 && st.Mode == StageMode.Main && st.No == 1;
+            bool tutorial = _autoSkill < 0 && Profile.S.TutorialDone == 0 && Profile.S.GuideStage < Meta.GuideBattleDone
+                && st.Mode == StageMode.Main && st.No == 1;
             _seed = _autoSkill >= 0 ? 20261031 + _autoSkill : Environment.TickCount;
             _battle.Begin(_seed, st, lo, tutorial);
+            if (_guideLv2Debut)
+            {
+                _guideLv2Debut = false;
+                _battle.Hud?.Banner("新阵出击 · 战力飙升！", "检验史诗猛将花荣、神兵强化与兽魂图腾的威力吧！", Pal.Gold, "ic_sword", true);
+            }
             if (_gearTrial)
             {
                 _gearTrial = false;
@@ -457,6 +496,8 @@ namespace Liangshan
                 Ui.Toast($"刷新生辰纲最高纪录：{b.PortersKilled} 担！", 230);
             Meta.MarkSeen(s, b.Seen);
             Profile.Save();
+            if (win || (b.Stage.Mode == StageMode.Escort && b.PortersKilled > 0))
+                RankService.SubmitIfChanged();
             if (r.Unlock.HasValue && r.First) _pendingReveal = r.Unlock;
             _last = r;
             return r;
@@ -1496,6 +1537,57 @@ namespace Liangshan
                 yield return WaitReal(0.6f);
                 Shot("ui_smith_craft");
                 yield return WaitReal(0.3f);
+                Application.Quit(0);
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-tomeshot") >= 0)
+            {
+                Sfx.On = false;
+                Sfx.Music = false;
+                var s = Profile.S;
+                s.PageLv = 0;
+                s.Pages = 23;
+                s.Copper = 12000;
+                ShowHome(HomeScreen.TabForge);
+                yield return WaitReal(0.6f);
+                MetaUi.Tome(_home.Layer);
+                yield return WaitReal(0.7f);
+                Shot("ui_tome");
+                yield return WaitReal(0.3f);
+                Application.Quit(0);
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sweepshot") >= 0)
+            {
+                Sfx.On = false;
+                Sfx.Music = false;
+                var s = Profile.S;
+                s.Cleared = 1;
+                s.Stamina = 40;
+                s.SweepUsed = 1;
+                s.AdSweep = 0;
+                ShowHome(HomeScreen.TabBattle);
+                yield return WaitReal(0.6f);
+                MetaUi.Idle(_home.Layer);
+                yield return WaitReal(0.7f);
+                Shot("ui_sweep_after1");
+                yield return WaitReal(0.3f);
+                Application.Quit(0);
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-recruitshot") >= 0)
+            {
+                Sfx.On = false;
+                Sfx.Music = false;
+                var s = Profile.S;
+                s.SkipRecruitAnim = 0;
+                s.HeroLv[(int)HeroId.HuaRong] = Mathf.Max(1, s.HeroLv[(int)HeroId.HuaRong]);
+                ShowHome(HomeScreen.TabShop);
+                yield return WaitReal(0.5f);
+                MetaUi.RecruitResult(_home.Layer, new List<Pull> { new Pull { Hero = HeroId.HuaRong, Shards = 10, New = false } });
+                yield return WaitReal(1.8f);
+                Shot("ui_recruit_skill");
+                yield return WaitReal(0.2f);
                 Application.Quit(0);
                 yield break;
             }

@@ -323,16 +323,15 @@ namespace Liangshan.Sim
             return v;
         }
 
-        /// <summary>按部位、槽位强化等级、装备品阶(1..10)、六阶品质(0..5)计算基础属性。</summary>
+        /// <summary>按部位、槽位强化等级、装备品阶(1..10)、六阶品质(0..5)计算基础属性（65% 槽位 + 35% 装备本体，换高品装手感扎实）。</summary>
         public static float EquipValueByTier(int slot, int lv, int tier, int quality, int lvBonus = 0)
         {
-            var d = Equips[slot];
             int effLv = Math.Max(0, lv + lvBonus);
             int t = Math.Max(1, Math.Min(EquipMaxTier, tier));
             int q = Math.Max(0, Math.Min(EquipMaxQuality, quality));
             int bodyLv = (effLv == 0 && t == 1 && q == 0) ? 0 : EquipTierEquivLv[t];
-            float raw = EquipSlotBase(slot, effLv) * 0.80f + EquipSlotBase(slot, bodyLv) * 0.20f;
-            return Math.Min(d.Cap, raw * EquipQualityMul[q]);
+            float raw = EquipSlotBase(slot, effLv) * 0.65f + EquipSlotBase(slot, bodyLv) * 0.35f;
+            return EquipCurve(slot, raw * EquipQualityMul[q]);
         }
 
         /// <summary>计算当前穿戴装备的部位基础属性（含槽位强化、装备品阶/品质与强身词条）。</summary>
@@ -908,12 +907,12 @@ namespace Liangshan.Sim
                         case AffixCritDmg: lo.CritDmg += v; break;
                         case AffixWallHp: lo.WallMul += v; break;
                         case AffixEliteCoin: lo.EliteCoinBonus += v; break;
-                        case AffixUltCd: lo.UltCd = Math.Max(0.45f, lo.UltCd * (1f - v)); break;
+                        case AffixUltCd: lo.LordCdMul *= 1f - v; break; // 修复 Bug：疾风号令真正缩短替天行道冷却
                         case AffixBossDmg: lo.BossDmg += v; break;
                         case AffixSpeed: lo.AllSpeed += v; break;
                         case AffixRoleDmg: lo.RoleDmg[(int)Equips[slot].Role] += v; break;
                         case AffixStartCoins: coinSum += (int)v; break;
-                        case AffixFourRoles: if (fourRoles) lo.DmgMul += v; break;
+                        case AffixFourRoles: if (fourRoles) lo.ModeDmgMul += v; break; // 独立玩法/特效乘区
                         case AffixMainDmg: lo.MainStageDmg += v; break;
                         case AffixWallShield: lo.WallShieldPct += v; break;
                     }

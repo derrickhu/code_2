@@ -41,6 +41,7 @@ namespace Liangshan
         int _fail;
         float _pushAt = -1f;
         float _retryAt = -1f;
+        float _loginRetryAt = -1f;
 
         static CloudSync It
         {
@@ -77,6 +78,27 @@ namespace Liangshan
             s.Schedule("dirty");
         }
 
+        public static void RetryLogin()
+        {
+            if (!_armed || !string.IsNullOrEmpty(Backend.UserId) || Backend.LoggingIn) return;
+            It.StartCoroutine(It.RunRetryLogin());
+        }
+
+        IEnumerator RunRetryLogin()
+        {
+            string err = null;
+            yield return Backend.EnsureToken(e => err = e);
+            if (err != null || string.IsNullOrEmpty(Backend.UserId))
+            {
+                _loginRetryAt = Time.realtimeSinceStartup + CloudConfig.RetryInterval;
+                yield break;
+            }
+            _loginRetryAt = -1f;
+            _ready = true;
+            Analytics.BindUser(Backend.UserId);
+            GameManage.Refresh(false);
+            yield return PullOnStartup();
+        }
         public static void FlushNow(string reason)
         {
             if (!_armed) return;
@@ -88,13 +110,18 @@ namespace Liangshan
 
         IEnumerator RunStartup(Action ready)
         {
-            Analytics.Begin();
+            Analytics.InitOnly();
+            GameManage.Init();
             HookHide();
             bool done = false;
             StartCoroutine(Initialize(() => done = true));
             float until = Time.realtimeSinceStartup + CloudConfig.StartupTimeout;
             while (!done && Time.realtimeSinceStartup < until) yield return null;
-            if (!done) EnterCacheOnly("startup-timeout");
+            if (!done)
+            {
+                EnterCacheOnly("startup-timeout");
+                Analytics.BindUser(Backend.UserId);
+            }
             _booted = true;
             ready?.Invoke();
         }
@@ -108,8 +135,14 @@ namespace Liangshan
             {
                 Debug.LogWarning("[CloudSync] login failed, keep local save: " + err);
                 EnterCacheOnly("login-failed");
+                _loginRetryAt = Time.realtimeSinceStartup + CloudConfig.RetryInterval;
             }
-            else yield return PullOnStartup();
+            else
+            {
+                Analytics.BootMilestone("login_ok");
+                GameManage.Refresh(false);
+                yield return PullOnStartup();
+            }
 
             _initDone = true;
             if (_early && !_imported) Touch();
@@ -185,6 +218,11 @@ namespace Liangshan
             {
                 _retryAt = now + CloudConfig.RetryInterval;
                 if (!_syncing && _m.dirty) StartCoroutine(Push("retry-interval", true));
+            }
+            if (!_ready && _initDone && _loginRetryAt > 0f && now >= _loginRetryAt)
+            {
+                _loginRetryAt = now + CloudConfig.RetryInterval;
+                RetryLogin();
             }
         }
 
@@ -294,6 +332,10 @@ namespace Liangshan
             {
                 Analytics.OnHide("hide");
                 FlushNow("hide");
+            });
+            Backend.HookShow(() =>
+            {
+                if (!_ready && _initDone) RetryLogin();
             });
         }
 

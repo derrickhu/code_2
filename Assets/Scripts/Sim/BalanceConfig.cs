@@ -194,7 +194,7 @@ namespace Liangshan.Sim
 
         /// <summary>100 关血量微调折线锚点与关间保底递增率（前 15 关丝滑爽推，16~50 关策略爬坡，51~100 关紧跟百关养成上限冲榜）。</summary>
         public float[] HpTuneStages = { 1f, 3f, 5f, 10f, 15f, 25f, 40f, 60f, 80f, 100f };
-        public float[] HpTuneValues = { 1.44f, 1.62f, 2.02f, 2.84f, 2.16f, 2.32f, 2.58f, 2.66f, 2.34f, 1.84f };
+        public float[] HpTuneValues = { 1.44f, 1.62f, 2.42f, 2.84f, 2.16f, 2.32f, 3.08f, 2.86f, 2.42f, 1.84f };
         public float StageMinStep1To5 = 1.13f;
         public float StageMinStep6To15 = 1.095f;
         public float StageMinStep16Plus = 1.036f;

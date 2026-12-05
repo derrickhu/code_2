@@ -347,173 +347,21 @@ namespace Liangshan
             if (n > 0) Dot(btn, new Vector2(162, 42));
         }
 
-        // ---------------- 天书 ----------------
+        // ---------------- 天书（已并入新版「武器 · 神兵剑诀」，保留入口兼容） ----------------
 
-        public static void Tome(Transform layer, Action changed = null)
+        public static void Tome(Transform layer, Action changed = null) => WeaponSword(layer, changed, 0);
+
+        /// <summary>单行说明：禁止自动换行，避免溢出后压到下一行。</summary>
+        static void OneLine(Text t)
         {
-            float ph = Mathf.Min(1560, Ui.Height - Ui.SafeTop - 240);
-            Modal(layer, "tome", "九天玄女天书", new Vector2(980, ph), out var p, Pal.Hex("5A3A8A"));
-            float top = ph * 0.5f;
-            var lo = Meta.BuildLoadout(S);
-            Ui.Skin(p, "dark", new Vector2(900, 120), new Vector2(0, top - 116), 1f);
-            Ui.Outlined(p, $"{Defs.LordSkillName}：每 {lo.LordCd:0.#} 秒 · {lo.LordPct * 100:0}% 攻击力 · 连斩 {lo.LordHits} 道", 30, Pal.Champagne,
-                new Vector2(0, top - 96), new Vector2(860, 44), Pal.Ink, 2f);
-            Ui.Label(p, $"全军伤害 {HeroText.O($"+{(lo.DmgMul - 1f) * 100:0.#}%")}（含杏黄旗）", 24, Pal.Cream, new Vector2(0, top - 140), new Vector2(860, 36), TextAnchor.MiddleCenter, Fonts.Heavy);
-
-            // 上卷：残页研读
-            float y = top - 250;
-            Ui.Label(p, "上卷 · 研读", 32, Pal.Ink, new Vector2(-300, y), new Vector2(300, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Label(p, $"Lv.{S.PageLv}/{Meta.PageMax}", 30, Pal.Azure, new Vector2(340, y), new Vector2(200, 44), TextAnchor.MiddleRight, Fonts.Heavy);
-            var up = Ui.Rect(p, "upper");
-            up.anchoredPosition = new Vector2(0, y - 120);
-            up.sizeDelta = new Vector2(880, 180);
-            Ui.Skin(up, "row", new Vector2(880, 180), Vector2.zero);
-            Slot(up, "slot_wood", 130, new Vector2(-360, 10));
-            Ui.Icon(up, "ic_page", 94, new Vector2(-360, 12));
-            Ui.Label(up, $"每级：{Defs.LordSkillName}伤害 +{Meta.PageLord * 100:0}%，全军伤害 +{Meta.PageDmg * 100:0.#}%", 26, Pal.Ink, new Vector2(-40, 46), new Vector2(520, 40), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Label(up, $"当前：剑气 +{S.PageLv * Meta.PageLord * 100:0}%，全军 +{S.PageLv * Meta.PageDmg * 100:0.#}%", 24, Pal.SubInk, new Vector2(-40, 6), new Vector2(520, 36), TextAnchor.MiddleLeft);
-            if (S.PageLv < Meta.PageMax)
-            {
-                int pc = Meta.PageCost(S.PageLv), cc = Meta.PageCopper(S.PageLv);
-                Ui.Label(up, $"天书残页 {Ui.Num(S.Pages)}/{pc}    铜钱 {Ui.Num(S.Copper)}/{Ui.Num(cc)}", 24,
-                    S.Pages >= pc && S.Copper >= cc ? Pal.GreenDeep : Pal.Hex("D04848"), new Vector2(-40, -40), new Vector2(520, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
-                bool can = Meta.CanPage(S);
-                var b = Ui.Btn(up, "研读", new Vector2(170, 84), new Vector2(340, -30), can ? Pal.Azure : Pal.Slate, () =>
-                {
-                    float before = Meta.TeamPower(S);
-                    if (!Meta.LearnPage(S)) { Sfx.Play(Snd.Deny); Ui.Toast(S.Pages < Meta.PageCost(S.PageLv) ? "天书残页不足：主线关卡宝箱获得" : "铜钱不足", 200); return; }
-                    Save();
-                    Sfx.Play(Snd.Unlock, 0.8f);
-                    Tome(layer, changed);
-                    MetaFx.StatUp(layer, "战力", before, Meta.TeamPower(S));
-                    changed?.Invoke();
-                }, 34);
-                if (can) Dot(b, new Vector2(80, 36));
-            }
-            else Ui.Outlined(up, "已研读圆满", 30, Pal.Champagne, new Vector2(330, -30), new Vector2(220, 44), Pal.Ink, 2f);
-
-            // 下卷：玄女天书参悟
-            y -= 300;
-            Ui.Label(p, "下卷 · 参悟", 32, Pal.Ink, new Vector2(-300, y), new Vector2(300, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Label(p, $"玄女天书 {S.Tomes}", 28, Pal.Azure, new Vector2(320, y), new Vector2(260, 44), TextAnchor.MiddleRight, Fonts.Heavy);
-            float rowH = Mathf.Min(150, (y + top - 60) / Meta.TomeNodes.Length);
-            for (int i = 0; i < Meta.TomeNodes.Length; i++)
-            {
-                var nd = Meta.TomeNodes[i];
-                bool on = i < S.TomeNodes, next = i == S.TomeNodes;
-                var r = Ui.Rect(p, "node" + i);
-                r.anchoredPosition = new Vector2(0, y - 50 - rowH * 0.5f - i * rowH);
-                r.sizeDelta = new Vector2(880, rowH - 12);
-                Ui.Skin(r, on ? "row_claim" : next ? "row" : "row_done", new Vector2(880, rowH - 12), Vector2.zero, 1f);
-                var hx = MetaFx.Hex(r, "ic_tome", rowH - 30, new Vector2(-370, 0), !on && !next, on ? 4 : 2);
-                Ui.Label(r, nd.Name, 30, on ? Pal.Hex("9E580C") : WarmTitle, new Vector2(-60, 18), new Vector2(460, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
-                Ui.Label(r, nd.Desc, 23, WarmSub, new Vector2(-60, -20), new Vector2(460, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
-                if (on)
-                {
-                    Check(r, new Vector2(292, 0), 34);
-                    Ui.Label(r, "已参悟", 26, Pal.Hex("9E580C"), new Vector2(354, 0), new Vector2(120, 40), TextAnchor.MiddleLeft, Fonts.Heavy);
-                }
-                else if (next)
-                {
-                    bool can = Meta.CanTome(S);
-                    var b = Ui.Btn(r, $"参悟 {nd.Cost}", new Vector2(190, 80), new Vector2(330, 0), can ? Pal.Gold : Pal.Slate, () =>
-                    {
-                        float before = Meta.TeamPower(S);
-                        if (!Meta.LearnTome(S)) { Sfx.Play(Snd.Deny); Ui.Toast("玄女天书不足：第 5、10、15…关满血宝箱获得", 200); return; }
-                        Save();
-                        Sfx.Play(Snd.Unlock);
-                        Tome(layer, changed);
-                        MetaFx.TalentUp(layer, "ic_tome", nd.Name);
-                        MetaFx.StatUp(layer, "战力", before, Meta.TeamPower(S));
-                        changed?.Invoke();
-                    }, 30, "ic_tome");
-                    if (can) Dot(b, new Vector2(86, 34));
-                }
-                else Ui.Label(r, $"需 {nd.Cost} 本", 26, Pal.Hex("8A8A90"), new Vector2(340, 0), new Vector2(180, 40), TextAnchor.MiddleCenter, Fonts.Heavy);
-            }
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.lineSpacing = 1f;
         }
 
-        // ---------------- 杏黄旗 ----------------
+        // ---------------- 杏黄旗（已升级为「城防 · 梁山机关」，保留入口兼容） ----------------
 
-        public static void Flag(Transform layer, Action changed = null)
-        {
-            float ph = Mathf.Min(1560, Ui.Height - Ui.SafeTop - 240);
-            Modal(layer, "flag", "替天行道 · 杏黄旗", new Vector2(980, ph), out var p, Pal.Hex("B9862C"));
-            float top = ph * 0.5f;
-            int lv = S.FlagLv;
-            Ui.Skin(p, "dark", new Vector2(900, 300), new Vector2(0, top - 190), 1f);
-            Ui.Box(p, new Vector2(300, 300), new Vector2(-300, top - 190), Pal.Gold.A(0.45f), Art.SoftDot);
-            var fi = Ui.Icon(p, "ic_flag", 250, new Vector2(-300, top - 186));
-            if (lv <= 0) fi.color = new Color(0.45f, 0.45f, 0.5f);
-            Tween.Run(fi, 999f, k => fi.transform.localRotation = Quaternion.Euler(0, 0, 3f * Mathf.Sin(k * 999f * 2f)));
-            Ui.Outlined(p, lv > 0 ? $"Lv.{lv}/{Meta.FlagMax}" : "未打造", 40, Color.white, new Vector2(120, top - 80), new Vector2(500, 56), Pal.Ink, 2.5f);
-            Ui.Label(p, $"寨墙生命 {HeroText.O($"+{Meta.FlagWall(lv) * 100:0}%")}\n旗技·聚义：寨墙首次跌破半血，震慑全场官军 {HeroText.O($"{Meta.FlagStunSec(Mathf.Max(1, lv)):0.#}")} 秒（首领减半）",
-                24, Pal.Cream, new Vector2(120, top - 186), new Vector2(520, 120), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Label(p, $"词条位 {Meta.FlagSlots(lv)}/{Meta.FlagSlotsMax}（升阶解锁）", 24, Pal.Hex("FFE7B0"), new Vector2(120, top - 284), new Vector2(520, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
-
-            float y = top - 390;
-            Ui.Label(p, "旗面词条", 32, Pal.Ink, new Vector2(-300, y), new Vector2(300, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Label(p, "点锁头锁定，洗练时保留", 22, Pal.SubInk, new Vector2(240, y), new Vector2(400, 36), TextAnchor.MiddleRight);
-            float rowH = Mathf.Min(110, (y + top - 330) / Meta.FlagSlotsMax);
-            int slots = Meta.FlagSlots(lv);
-            for (int i = 0; i < Meta.FlagSlotsMax; i++)
-            {
-                var r = Ui.Rect(p, "affix" + i);
-                r.anchoredPosition = new Vector2(0, y - 40 - rowH * 0.5f - i * rowH);
-                r.sizeDelta = new Vector2(880, rowH - 10);
-                bool open = i < slots, has = Meta.AffixOf(S, i, out int kind, out int q);
-                Ui.Skin(r, open ? "row" : "row_done", new Vector2(880, rowH - 10), Vector2.zero, 0.8f);
-                if (open && has)
-                {
-                    var qc = QualityColor(q);
-                    Badge(r, Meta.QualityName[q], qc, new Vector2(120, 48), new Vector2(-350, 0), 24);
-                    Ui.Label(r, Meta.AffixText(kind, q), 30, QualInk(q), new Vector2(-30, 0), new Vector2(480, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
-                    bool locked = (S.FlagLock & (1 << i)) != 0;
-                    var lk = Ui.Icon(r, "ic_lock", 64, new Vector2(370, 0));
-                    lk.color = locked ? Color.white : new Color(1, 1, 1, 0.3f);
-                    int si = i;
-                    Ui.Tap(lk, () => { Meta.ToggleLock(S, si); Save(); Flag(layer, changed); });
-                }
-                else Ui.Label(r, $"杏黄旗 Lv.{(i == 0 ? 1 : 2 * i)} 解锁", 26, Pal.Muted, Vector2.zero, new Vector2(600, 40), TextAnchor.MiddleCenter, Fonts.Heavy);
-            }
-
-            float by = -top + 110;
-            if (lv < Meta.FlagMax)
-            {
-                int mc = Meta.FlagMeteor(lv), cc = Meta.FlagCopper(lv);
-                Ui.Label(p, $"玄铁 {S.Meteor}/{mc}  铜钱 {Ui.Num(S.Copper)}/{Ui.Num(cc)}", 22, S.Meteor >= mc && S.Copper >= cc ? Pal.GreenDeep : Pal.Hex("D04848"),
-                    new Vector2(-230, by + 82), new Vector2(420, 32), TextAnchor.MiddleCenter, Fonts.Heavy);
-                bool can = Meta.CanFlagUp(S);
-                var b = Ui.Btn(p, lv <= 0 ? "打造" : "升阶", new Vector2(300, 112), new Vector2(-230, by), can ? Pal.Green : Pal.Slate, () =>
-                {
-                    float before = Meta.TeamPower(S);
-                    if (!Meta.FlagUp(S, new Rng(Environment.TickCount))) { Sfx.Play(Snd.Deny); Ui.Toast(S.Meteor < Meta.FlagMeteor(S.FlagLv) ? "玄铁不足：第 5、10、15…关满血宝箱获得" : "铜钱不足", 200); return; }
-                    Save();
-                    Sfx.Play(Snd.Forge);
-                    Flag(layer, changed);
-                    MetaFx.StatUp(layer, "战力", before, Meta.TeamPower(S));
-                    changed?.Invoke();
-                }, 42, "ic_meteor");
-                if (can) Dot(b, new Vector2(140, 46));
-            }
-            else Ui.Outlined(p, "已升到顶阶", 36, Pal.Champagne, new Vector2(-230, by), new Vector2(300, 60), Pal.Ink, 2f);
-            int rc = Meta.RerollCost(S);
-            Ui.Label(p, $"锦缎 {Ui.Num(S.Silk)}/{rc}", 22, S.Silk >= rc ? Pal.GreenDeep : Pal.Hex("D04848"), new Vector2(230, by + 82), new Vector2(360, 32), TextAnchor.MiddleCenter, Fonts.Heavy);
-            bool cr = Meta.CanReroll(S);
-            Ui.Btn(p, "洗练", new Vector2(300, 112), new Vector2(230, by), cr ? Pal.Azure : Pal.Slate, () =>
-            {
-                float before = Meta.TeamPower(S);
-                if (S.FlagLv <= 0) { Ui.Toast("先打造杏黄旗", 200); return; }
-                if (!Meta.Reroll(S, new Rng(Environment.TickCount))) { Sfx.Play(Snd.Deny); Ui.Toast(S.Silk < Meta.RerollCost(S) ? "锦缎不足：关卡宝箱、巡山、集市获得" : "词条全锁了", 200); return; }
-                Save();
-                Sfx.Play(Snd.Merge, 0.8f);
-                Flag(layer, changed);
-                var fp = layer.Find("modal_flag/panel");
-                if (fp) MetaFx.Burst(fp, new Vector2(0, -100), 10, 300);
-                MetaFx.StatUp(layer, "战力", before, Meta.TeamPower(S));
-                changed?.Invoke();
-            }, 42, "ic_silk");
-        }
+        public static void Flag(Transform layer, Action changed = null) => CastleDefense(layer, changed);
 
         // ---------------- 装备箱 ----------------
 
@@ -556,22 +404,27 @@ namespace Liangshan
                     24, Pal.SubInk, Vector2.zero, new Vector2(760, 56), TextAnchor.MiddleCenter, Fonts.Heavy);
             }
 
+            if (!Meta.HasGuideFlag(S, Meta.GF_GearBox)) GuideCtrl.NotifySoftAction(Meta.GF_GearBox);
+
             // 快捷操作行：直接穿戴 + 天火淬炼直达
             float midY = -284f;
             if (eq != null && g.Upgraded && !Meta.IsEquipEquipped(S, eq.Id))
             {
                 bool canTemper = Meta.CanAdTemper(S, eq);
-                Ui.Btn(p, "立即穿戴", new Vector2(canTemper ? 360 : 440, 86), new Vector2(canTemper ? -194 : 0, midY), Pal.Green, () =>
+                var wearBtn = Ui.Btn(p, "立即穿戴", new Vector2(canTemper ? 360 : 440, 86), new Vector2(canTemper ? -194 : 0, midY), Pal.Green, () =>
                 {
                     float p0 = Meta.TeamPower(S);
                     Meta.EquipItem(S, eq.Id);
                     Save();
+                    if (!Meta.HasGuideFlag(S, Meta.GF_GearBox)) GuideCtrl.NotifySoftAction(Meta.GF_GearBox);
                     Sfx.Play(Snd.Unlock, 0.9f);
                     float p1 = Meta.TeamPower(S);
                     if (p1 > p0) MetaFx.StatUp(layer, "战力", p0, p1);
                     Close((RectTransform)layer.Find("modal_gearbox"));
                     changed?.Invoke();
+                    GuideCtrl.NotifyRefresh();
                 }, 32);
+                GuideAnchor.Bind(wearBtn, "gearbox_equip_btn");
                 if (canTemper)
                 {
                     Ui.Btn(p, "天火淬炼升品", new Vector2(360, 86), new Vector2(194, midY), Pal.Orange, () =>
@@ -593,13 +446,16 @@ namespace Liangshan
             float botY = -396f;
             if (S.GearBoxes > 0)
             {
-                Ui.Btn(p, "关闭", new Vector2(280, 96), new Vector2(-206, botY), Pal.Slate, () => Close((RectTransform)layer.Find("modal_gearbox")), 34);
-                Ui.Btn(p, $"再开一个（{S.GearBoxes}）", new Vector2(420, 96), new Vector2(166, botY), Pal.Gold, () => GearBox(layer, changed), 34, "ic_gearbox");
+                var clBtn = Ui.Btn(p, "关闭", new Vector2(280, 96), new Vector2(-206, botY), Pal.Slate, () => Close((RectTransform)layer.Find("modal_gearbox")), 34);
+                var agBtn = Ui.Btn(p, $"再开一个（{S.GearBoxes}）", new Vector2(420, 96), new Vector2(166, botY), Pal.Gold, () => GearBox(layer, changed), 34, "ic_gearbox");
+                GuideAnchor.Bind(clBtn, "gearbox_ok_btn");
+                GuideAnchor.Bind(agBtn, "gearbox_again_btn");
             }
             else if (S.AdGearBox < Meta.AdGearBoxMax)
             {
                 int adLeft = Meta.AdGearBoxMax - S.AdGearBox;
-                Ui.Btn(p, "好的", new Vector2(280, 96), new Vector2(-190, botY), Pal.Azure, () => Close((RectTransform)layer.Find("modal_gearbox")), 36);
+                var okBtn = Ui.Btn(p, "好的", new Vector2(280, 96), new Vector2(-190, botY), Pal.Azure, () => Close((RectTransform)layer.Find("modal_gearbox")), 36);
+                GuideAnchor.Bind(okBtn, "gearbox_ok_btn");
                 Ui.Btn(p, $"免费再开 ({adLeft})", new Vector2(380, 96), new Vector2(166, botY), Pal.Green, () =>
                 {
                     Ads.Show("gear_box", () =>
@@ -611,7 +467,11 @@ namespace Liangshan
                     });
                 }, 32, "ic_ad");
             }
-            else Ui.Btn(p, "好的", new Vector2(340, 96), new Vector2(0, botY), Pal.Azure, () => Close((RectTransform)layer.Find("modal_gearbox")), 36);
+            else
+            {
+                var okBtn = Ui.Btn(p, "好的", new Vector2(340, 96), new Vector2(0, botY), Pal.Azure, () => Close((RectTransform)layer.Find("modal_gearbox")), 36);
+                GuideAnchor.Bind(okBtn, "gearbox_ok_btn");
+            }
 
             Sfx.Play(g.Quality >= 3 ? Snd.Unlock : Snd.Coin);
             if (g.Quality >= 3) MetaFx.Burst(p, new Vector2(0, 240), 14, 320, qc);

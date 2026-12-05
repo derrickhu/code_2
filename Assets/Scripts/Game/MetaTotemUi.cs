@@ -80,19 +80,22 @@ namespace Liangshan
             Ui.Outlined(left, $"{Meta.Equips[t.Slot].Name}    攻击 +{Meta.TotemAtk(t)}", 24, Color.white, subBar + new Vector2(14, 1), new Vector2(236, 38), Pal.Ink, 1.5f, TextAnchor.MiddleLeft);
 
             // 图腾效果内框
-            Ui.Box(left, new Vector2(lw - 44, 212), new Vector2(0, -20), Pal.Hex("ECEAE2"), Art.RoundedSmall);
-            Ui.Label(left, "图腾效果", 25, Pal.Hex("7C7870"), new Vector2(0, 56), new Vector2(200, 34), TextAnchor.MiddleCenter, Fonts.Heavy);
-            Ui.Label(left, $"◆  <b>{Meta.TotemEffectText(t, true)}</b>", 30, Pal.Hex("2B343E"), new Vector2(0, -14), new Vector2(lw - 84, 100), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Box(left, new Vector2(lw - 44, 212), new Vector2(0, -20), Pal.Hex("EFECE4"), Art.RoundedSmall);
+            Ui.Box(left, new Vector2(88, 2), new Vector2(-104, 56), Pal.Hex("CFCAC0"), Art.White);
+            Ui.Box(left, new Vector2(88, 2), new Vector2(104, 56), Pal.Hex("CFCAC0"), Art.White);
+            Ui.Label(left, "图腾效果", 24, Pal.Hex("7C7568"), new Vector2(0, 56), new Vector2(140, 34), TextAnchor.MiddleCenter, Fonts.Bold);
+            var effTxt = Ui.Label(left, $"◆  {Meta.TotemEffectText(t, true)}", 28, Pal.Hex("262F38"), new Vector2(0, -14), new Vector2(lw - 84, 96), TextAnchor.MiddleLeft, Fonts.Bold);
+            effTxt.lineSpacing = 1.15f;
             if (t.Rarity >= 2)
             {
                 int rCost = Meta.RefineStoneCost(t.Rarity);
-                Ui.Icon(left, "ic_refine", 32, new Vector2(-90, -96));
-                Ui.Label(left, $"洗炼消耗：{S.RefineStones}/{rCost}", 22, S.RefineStones >= rCost ? Pal.Hex("6E6A60") : Pal.Hex("D04840"),
-                    new Vector2(26, -96), new Vector2(220, 32), TextAnchor.MiddleLeft, Fonts.Heavy);
+                Ui.Icon(left, "ic_refine", 32, new Vector2(-96, -96));
+                Ui.Label(left, $"洗炼消耗：{S.RefineStones}/{rCost}", 22, S.RefineStones >= rCost ? Pal.Hex("6B655B") : Pal.Hex("C8423B"),
+                    new Vector2(24, -96), new Vector2(230, 32), TextAnchor.MiddleLeft, Fonts.Bold);
             }
             else
             {
-                Ui.Label(left, "史诗及以上品质可洗炼词条", 22, Pal.Hex("8A867C"), new Vector2(0, -96), new Vector2(360, 32), TextAnchor.MiddleCenter, Fonts.Heavy);
+                Ui.Label(left, "史诗及以上品质可洗炼词条", 21, Pal.Hex("8A847A"), new Vector2(0, -96), new Vector2(360, 32), TextAnchor.MiddleCenter, Fonts.Bold);
             }
 
             // 底部双按钮：洗炼（暖金） + 镶嵌/卸下（青翠）
@@ -117,34 +120,42 @@ namespace Liangshan
             }, 36);
 
             bool equipped = Meta.IsTotemEquipped(S, t.Id);
-            Ui.Btn(left, equipped ? "卸下" : "镶嵌", new Vector2(196, 88), new Vector2(112, -lh * 0.5f + 66), equipped ? Pal.Orange : Pal.Teal, () =>
+            var eqBtn = Ui.Btn(left, equipped ? "卸下" : "镶嵌", new Vector2(196, 88), new Vector2(112, -lh * 0.5f + 66), equipped ? Pal.Orange : Pal.Teal, () =>
             {
                 float before = Meta.TeamPower(S);
+                bool guideInlay = !equipped && (S.GuideStage == Meta.GuideForgeDone || GuideCtrl.IsSoftGuiding(Meta.GF_TotemMerge));
                 Meta.ToggleInlayTotem(S, t.Id);
                 Save();
                 Sfx.Play(Snd.Unlock, 0.75f);
-                TotemDetail(layer, t.Id, changed);
+                if (guideInlay)
+                {
+                    if (root) Object.Destroy(root.gameObject);
+                }
+                else TotemDetail(layer, t.Id, changed);
                 changed?.Invoke();
+                GuideCtrl.NotifyRefresh();
                 float after = Meta.TeamPower(S);
                 if (after > before) MetaFx.StatUp(layer, "战力", before, after);
             }, 36);
+            if (!equipped) GuideAnchor.Bind(eqBtn, "totem_equip");
 
-            // ---------- 右侧：该部位 4 个镶嵌槽 ----------
+            // ---------- 右侧：该部位 5 个镶嵌槽（严格齐平左侧 532px 主卡） ----------
             int baseIdx = t.Slot * Meta.TotemSocketsPerSlot;
             for (int k = 0; k < Meta.TotemSocketsPerSlot; k++)
             {
                 var row = Ui.Rect(wrap, "sock" + k);
-                const float rw = 476f, rh = 120f;
+                const float rw = 476f, rh = 98f;
                 row.sizeDelta = new Vector2(rw, rh);
-                row.anchoredPosition = new Vector2(254, 198 - k * 132);
-                bool open = Meta.TotemSocketOpen(S, k);
+                row.anchoredPosition = new Vector2(254, 216f - k * 108f);
+                bool open = Meta.TotemSocketOpen(S, t.Slot, k);
+                bool isExtra5 = k >= Meta.TotemSocketUnlockCleared.Length;
                 int eqId = open ? S.TotemEquipped[baseIdx + k] : 0;
                 var eqT = eqId > 0 ? Meta.FindTotem(S, eqId) : null;
                 bool isSelf = eqT != null && eqT.Id == t.Id;
 
-                Ui.Box(row, new Vector2(rw + 6, rh + 6), new Vector2(0, -4), new Color(0, 0, 0, 0.25f), Art.RoundedSmall);
+                Ui.Box(row, new Vector2(rw + 6, rh + 6), new Vector2(0, -4), new Color(0, 0, 0, 0.22f), Art.RoundedSmall);
                 var rbg = Ui.Box(row, new Vector2(rw, rh), Vector2.zero,
-                    !open ? Pal.Hex("D2CFC6") : isSelf ? Pal.Hex("FBE8A6") : Pal.Hex("FAF8F2"), Art.RoundedSmall);
+                    !open ? Pal.Hex("D6D3CB") : isSelf ? Pal.Hex("FBE8A6") : Pal.Hex("FAF8F2"), Art.RoundedSmall);
                 rbg.raycastTarget = true;
                 if (isSelf)
                 {
@@ -154,25 +165,32 @@ namespace Liangshan
 
                 if (!open)
                 {
-                    Ui.Box(row, new Vector2(64, 64), new Vector2(-176, 0), Pal.Hex("BCB8AE"), Art.Hex6);
-                    Ui.Label(row, $"通关主线第 <color=#C84032>{Meta.TotemSocketUnlockCleared[k]}</color> 关解锁", 26, Pal.Hex("6A665E"),
-                        new Vector2(28, 0), new Vector2(340, 50), TextAnchor.MiddleLeft, Fonts.Heavy);
+                    Ui.Box(row, new Vector2(58, 58), new Vector2(-180, 0), isExtra5 ? Pal.Hex("C9B58C") : Pal.Hex("BEB9AF"), Art.Hex6);
+                    Ui.Icon(row, "ic_lock", 30, new Vector2(-180, 0)).color = new Color(1f, 1f, 1f, 0.72f);
+                    string lockTxt = isExtra5
+                        ? "穿戴含「<color=#B86B14>多宝孔</color>」神兵开启"
+                        : $"通关主线第 <color=#C84032>{Meta.TotemSocketUnlockCleared[k]}</color> 关解锁";
+                    Ui.Label(row, lockTxt, 23, Pal.Hex("625E56"),
+                        new Vector2(24, 0), new Vector2(344, 46), TextAnchor.MiddleLeft, Fonts.Bold);
                 }
                 else if (eqT != null)
                 {
-                    Slot(row, TotemSlot(eqT.Rarity), 88, new Vector2(-176, 0));
-                    Ui.Icon(row, Meta.TotemIcon(eqT), 70, new Vector2(-176, 2));
-                    Ui.Label(row, Meta.TotemEffectText(eqT, true), 26, Pal.Hex("2B343E"),
-                        new Vector2(36, 12), new Vector2(326, 64), TextAnchor.MiddleLeft, Fonts.Heavy);
-                    Ui.Label(row, $"{Meta.TotemRarityNames[eqT.Rarity]} · 攻击 +{Meta.TotemAtk(eqT)}", 21, QualInk(eqT.Rarity),
-                        new Vector2(36, -32), new Vector2(326, 30), TextAnchor.MiddleLeft, Fonts.Heavy);
+                    Slot(row, TotemSlot(eqT.Rarity), 76, new Vector2(-180, 0));
+                    Ui.Icon(row, Meta.TotemIcon(eqT), 60, new Vector2(-180, 2));
+                    Ui.Label(row, Meta.TotemEffectText(eqT, true), 23, Pal.Hex("262F38"),
+                        new Vector2(34, 14), new Vector2(332, 46), TextAnchor.MiddleLeft, Fonts.Bold);
+                    Ui.Label(row, $"{Meta.TotemRarityNames[eqT.Rarity]} · 攻击 +{Meta.TotemAtk(eqT)}", 19, QualInk(eqT.Rarity),
+                        new Vector2(34, -24), new Vector2(332, 28), TextAnchor.MiddleLeft, Fonts.Bold);
                 }
                 else
                 {
-                    Ui.Box(row, new Vector2(74, 74), new Vector2(-176, 0), Pal.Hex("E5E2D8"), Art.RoundedSmall);
-                    Ui.Label(row, "+", 44, Pal.Hex("9E9A90"), new Vector2(-176, 2), new Vector2(74, 74), TextAnchor.MiddleCenter, Fonts.Heavy);
-                    Ui.Label(row, $"{Meta.Equips[t.Slot].Name} 空镶嵌槽 · 可镶嵌", 26, Pal.Hex("7C7870"),
-                        new Vector2(32, 0), new Vector2(330, 50), TextAnchor.MiddleLeft, Fonts.Heavy);
+                    Ui.Box(row, new Vector2(64, 64), new Vector2(-180, 0), Pal.Hex("E8E5DC"), Art.RoundedSmall);
+                    Ui.Label(row, "+", 38, Pal.Hex("9A968C"), new Vector2(-180, 2), new Vector2(64, 64), TextAnchor.MiddleCenter, Fonts.Heavy);
+                    string emptyTxt = isExtra5
+                        ? "【多宝孔】额外第 5 槽 · 可镶嵌"
+                        : $"{Meta.Equips[t.Slot].Name} 空镶嵌槽 · 可镶嵌";
+                    Ui.Label(row, emptyTxt, 23, Pal.Hex("726E66"),
+                        new Vector2(28, 0), new Vector2(338, 46), TextAnchor.MiddleLeft, Fonts.Bold);
                 }
             }
 
@@ -180,60 +198,42 @@ namespace Liangshan
             Tween.Pop(wrap, 0.2f);
         }
 
-        // ---------------- 天罡战氅（寨主披风） ----------------
-
-        public static void Cloak(Transform layer, Action changed = null)
-        {
-            Modal(layer, "cloak", "天罡战氅", new Vector2(880, 960), out var p, Pal.Hex("2C6E9E"));
-            int lv = S.CloakLv;
-            Ui.Skin(p, "dark", new Vector2(800, 340), new Vector2(0, 210), 1f);
-            Ui.Box(p, new Vector2(300, 300), new Vector2(-210, 210), Pal.Azure.A(0.42f), Art.SoftDot);
-            var ic = Ui.Icon(p, "eq_cloak", 240, new Vector2(-210, 214));
-            Tween.Run(ic, 999f, k => ic.rectTransform.anchoredPosition = new Vector2(-210, 214 + 5f * Mathf.Sin(k * 999f * 2.2f)));
-
-            Ui.Outlined(p, lv > 0 ? $"天罡白裘氅 · Lv.{lv}/{Meta.CloakMax}" : "天罡白裘氅 · 未织造", 36, Pal.Champagne,
-                new Vector2(140, 290), new Vector2(440, 50), Pal.Ink, 2.2f, TextAnchor.MiddleLeft);
-            Ui.Label(p, $"当前加成：\n寨墙生命 <color=#7CE898>+{Meta.CloakWallBonus(lv) * 100:0}%</color>\n全军最终伤害 <color=#7CE898>+{Meta.CloakDmgBonus(lv) * 100:0}%</color>",
-                28, Pal.Cream, new Vector2(140, 175), new Vector2(430, 140), TextAnchor.MiddleLeft, Fonts.Heavy);
-
-            if (lv < Meta.CloakMax)
-            {
-                Ui.Label(p, $"下一阶：寨墙生命 <color=#1E9438>+{Meta.CloakWallBonus(lv + 1) * 100:0}%</color> · 全军伤害 <color=#1E9438>+{Meta.CloakDmgBonus(lv + 1) * 100:0}%</color>",
-                    28, Pal.Ink, new Vector2(0, -20), new Vector2(780, 50), TextAnchor.MiddleCenter, Fonts.Heavy);
-                int sc = Meta.CloakSilkCost(lv), cc = Meta.CloakCopperCost(lv);
-                Ui.Icon(p, "ic_silk", 64, new Vector2(-250, -130));
-                Ui.Label(p, $"{Ui.Num(S.Silk)}/{sc}", 30, S.Silk >= sc ? Pal.GreenDeep : Pal.Hex("D04848"), new Vector2(-120, -130), new Vector2(200, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
-                Ui.Icon(p, "ic_coins", 64, new Vector2(90, -130));
-                Ui.Label(p, $"{Ui.Num(S.Copper)}/{Ui.Num(cc)}", 30, S.Copper >= cc ? Pal.GreenDeep : Pal.Hex("D04848"), new Vector2(230, -130), new Vector2(220, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
-                bool can = Meta.CanCloakUp(S);
-                Ui.Btn(p, lv == 0 ? "织造披风" : "升阶披风", new Vector2(360, 118), new Vector2(0, -290), can ? Pal.Gold : Pal.Slate, () =>
-                {
-                    float before = Meta.TeamPower(S);
-                    if (!Meta.UpgradeCloak(S))
-                    {
-                        Sfx.Play(Snd.Deny);
-                        Ui.Toast(S.Silk < sc ? "锦缎不足：关卡宝箱、巡山、集市获取" : "铜钱不足", 200);
-                        return;
-                    }
-                    Save();
-                    Sfx.Play(Snd.Unlock);
-                    Cloak(layer, changed);
-                    MetaFx.StatUp(layer, "战力", before, Meta.TeamPower(S));
-                    changed?.Invoke();
-                }, 42);
-            }
-            else Ui.Outlined(p, "战氅已臻满阶", 42, Pal.Champagne, new Vector2(0, -220), new Vector2(500, 64), Pal.Ink, 2.5f);
-        }
-
         // ---------------- 寨主属性总览 ----------------
 
         public static void LordStats(Transform layer)
         {
             var lo = Meta.BuildLoadout(S);
+            int lordLv = Meta.LordLevel(S, out _);
+            var skin = Meta.WeaponSkins[Mathf.Clamp(lo.WeaponSkin, 0, Meta.WeaponSkinCount - 1)];
             Modal(layer, "lordStats", "统帅属性与词条", new Vector2(920, 1280), out var p);
 
-            // 汇总当前方案生效的全部词条（神兵特效 / 神兵词条 / 兽魂图腾 / 杏黄战旗）
+            // 汇总当前方案生效的全部词条（神兵特效 / 神兵词条 / 兽魂图腾 / 天罡披风 / 梁山城防 / 武器幻化）
             var affixes = new List<(string tag, Color tagCol, string text)>();
+            if (lo.WeaponSkin > 0)
+                affixes.Add(("武器幻化", Pal.Hex("3B6DA8"), $"{skin.Name} · {skin.EffectDesc}"));
+            if (lo.LordSkin > 0 && lo.LordSkin < Meta.LordSkinCount)
+            {
+                var lsd = Meta.LordSkins[lo.LordSkin];
+                affixes.Add(("寨主法相", Pal.Hex("7C3A9E"), $"{lsd.Name} · {lsd.SkillName}：{lsd.SkillDesc}"));
+            }
+            if (lo.MechIds != null)
+            {
+                for (int i = 0; i < lo.MechIds.Length; i++)
+                {
+                    int mid = lo.MechIds[i];
+                    if (mid < 0 || mid >= Meta.MechCount) continue;
+                    var md = Meta.CastleMechs[mid];
+                    int mlv = i < lo.MechLvs.Length ? lo.MechLvs[i] : 1;
+                    affixes.Add(("梁山城防", Pal.Hex("B87618"), $"{md.Name} Lv.{mlv}（{md.Tag}）· {md.Desc}"));
+                }
+            }
+            int cloakTier = Meta.CloakTier(S);
+            int cloakSlots = Meta.CloakSlots(cloakTier);
+            for (int i = 0; i < cloakSlots; i++)
+            {
+                if (!Meta.CloakAffixOf(S, i, out int ck, out int cr)) continue;
+                affixes.Add(("天罡披风", CloakQualColor(cr), Meta.CloakAffixText(ck, cr, true)));
+            }
             int eqTotemCnt = 0, openTotemCnt = 0;
             for (int slot = 0; slot < Meta.Equips.Length; slot++)
             {
@@ -263,38 +263,32 @@ namespace Liangshan
                     affixes.Add(("兽魂图腾", QualBanner(td.Rarity), $"{Meta.TotemFullName(td)} · {Meta.TotemEffectText(td, true)}"));
                 }
             }
-            int flagSlots = Meta.FlagSlots(S.FlagLv);
-            for (int i = 0; i < flagSlots; i++)
-            {
-                if (!Meta.AffixOf(S, i, out int fk, out int fq)) continue;
-                affixes.Add(("杏黄战旗", QualBanner(fq), Meta.AffixText(fk, fq)));
-            }
 
             // 1) 顶部当前配装方案 + 战力摘要横幅
             var head = Ui.Box(p, new Vector2(844, 74), new Vector2(0, 474), Pal.Hex("1B3249"), Art.RoundedSmall, "summary");
             Ui.Box(head.transform, new Vector2(838, 68), Vector2.zero, Pal.Hex("24415E"), Art.RoundedSmall);
-            Badge(head.transform, $"配装方案 {S.EquipPreset + 1}", Pal.Hex("C88618"), new Vector2(168, 44), new Vector2(-318, 0), 22);
-            Ui.Icon(head.transform, "ic_sword", 38, new Vector2(-150, 0));
-            Ui.Outlined(head.transform, Ui.Num(Meta.TeamPower(S)), 36, Pal.Hex("FFE066"), new Vector2(-60, 0), new Vector2(160, 48), Pal.Ink, 1.8f, TextAnchor.MiddleLeft);
-            Ui.Label(head.transform, $"图腾 {eqTotemCnt}/{openTotemCnt}  ·  词条 {affixes.Count} 条", 23, Pal.Hex("D6EAFA"),
-                new Vector2(216, 0), new Vector2(360, 44), TextAnchor.MiddleRight, Fonts.Heavy);
+            Badge(head.transform, $"方案 {S.EquipPreset + 1} · Lv.{lordLv}", Pal.Hex("C88618"), new Vector2(188, 44), new Vector2(-308, 0), 21);
+            Ui.Icon(head.transform, "ic_sword", 38, new Vector2(-140, 0));
+            Ui.Outlined(head.transform, Ui.Num(Meta.TeamPower(S)), 36, Pal.Hex("FFE066"), new Vector2(-50, 0), new Vector2(160, 48), Pal.Ink, 1.8f, TextAnchor.MiddleLeft);
+            Ui.Label(head.transform, $"图腾 {eqTotemCnt}/{openTotemCnt}  ·  词条 {affixes.Count} 条", 22, Pal.Hex("D6EAFA"),
+                new Vector2(216, 0), new Vector2(360, 44), TextAnchor.MiddleRight, Fonts.Bold);
 
-            // 2) 上区：核心战斗属性（双列 5 行石碑卡，信息高密不拥挤）
-            Ui.Label(p, "核心战斗属性", 26, WarmTitle, new Vector2(-260, 412), new Vector2(320, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Label(p, "实时计入全部装备、图腾、披风、兵书与战旗", 20, Pal.Hex("7C7264"), new Vector2(160, 412), new Vector2(520, 34), TextAnchor.MiddleRight, Fonts.Heavy);
+            // 2) 上区：核心战斗属性（双列 5 行石碑卡，清晰呈现 6 大独立乘区）
+            Ui.Label(p, "核心战斗属性（独立乘区）", 26, WarmTitle, new Vector2(-230, 412), new Vector2(380, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(p, $"武器：{skin.Name}  ·  披风：{cloakTier}阶", 20, Pal.Hex("7C7264"), new Vector2(190, 412), new Vector2(460, 34), TextAnchor.MiddleRight, Fonts.Bold);
 
             (string k, string v)[] cells =
             {
                 ("统帅攻击力", $"<color=#1874B0>{lo.Atk:0}</color>"),
-                ("全军最终增伤", $"<color=#1E9438>+{(lo.DmgMul - 1f) * 100:0.#}%</color>"),
+                ("全局底座终伤", $"<color=#1E9438>+{(lo.DmgMul - 1f) * 100:0.#}%</color>"),
+                ("主线/特效乘区", $"<color=#1E9438>+{(lo.ModeDmgMul - 1f + lo.MainStageDmg) * 100:0.#}%</color>"),
                 ("全军攻击速度", $"<color=#1E9438>+{(lo.AllSpeed - 1f) * 100:0.#}%</color>"),
                 ("暴击率 / 暴伤", $"<color=#1874B0>{lo.Crit * 100:0.#}%</color> / <color=#1874B0>{lo.CritDmg * 100:0}%</color>"),
-                ("寨墙生命加成", $"<color=#1E9438>+{(lo.WallMul - 1f) * 100:0.#}%</color>"),
-                ("寨墙伤害减免", $"<color=#1E9438>{lo.WallResist * 100:0.#}%</color>"),
+                ("寨墙生命 / 减伤", $"<color=#1E9438>+{(lo.WallMul - 1f) * 100:0}%</color> / <color=#1E9438>{lo.WallResist * 100:0.#}%</color>"),
                 ("替天行道剑气", $"<color=#C85A14>{lo.LordPct * 100:0}%×{lo.LordHits} ({lo.LordCd:0.#}s)</color>"),
                 ("开局额外银两", $"<color=#C85A14>+{lo.StartCoins}</color>"),
                 ("精英 / 首领增伤", $"<color=#1E9438>+{(lo.EliteDmg - 1f) * 100:0.#}%</color> / <color=#1E9438>+{(lo.BossDmg - 1f) * 100:0.#}%</color>"),
-                ("前3波 / 受控增伤", $"<color=#1E9438>+{lo.EarlyWaveDmg * 100:0.#}%</color> / <color=#1E9438>+{lo.ControlDmg * 100:0.#}%</color>"),
+                ("物穿 / 受控增伤", $"<color=#1E9438>{lo.ArmorPen * 100:0.#}%</color> / <color=#1E9438>+{lo.ControlDmg * 100:0.#}%</color>"),
             };
             Ui.Skin(p, "modal_well", new Vector2(844, 330), new Vector2(0, 224), 1f);
             for (int i = 0; i < cells.Length; i++)
@@ -303,22 +297,22 @@ namespace Liangshan
                 float cx = col == 0 ? -206f : 206f;
                 float cy = 348f - row * 62f;
                 var box = Ui.Skin(p, "row", new Vector2(400, 54), new Vector2(cx, cy), 0.50f);
-                Ui.Label(box.transform, cells[i].k, 21, WarmTitle, new Vector2(-78, 0), new Vector2(216, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
+                Ui.Label(box.transform, cells[i].k, 21, Pal.Hex("5A4E3E"), new Vector2(-78, 0), new Vector2(216, 44), TextAnchor.MiddleLeft, Fonts.Bold);
                 Ui.Label(box.transform, cells[i].v, 22, WarmTitle, new Vector2(96, 0), new Vector2(186, 44), TextAnchor.MiddleRight, Fonts.Heavy);
             }
 
             // 3) 下区：当前生效词条与神兵特效清单（按来源角标+高亮数值呈现）
-            Ui.Label(p, "生效词条与神兵特效", 26, WarmTitle, new Vector2(-240, 26), new Vector2(360, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Label(p, affixes.Count > 0 ? $"共 {affixes.Count} 条生效中" : "暂未激活附加词条", 21, Pal.Hex("1E7898"),
-                new Vector2(240, 26), new Vector2(360, 34), TextAnchor.MiddleRight, Fonts.Heavy);
+            Ui.Label(p, "生效词条、披风与城防机关", 26, WarmTitle, new Vector2(-220, 26), new Vector2(400, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(p, affixes.Count > 0 ? $"共 {affixes.Count} 条生效中" : "暂未激活附加词条", 20, Pal.Hex("1E7898"),
+                new Vector2(240, 26), new Vector2(360, 34), TextAnchor.MiddleRight, Fonts.Bold);
 
             const float rowStep = 72f;
             float contentH = Mathf.Max(456f, affixes.Count * rowStep + 22f);
             var content = ScrollList(p, 844f, -4f, -466f, contentH, 0f, true);
             if (affixes.Count == 0)
             {
-                Ui.Label(content, "当前方案暂无附加词条\n穿戴蓝色以上神兵、镶嵌兽魂图腾或打造杏黄战旗后，所有生效词条将在此汇总展示",
-                    24, Pal.Hex("7C7264"), new Vector2(0, -210), new Vector2(740, 120), TextAnchor.MiddleCenter, Fonts.Heavy);
+                Ui.Label(content, "当前方案暂无附加词条\n洗炼天罡披风、穿戴蓝色以上神兵、镶嵌兽魂图腾或装配城防机关后，所有生效词条将在此汇总展示",
+                    22, Pal.Hex("7C7264"), new Vector2(0, -210), new Vector2(740, 120), TextAnchor.MiddleCenter, Fonts.Bold);
             }
             else
             {
@@ -328,7 +322,7 @@ namespace Liangshan
                     var row = TopChild(content, "af" + i, -44f - i * rowStep, new Vector2(812, 64));
                     Ui.Skin(row, "row", new Vector2(812, 64), Vector2.zero, 0.50f);
                     Badge(row, item.tag, item.tagCol, new Vector2(124, 38), new Vector2(-330, 0), 19);
-                    var txt = Ui.Label(row, item.text, 23, Pal.Ink, new Vector2(72, 0), new Vector2(648, 52), TextAnchor.MiddleLeft, Fonts.Heavy);
+                    var txt = Ui.Label(row, item.text, 21, Pal.Hex("342D26"), new Vector2(72, 0), new Vector2(648, 52), TextAnchor.MiddleLeft, Fonts.Bold);
                     txt.horizontalOverflow = HorizontalWrapMode.Wrap;
                     txt.verticalOverflow = VerticalWrapMode.Truncate;
                 }

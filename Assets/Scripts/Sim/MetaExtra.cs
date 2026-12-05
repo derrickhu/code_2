@@ -85,7 +85,7 @@ namespace Liangshan.Sim
             return r;
         }
 
-        // ---------------- 扫荡（1星通关即解锁，每日免费2次 + 广告每次加2次上限3次，固定1倍军饷 + 惊喜掉落） ----------------
+        // ---------------- 扫荡（1星通关即解锁，每日免费 3 次，每次点一下只扫 1 次；用完再看广告，每次 +1，最多 7 次） ----------------
 
         /// <summary>任意已通关主线关卡（1星起）即可扫荡，卡关时无需满血三星也能把体力转化为全维战力。</summary>
         public static bool CanSweep(SaveData s, int level) => level >= 1 && level <= s.Cleared;
@@ -182,12 +182,36 @@ namespace Liangshan.Sim
             return r;
         }
 
-        // ---------------- 天书（寨主技能） ----------------
+        // ---------------- 武器 · 神兵剑诀（左轨残页修为 + 右轨 8 阶天书绝学） ----------------
 
-        public const int PageMax = 50;
-        public static int PageCost(int lv) => lv < 12 ? 10 + 5 * lv : 10 + 5 * lv + (lv - 11) * 4;
-        public static int PageCopper(int lv) => 400 + 180 * lv + (lv >= 15 ? (lv - 14) * 160 : 0);
-        public const float PageLord = 0.06f, PageDmg = 0.005f;
+        public const int PageMax = 100;
+        public static int PageCost(int lv) => lv < 15 ? 8 + 3 * lv : 53 + (lv - 15) * 4;
+        public static int PageCopper(int lv) => 300 + 140 * lv + (lv >= 20 ? (lv - 19) * 140 : 0);
+        public const float PageLord = 0.05f, PageAtkPerLv = 2f;
+        public static float PageAtk(int lv) => PageAtkPerLv * Math.Max(0, lv);
+
+        /// <summary>左轨剑诀每 5 级里程碑轮换（寨墙生命 +2% / 开局银两 +6 / 全局终伤 +1%）。</summary>
+        public static void PageMilestoneSum(int lv, out float wall, out int coins, out float dmg)
+        {
+            wall = 0f; coins = 0; dmg = 0f;
+            int m = Math.Max(0, lv) / 5;
+            for (int k = 1; k <= m; k++)
+            {
+                int r = (k - 1) % 3;
+                if (r == 0) wall += 0.02f;
+                else if (r == 1) coins += 6;
+                else dmg += 0.01f;
+            }
+        }
+
+        public static string PageNextMilestoneText(int lv)
+        {
+            int nextStep = (lv / 5 + 1) * 5;
+            if (nextStep > PageMax) return "剑诀已达巅峰";
+            int r = (nextStep / 5 - 1) % 3;
+            string bonus = r == 0 ? "寨墙生命 +2%" : r == 1 ? "开局银两 +6" : "全局最终伤害 +1%";
+            return $"Lv.{nextStep} 里程碑：{bonus}";
+        }
 
         public static bool CanPage(SaveData s) => s.PageLv < PageMax && s.Pages >= PageCost(s.PageLv) && s.Copper >= PageCopper(s.PageLv);
 
@@ -197,16 +221,20 @@ namespace Liangshan.Sim
             s.Pages -= PageCost(s.PageLv);
             s.Copper -= PageCopper(s.PageLv);
             s.PageLv++;
+            Progress(s, Act.Talent);
             return true;
         }
 
         public static readonly (string Name, string Desc, int Cost)[] TomeNodes =
         {
             ("剑气·二连", "替天行道连斩两道剑气", 2),
-            ("剑气·震慑", "剑气命中的非首领敌人眩晕 0.8 秒", 3),
-            ("剑气·斩将", "剑气对精英、首领伤害 +60%", 4),
-            ("剑气·疾", "替天行道冷却 -20%", 5),
-            ("剑气·三连", "替天行道连斩三道剑气", 6),
+            ("剑气·震慑", "剑气命中的敌人眩晕 0.8 秒（首领 0.3 秒）", 2),
+            ("剑气·宽锋", "剑气宽度与判定范围 +35%", 3),
+            ("剑气·斩将", "剑气对精英、首领伤害 +60%", 3),
+            ("剑气·疾风", "替天行道冷却 -20%", 4),
+            ("剑气·破军", "剑气命中附加破甲 4 秒，敌军受到好汉伤害 +15%", 4),
+            ("剑气·三连", "替天行道连斩三道剑气", 5),
+            ("剑气·天罡", "第 3 道剑气必暴击，每次挥剑本局全军终伤 +3%（上限 5 层）", 6),
         };
 
         public static bool CanTome(SaveData s) => s.TomeNodes < TomeNodes.Length && s.Tomes >= TomeNodes[s.TomeNodes].Cost;
@@ -359,46 +387,41 @@ namespace Liangshan.Sim
 
         public static float IdleSilkPerHour(SaveData s) => 20 + 2 * s.Cleared;
 
-        // ---------------- 寨主等级（只做展示） ----------------
+        // ---------------- 寨主等级（每级提供真实轻属性：攻击 +2、寨墙生命 +1.5%） ----------------
 
-        public static int LordLevel(SaveData s, out float progress)
+        public static int LordLevelFromExp(int exp, out float progress)
         {
-            int exp = s.Wins * 20 + s.Cleared * 60 + s.Battles * 5;
             int lv = 1;
             while (exp >= 100 + 60 * (lv - 1)) { exp -= 100 + 60 * (lv - 1); lv++; }
             progress = exp / (float)(100 + 60 * (lv - 1));
             return lv;
         }
 
+        public static int LordLevel(SaveData s, out float progress) =>
+            LordLevelFromExp(s.Wins * 20 + s.Cleared * 60 + s.Battles * 5, out progress);
+
         // ---------------- 汇总到战斗 ----------------
 
         static void ApplyExtras(SaveData s, Loadout lo)
         {
+            // 左轨剑诀修为：基础攻 + 剑气倍率 + 每 5 级里程碑（墙血/银两/独立全局终伤）
+            lo.Atk += PageAtk(s.PageLv);
             lo.LordPct *= 1f + PageLord * s.PageLv;
-            lo.DmgMul = 1f + PageDmg * s.PageLv;
+            PageMilestoneSum(s.PageLv, out var pWall, out var pCoins, out var pDmg);
+            lo.WallMul += pWall;
+            lo.StartCoins += pCoins;
+            lo.DmgMul = 1f + pDmg;
+
+            // 右轨 8 阶天书绝学
             if (s.TomeNodes >= 1) lo.LordHits = 2;
             if (s.TomeNodes >= 2) lo.LordStun = 0.8f;
-            if (s.TomeNodes >= 3) lo.LordBig = 1.6f;
-            if (s.TomeNodes >= 4) lo.LordCd *= 0.8f;
-            if (s.TomeNodes >= 5) lo.LordHits = 3;
+            if (s.TomeNodes >= 3) lo.LordWideMul = 1.35f;
+            if (s.TomeNodes >= 4) lo.LordBig = 1.6f;
+            if (s.TomeNodes >= 5) lo.LordCdMul *= 0.8f;
+            if (s.TomeNodes >= 6) lo.LordArmorBreak = 0.15f;
+            if (s.TomeNodes >= 7) lo.LordHits = 3;
+            if (s.TomeNodes >= 8) { lo.LordThirdCrit = true; lo.LordCastDmgStack += 0.03f; }
 
-            lo.WallMul += FlagWall(s.FlagLv);
-            lo.FlagStun = FlagStunSec(s.FlagLv);
-            for (int i = 0; i < FlagSlots(s.FlagLv); i++)
-            {
-                if (!AffixOf(s, i, out int kind, out int q)) continue;
-                float v = FlagValue(kind, q);
-                switch (kind)
-                {
-                    case 0: lo.DmgMul += v; break;
-                    case 1: lo.EliteDmg += v; break;
-                    case 2: lo.BossDmg += v; break;
-                    case 3: lo.WallMul += v; break;
-                    case 4: lo.AllSpeed += v; break;
-                    case 5: lo.Crit += v; break;
-                    default: lo.RoleDmg[kind - 6] += v; break;
-                }
-            }
             ApplyTotemsAndCloak(s, lo);
         }
     }

@@ -103,6 +103,14 @@ namespace Liangshan
 
         public static Sprite Rounded => Get("rounded", () => RoundRect(256, 64, 0));
         public static Sprite RoundedSmall => Get("rounded_s", () => RoundRect(256, 36, 0));
+        /// <summary>商业级引导发光细圆角框（3.2px 白金核心线 + 指数柔光晕，9 宫格任意拉伸丝滑抗锯齿）。</summary>
+        public static Sprite GuideFrame => Get("guide_frame", () => GlowRectTex(256, 26f, 3.2f, 16f));
+        /// <summary>引导外圈柔和呼吸辉光框。</summary>
+        public static Sprite GuideGlowFrame => Get("guide_glow_frame", () => GlowRectTex(256, 30f, 1.8f, 26f));
+        /// <summary>极细发光圆环（用于点击涟漪、合星光波与聚光轻环，告别生硬粗圆圈）。</summary>
+        public static Sprite ThinRing => Get("thin_ring", () => ThinRingTex(256));
+        /// <summary>流光尖箭头（用于拖拽合成弧形光轨，指向清晰优雅）。</summary>
+        public static Sprite Chevron => Get("chevron", () => ChevronTex(96));
         /// <summary>怪物头顶利落微圆角扁框（对标参考图紧致直角感矩形条，杜绝肥厚大圆胶囊）。</summary>
         public static Sprite HpBarRect => Get("hpbar_rect", () => RoundRect(128, 12, 0));
         public static Sprite Pill => Get("pill", () => RoundRect(256, 126, 0));
@@ -626,6 +634,79 @@ namespace Liangshan
             t.SetPixels(px);
             float b = radius + 2;
             return Make(t, new Vector4(b, b, b, b));
+        }
+
+        /// <summary>SDF 发光细圆角框：锐利纤细核心线 + 内外平滑指数衰减柔光晕（内缩 halo 防裁边，9 宫格无损缩放）。</summary>
+        static Sprite GlowRectTex(int n, float radius, float coreW, float haloW)
+        {
+            var t = NewTex(n, n);
+            var px = new Color[n * n];
+            float pad = haloW + 2f;
+            float innerHalf = n * 0.5f - pad;
+            float r = Mathf.Min(radius, innerHalf - 2f);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float qx = Mathf.Abs((x + 0.5f) - n * 0.5f) - (innerHalf - r);
+                    float qy = Mathf.Abs((y + 0.5f) - n * 0.5f) - (innerHalf - r);
+                    float d = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f))
+                              + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+                    float ad = Mathf.Abs(d);
+                    float core = Mathf.Exp(-Mathf.Pow(ad / Mathf.Max(0.8f, coreW), 2.2f));
+                    float halo = Mathf.Exp(-ad / Mathf.Max(2f, haloW)) * 0.52f;
+                    float edgeFade = Mathf.Clamp01((n * 0.5f - Mathf.Max(Mathf.Abs(x + 0.5f - n * 0.5f), Mathf.Abs(y + 0.5f - n * 0.5f))) / 4f);
+                    float a = Mathf.Clamp01(core + halo) * edgeFade;
+                    px[y * n + x] = new Color(1f, 1f, 1f, a);
+                }
+            t.SetPixels(px);
+            float b = pad + r + 2f;
+            return Make(t, new Vector4(b, b, b, b));
+        }
+
+        /// <summary>极细发光圆环：仅 ~2% 纤细亮芯 + 柔和内外光晕。</summary>
+        static Sprite ThinRingTex(int n)
+        {
+            var t = NewTex(n, n);
+            var px = new Color[n * n];
+            float half = n * 0.5f;
+            const float ringR = 0.78f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x + 0.5f - half) / half;
+                    float dy = (y + 0.5f - half) / half;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float ad = Mathf.Abs(r - ringR);
+                    float core = Mathf.Exp(-Mathf.Pow(ad / 0.017f, 2.2f));
+                    float halo = Mathf.Exp(-ad / 0.085f) * 0.45f;
+                    float edge = Mathf.Clamp01((1f - r) / 0.04f);
+                    px[y * n + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(core + halo) * edge);
+                }
+            t.SetPixels(px);
+            return Make(t);
+        }
+
+        /// <summary>高清抗锯齿流光燕尾箭头（朝右，用于引导弧形箭轨与流动方向指示）。</summary>
+        static Sprite ChevronTex(int n)
+        {
+            var t = NewTex(n, n);
+            var px = new Color[n * n];
+            float half = n * 0.5f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float u = (x + 0.5f - half) / half; // -1..1
+                    float v = Mathf.Abs((y + 0.5f - half) / half); // 0..1
+                    // V 字箭翼：尖端在 (0.58, 0)，两翼收至 (-0.42, ±0.72)
+                    float lineU = 0.58f - v * 1.18f;
+                    float dist = Mathf.Abs(u - lineU) * 0.65f;
+                    float inWing = Mathf.Clamp01((0.76f - v) * 9f);
+                    float core = Mathf.Clamp01((0.145f - dist) * 18f) * inWing;
+                    float halo = Mathf.Exp(-dist / 0.16f) * 0.36f * Mathf.Clamp01((0.88f - v) * 6f);
+                    px[y * n + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(core + halo));
+                }
+            t.SetPixels(px);
+            return Make(t);
         }
 
         static Sprite FadeVertical(int w, int h)

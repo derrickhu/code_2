@@ -17,10 +17,10 @@ OUT = ROOT / "Assets" / "Resources" / "Fonts"
 LICENSES = ROOT / "LICENSES"
 
 # (输出名, 字重, 改名后的家族名)。OFL 字体改动后要换家族名。
-# 字重说明：750（ExtraBold）笔画饱满但内白通透，配细描边不糊团；570（SemiBold）正文与标签清爽利落。
+# 字重说明：700（Bold）标题/按钮/数字稳重有力不糊团；500（Medium）正文/说明/词条清秀锐利通透。
 FONTS = [
-    ("Heavy.ttf", 750, "Liangshan Heavy"),
-    ("Bold.ttf", 570, "Liangshan Bold"),
+    ("Heavy.ttf", 700, "Liangshan Heavy"),
+    ("Bold.ttf", 500, "Liangshan Bold"),
 ]
 
 EXTRA = (

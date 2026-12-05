@@ -37,14 +37,14 @@ namespace Liangshan.Sim
         static Item Cp(int n) => new Item(Cur.Copper, n);
         static Item Fe(int n) => new Item(Cur.Iron, n);
 
-        /// <summary>每天 5 个：通关进度、出征量、招募量、养成各一。数字按正常推进的玩家定，多玩的提前做完。</summary>
+        /// <summary>每天 5 个：通关进度、出征量、招募量、养成各一。第1天保证首通第1关/首轮养成即可领奖，后续按正常推进节奏递增。</summary>
         public static readonly GoalDef[] Goals =
         {
-            G(1, "主线通关第 3 关", Goal.Cleared, 3, Tk(2), Ig(50)),
-            L(1, "累计出征 5 次", Act.Battle, 5, Tk(1), Cp(2000)),
-            G(1, "累计招募 10 次", Goal.Pulls, 10, Tk(2), Ig(50), Act.Recruit),
-            L(1, "升级好汉 3 次", Act.HeroUp, 3, Tk(1), Cp(2000)),
-            G(1, "获得 5 个关卡宝箱", Goal.Chests, 5, Tk(1), Fe(20)),
+            G(1, "主线通关第 1 关", Goal.Cleared, 1, Tk(2), Ig(50)),
+            L(1, "累计出征 3 次", Act.Battle, 3, Tk(1), Cp(2000)),
+            G(1, "累计招募 5 次", Goal.Pulls, 5, Tk(2), Ig(50), Act.Recruit),
+            L(1, "升级好汉 1 次", Act.HeroUp, 1, Tk(1), Cp(2000)),
+            G(1, "获得 3 个关卡宝箱", Goal.Chests, 3, Tk(1), Fe(20)),
 
             G(2, "主线通关第 6 关", Goal.Cleared, 6, Tk(2), Ig(80)),
             L(2, "累计获胜 12 次", Act.Win, 12, Tk(1), Fe(30)),
@@ -498,5 +498,83 @@ namespace Liangshan.Sim
 
         public static bool ClubBadge(SaveData s, int today) =>
             ClubClaimableCount(s, today) > 0 || (s.ClubJoined == 0 && s.ClubSeen == 0);
+
+        public enum ClubWxErrKind
+        {
+            None,
+            PrivacyNotDeclared,
+            PrivacyNotAgreed,
+            ScopeDenied,
+            Other,
+        }
+
+        public static ClubWxErrKind ClassifyClubWxError(string errMsg)
+        {
+            if (string.IsNullOrEmpty(errMsg)) return ClubWxErrKind.None;
+            if (HasClubErrCode(errMsg, "112")
+                || ContainsCI(errMsg, "privacy agreement")
+                || ContainsCI(errMsg, "not declared in the privacy")
+                || ContainsCI(errMsg, "no privacy api permission")
+                || ContainsCI(errMsg, "announce your privacy usage"))
+                return ClubWxErrKind.PrivacyNotDeclared;
+
+            if (ContainsCI(errMsg, "privacy permission is not authorized")
+                || (ContainsCI(errMsg, "privacy")
+                    && (ContainsCI(errMsg, "not authorized") || ContainsCI(errMsg, "disagree")
+                        || ContainsCI(errMsg, "deny") || ContainsCI(errMsg, "denied")
+                        || ContainsCI(errMsg, "cancel"))))
+                return ClubWxErrKind.PrivacyNotAgreed;
+
+            if (ContainsCI(errMsg, "auth deny")
+                || ContainsCI(errMsg, "auth denied")
+                || ContainsCI(errMsg, "authorize:fail")
+                || ContainsCI(errMsg, "scope.gameClubData"))
+                return ClubWxErrKind.ScopeDenied;
+
+            return ClubWxErrKind.Other;
+        }
+
+        public static string FormatClubWxUserError(ClubWxErrKind kind, string rawErr)
+        {
+            switch (kind)
+            {
+                case ClubWxErrKind.PrivacyNotDeclared:
+                    return "微信后台《隐私保护指引》未声明「游戏圈信息」或审核未生效";
+                case ClubWxErrKind.PrivacyNotAgreed:
+                    return "请先同意微信隐私保护指引后再领奖";
+                case ClubWxErrKind.ScopeDenied:
+                    return "请在微信设置中打开「游戏圈数据」权限后领奖";
+                default:
+                    string brief = ShortClubWxErr(rawErr);
+                    return string.IsNullOrEmpty(brief)
+                        ? "获取游戏圈数据失败，请稍后重试"
+                        : $"获取游戏圈数据失败（{brief}）";
+            }
+        }
+
+        public static string ShortClubWxErr(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            string s = text.Replace("\r", " ").Replace("\n", " ").Trim();
+            int colon = s.IndexOf(":fail", StringComparison.OrdinalIgnoreCase);
+            if (colon >= 0 && colon + 5 < s.Length)
+                s = s.Substring(colon + 5).Trim();
+            if (s.Length > 42) s = s.Substring(0, 42) + "…";
+            return s;
+        }
+
+        static bool ContainsCI(string text, string sub) =>
+            !string.IsNullOrEmpty(text) && text.IndexOf(sub, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        static bool HasClubErrCode(string text, string code)
+        {
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(code)) return false;
+            return ContainsCI(text, "errno " + code)
+                || ContainsCI(text, "errno:" + code)
+                || ContainsCI(text, "errno: " + code)
+                || ContainsCI(text, "errCode:" + code)
+                || ContainsCI(text, "errCode: " + code)
+                || ContainsCI(text, "errCode " + code);
+        }
     }
 }

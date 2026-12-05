@@ -103,6 +103,7 @@ namespace Liangshan
 
             var x = Ui.Icon(card, "ui/close", 74f, new Vector2(432f, top - 44f), "close");
             Ui.Tap(x, () => Drop(layer, "modal_eq_detail"), null, false);
+            GuideAnchor.Bind(x.transform, "modal_close_eq_detail");
 
             // 中上部：基础属性对比板
             float y = top - 322f;
@@ -241,18 +242,21 @@ namespace Liangshan
 
                 float eqX = Meta.CanEquipWash(eq) ? 280f : 158f;
                 float eqW = Meta.CanEquipWash(eq) ? 310f : 430f;
-                Ui.Btn(card, "立即穿戴", new Vector2(eqW, 102f), new Vector2(eqX, btnY), Pal.Gold, () =>
+                var wearBtn = Ui.Btn(card, "立即穿戴", new Vector2(eqW, 102f), new Vector2(eqX, btnY), Pal.Gold, () =>
                 {
                     float before = Meta.TeamPower(S);
                     Meta.EquipItem(S, eq.Id);
                     Save();
+                    if (!Meta.HasGuideFlag(S, Meta.GF_GearBox)) GuideCtrl.NotifySoftAction(Meta.GF_GearBox);
                     Sfx.Play(Snd.Unlock, 0.85f);
                     Drop(layer, "modal_eq_detail");
                     float after = Meta.TeamPower(S);
                     if (Mathf.Abs(after - before) >= 1f) MetaFx.StatUp(layer, "战力", before, after);
                     else Ui.Toast($"已穿戴 {Meta.EquipLevelOfTier(eq.Tier)}级{Meta.EquipQualityNames[eq.Quality]}{def.Name}", 190f);
                     changed?.Invoke();
+                    GuideCtrl.NotifyRefresh();
                 }, 38, null, Pal.Hex("542F06"));
+                GuideAnchor.Bind(wearBtn, "equip_wear_btn");
             }
             else
             {

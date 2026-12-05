@@ -214,7 +214,8 @@ namespace Liangshan
 
 #if LIANGSHAN_WX_AD
             // 微信开发者工具播不出激励视频，Show/Load 经常永不回调，按钮会一直停在「广告加载中」。
-            if (Gm.Allowed)
+            // 注意只看开发环境 IsDevEnv，真机 GM 账号依然走真实微信激励视频。
+            if (Gm.IsDevEnv)
             {
                 if (_wxBusy) { SettleRewarded(_wxGen); DropRewarded(); }
                 ShowFallback(scene, trackUnit, done);

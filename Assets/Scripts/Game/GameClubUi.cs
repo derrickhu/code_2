@@ -116,7 +116,7 @@ namespace Liangshan
             RectTransform goBtn = null;
             goBtn = Ui.Btn(guide, "前往游戏圈", new Vector2(236f, 80f), new Vector2(320f, 0f), Pal.Blue, () =>
             {
-                if (Application.isEditor || Gm.Allowed)
+                if (Application.isEditor || Gm.IsDevEnv)
                 {
                     Meta.SimulateClubStep(S, Profile.Today);
                     Save();
@@ -249,6 +249,7 @@ namespace Liangshan
             {
                 Ui.Btn(r, "未完成", new Vector2(btnW, 78f), bpos, Pal.Slate, () =>
                 {
+                    if (GameClubWatcher.TryManualSync(tipLayer, goBtn)) return;
                     if (goBtn != null) Tween.Pop(goBtn, 0.24f);
                     Ui.Toast("请点上方【前往游戏圈】完成后返回领奖", 200);
                 }, 28);
@@ -258,13 +259,27 @@ namespace Liangshan
 
     /// <summary>
     /// 负责微信真机的两件事：
-    /// 1) 首页后台静默同步（玩家从游戏圈点赞/加圈回到主页即刻入账并亮红点，无需先打开弹窗）；
-    /// 2) 弹窗打开时在固定栏「前往游戏圈」上叠放透明 WXGameClubButton，遮挡/关闭时自动隐藏销毁。
+    /// 1) 首页后台静默同步（仅玩家进过游戏圈且已授 scope.gameClubData 时在切回主页自动入账亮红点）；
+    /// 2) 弹窗打开时在固定栏「前往游戏圈」上叠放透明 WXGameClubButton，遮挡/关闭时自动隐藏销毁，
+    ///    并按「隐私保护指引 → scope.gameClubData 授权 → getGameClubData → 后端解密」四步闭环同步。
     /// </summary>
     public sealed class GameClubWatcher : MonoBehaviour
     {
         static bool _bgHooked;
         static bool _globalSyncing;
+        static bool _resyncQueued;
+        static bool _resyncInteractive;
+        static string _lastSyncErr;
+        static bool _lastSyncOk;
+        static float _lastAutoToastAt = -999f;
+        static event Action Synced;
+
+        /// <summary>最近一次游戏圈同步诊断摘要（供设置页 5 连点诊断弹窗展示，彻底告别真机盲猜）。</summary>
+        public static string LastDiag { get; private set; } = "未同步";
+
+        static Meta.ClubWxErrKind ClassifyWxError(string errMsg) => Meta.ClassifyClubWxError(errMsg);
+        static string FormatWxUserError(Meta.ClubWxErrKind kind, string rawErr) => Meta.FormatClubWxUserError(kind, rawErr);
+        static string ShortErr(string text) => Meta.ShortClubWxErr(text);
 
         RectTransform _modal;
         Transform _layer;
@@ -273,20 +288,51 @@ namespace Liangshan
         WXGameClubButton _wxBtn;
         bool _wxShown;
         Action<OnShowListenerResult> _onShowCb;
+        Action _syncedCb;
 #endif
 
         public static void EnsureBackgroundHook()
         {
 #if LIANGSHAN_WX_CLUB
-            if (_bgHooked || Gm.Allowed) return;
+            if (_bgHooked || Gm.IsDevEnv) return;
             _bgHooked = true;
             WX.OnShow(_ =>
             {
-                if (Game.I != null)
-                    Game.I.StartCoroutine(SyncRoutine(false, null, null));
+                if (Game.I != null && Profile.S != null && (Profile.S.ClubSeen != 0 || Profile.S.ClubJoined != 0))
+                    Game.I.StartCoroutine(SyncRoutine(false, null));
             });
-            if (Game.I != null)
-                Game.I.StartCoroutine(SyncRoutine(false, null, null));
+            if (Game.I != null && Profile.S != null && (Profile.S.ClubSeen != 0 || Profile.S.ClubJoined != 0))
+                Game.I.StartCoroutine(SyncRoutine(false, null));
+#endif
+        }
+
+        /// <summary>真机点击「未完成」时主动触发一次交互式游戏圈数据同步；仍未达标再给出精准原因提示。</summary>
+        public static bool TryManualSync(Transform layer, RectTransform goBtn)
+        {
+#if LIANGSHAN_WX_CLUB
+            if (Gm.IsDevEnv || Game.I == null) return false;
+            int before = Meta.ClubClaimableCount(Profile.S, Profile.Today);
+            Ui.Toast("正在同步游戏圈进度…", 160);
+            Game.I.StartCoroutine(SyncRoutine(true, err =>
+            {
+                if (Meta.ClubClaimableCount(Profile.S, Profile.Today) > before)
+                {
+                    Ui.Toast("已同步游戏圈进度，快领奖吧！", 200);
+                    return;
+                }
+                if (goBtn != null) Tween.Pop(goBtn, 0.24f);
+                if (!string.IsNullOrEmpty(err))
+                    Ui.Toast(err, 260);
+                else if (_lastSyncOk && Profile.S != null && Profile.S.ClubJoined == 0)
+                    Ui.Toast("微信返回尚未入圈：请点「前往游戏圈」并在圈内点「加入」后返回", 260);
+                else
+                    Ui.Toast("暂未检测到新进度，请确认已完成圈内互动后稍候再试", 220);
+            }));
+            return true;
+#else
+            _ = layer;
+            _ = goBtn;
+            return false;
 #endif
         }
 
@@ -296,8 +342,14 @@ namespace Liangshan
             _layer = layer;
             _goBtn = goBtn;
 #if LIANGSHAN_WX_CLUB
-            if (!Gm.Allowed)
+            if (!Gm.IsDevEnv)
             {
+                _syncedCb = () =>
+                {
+                    if (this != null && _layer != null && _modal != null && !_modal.name.EndsWith("_closing", StringComparison.Ordinal))
+                        MetaUi.GameClub(_layer);
+                };
+                Synced += _syncedCb;
                 _onShowCb = _ =>
                 {
                     if (this != null && isActiveAndEnabled)
@@ -305,7 +357,19 @@ namespace Liangshan
                 };
                 WX.OnShow(_onShowCb);
                 StartCoroutine(PlaceNativeWhenSettled());
-                StartCoroutine(SyncRoutine(true, _layer, _modal));
+                if (Game.I != null)
+                {
+                    Game.I.StartCoroutine(SyncRoutine(true, err =>
+                    {
+                        if (string.IsNullOrEmpty(err) || this == null || _modal == null || _modal.name.EndsWith("_closing", StringComparison.Ordinal))
+                            return;
+                        if (Time.realtimeSinceStartup - _lastAutoToastAt >= 3f)
+                        {
+                            _lastAutoToastAt = Time.realtimeSinceStartup;
+                            Ui.Toast(err, 260);
+                        }
+                    }));
+                }
             }
 #endif
         }
@@ -336,6 +400,11 @@ namespace Liangshan
         void OnDestroy()
         {
 #if LIANGSHAN_WX_CLUB
+            if (_syncedCb != null)
+            {
+                Synced -= _syncedCb;
+                _syncedCb = null;
+            }
             if (_onShowCb != null)
             {
                 try { WX.OffShow(_onShowCb); } catch (Exception) { }
@@ -355,15 +424,32 @@ namespace Liangshan
 
         IEnumerator PollOnReturn()
         {
-            float[] delays = { 0.15f, 1.5f, 3.8f };
+            int before = Meta.ClubClaimableCount(Profile.S, Profile.Today);
+            float[] delays = { 0.25f, 1.5f, 4.0f, 7.5f };
             float prev = 0f;
-            foreach (float d in delays)
+            for (int i = 0; i < delays.Length; i++)
             {
+                float d = delays[i];
                 yield return new WaitForSecondsRealtime(d - prev);
                 prev = d;
                 if (this == null || _modal == null || _modal.name.EndsWith("_closing", StringComparison.Ordinal))
                     yield break;
-                yield return SyncRoutine(false, _layer, _modal);
+                if (Meta.ClubClaimableCount(Profile.S, Profile.Today) > before)
+                    yield break;
+                // 首拍切回时以交互态拉起权限/隐私检查（玩家刚从游戏圈返回），后续 3 拍静默补拉应对微信 1~5s 异步落库延迟。
+                string pollErr = null;
+                yield return SyncRoutine(i == 0, e => pollErr = e);
+                if (Meta.ClubClaimableCount(Profile.S, Profile.Today) > before)
+                    yield break;
+                if (i == 0 && !string.IsNullOrEmpty(pollErr))
+                {
+                    if (Time.realtimeSinceStartup - _lastAutoToastAt >= 3f)
+                    {
+                        _lastAutoToastAt = Time.realtimeSinceStartup;
+                        Ui.Toast(pollErr, 260);
+                    }
+                    yield break;
+                }
             }
         }
 
@@ -469,156 +555,366 @@ namespace Liangshan
                 Mathf.Max(1, Mathf.RoundToInt(ph / dpr)));
         }
 
-        static IEnumerator EnsurePrivacy(bool interactive, Action<bool> done)
+        static IEnumerator AskOpenClubSettingRoutine(Action<bool> done)
         {
-            bool back = false;
-            bool needAuth = false;
+            bool settled = false;
+            bool granted = false;
             try
             {
-                WX.GetPrivacySetting(new GetPrivacySettingOption
+                WX.ShowModal(new ShowModalOption
                 {
-                    success = r => { needAuth = r != null && r.needAuthorization; back = true; },
-                    fail = _ => { back = true; },
+                    title = "开启游戏圈数据权限",
+                    content = "需要允许获取你的游戏圈加圈与互动数据，才能自动核验并发放奖励。请在设置页打开「游戏圈数据」开关。",
+                    confirmText = "去开启",
+                    cancelText = "暂不开启",
+                    showCancel = true,
+                    success = m =>
+                    {
+                        if (m == null || !m.confirm)
+                        {
+                            settled = true;
+                            return;
+                        }
+                        WX.OpenSetting(new OpenSettingOption
+                        {
+                            success = s =>
+                            {
+                                bool ok = false;
+                                try
+                                {
+                                    if (s != null && s.authSetting != null && s.authSetting.Count > 0)
+                                        ok = s.authSetting.TryGetValue("scope.gameClubData", out bool on) && on;
+                                    else
+                                        ok = true; // 兜底：若旧桥接未回传 authSetting，放行再试一次 getGameClubData
+                                }
+                                catch (Exception) { ok = true; }
+                                granted = ok;
+                                settled = true;
+                            },
+                            fail = _ => { settled = true; },
+                        });
+                    },
+                    fail = _ => { settled = true; },
                 });
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                done(true);
-                yield break;
+                Debug.LogWarning("[GameClub] openSetting failed: " + e.Message);
+                settled = true;
             }
-            float until = Time.realtimeSinceStartup + 3f;
-            while (!back && Time.realtimeSinceStartup < until) yield return null;
-            if (!needAuth) { done(true); yield break; }
-            if (!interactive) { done(false); yield break; }
-
-            bool authBack = false, authOk = false;
-            try
-            {
-                WX.RequirePrivacyAuthorize(new RequirePrivacyAuthorizeOption
-                {
-                    success = _ => { authOk = true; authBack = true; },
-                    fail = _ => { authOk = false; authBack = true; },
-                });
-            }
-            catch (Exception)
-            {
-                done(false);
-                yield break;
-            }
-            float authUntil = Time.realtimeSinceStartup + 20f;
-            while (!authBack && Time.realtimeSinceStartup < authUntil) yield return null;
-            done(authOk);
+            float until = Time.realtimeSinceStartup + 60f;
+            while (!settled && Time.realtimeSinceStartup < until) yield return null;
+            done?.Invoke(granted);
         }
 
-        static IEnumerator SyncRoutine(bool interactivePrivacy, Transform layer, RectTransform modal)
+        /// <summary>
+        /// 校验并主动申请微信 scope.gameClubData 权限（对齐 wx.getGameClubData 官方规范与花花妙屋实机闭环）：
+        /// - 已授权 (true)：直接放行；
+        /// - 从未授权 (absent)：非交互后台跳过；交互态主动调 WX.Authorize({ scope = "scope.gameClubData" }) 弹出微信授权窗；
+        /// - 曾拒绝 (false)：非交互后台跳过；交互态弹框引导进 WX.OpenSetting 开启后当场继续拉取。
+        /// </summary>
+        static IEnumerator EnsureClubScopeRoutine(bool interactive, Action<bool, string> done)
         {
-            if (_globalSyncing) yield break;
-            _globalSyncing = true;
+            int state = 0; // 1=granted, -1=denied, 0=unset/unknown
+            bool got = false;
             try
             {
-                bool privacyOk = true;
-                yield return EnsurePrivacy(interactivePrivacy, ok => privacyOk = ok);
-                if (!privacyOk) yield break;
-
-                // 若微信侧 session_key 已过期，先重登换新 session_key 再拉加密数据
-                bool sessDone = false, sessValid = true;
-                try
+                WX.GetSetting(new GetSettingOption
                 {
-                    WX.CheckSession(new CheckSessionOption
+                    success = s =>
                     {
-                        success = _ => { sessValid = true; sessDone = true; },
-                        fail = _ => { sessValid = false; sessDone = true; },
-                    });
-                }
-                catch (Exception) { sessDone = true; }
-                float sessUntil = Time.realtimeSinceStartup + 3f;
-                while (!sessDone && Time.realtimeSinceStartup < sessUntil) yield return null;
-                if (!sessValid)
-                {
-                    Backend.ClearToken();
-                    string preLoginErr = null;
-                    yield return Backend.EnsureToken(e => preLoginErr = e);
-                    if (preLoginErr != null) yield break;
-                }
+                        try
+                        {
+                            if (s != null && s.authSetting != null && s.authSetting.TryGetValue("scope.gameClubData", out bool on))
+                                state = on ? 1 : -1;
+                        }
+                        catch (Exception) { state = 0; }
+                        got = true;
+                    },
+                    fail = _ => { got = true; },
+                });
+            }
+            catch (Exception) { got = true; }
 
-                for (int attempt = 0; attempt < 2; attempt++)
+            float getUntil = Time.realtimeSinceStartup + 3f;
+            while (!got && Time.realtimeSinceStartup < getUntil) yield return null;
+
+            if (state == 1)
+            {
+                done?.Invoke(true, null);
+                yield break;
+            }
+
+            if (state == -1)
+            {
+                if (!interactive)
                 {
-                    string enc = null, iv = null, wxErr = null;
-                    bool back = false;
+                    LastDiag = "scope=denied(bg)";
+                    done?.Invoke(false, "请在微信设置中打开「游戏圈数据」权限后领奖");
+                    yield break;
+                }
+                bool reopened = false;
+                yield return AskOpenClubSettingRoutine(ok => reopened = ok);
+                if (reopened)
+                {
+                    LastDiag = "scope=reopened";
+                    done?.Invoke(true, null);
+                    yield break;
+                }
+                LastDiag = "scope=denied";
+                done?.Invoke(false, "请在微信设置中打开「游戏圈数据」权限后领奖");
+                yield break;
+            }
+
+            // state == 0：尚未询问过 scope.gameClubData
+            if (!interactive)
+            {
+                LastDiag = "scope=unset(bg)";
+                done?.Invoke(false, null);
+                yield break;
+            }
+
+            bool authDone = false;
+            bool authOk = false;
+            string authErr = null;
+            try
+            {
+                WX.Authorize(new AuthorizeOption
+                {
+                    scope = "scope.gameClubData",
+                    success = _ => { authOk = true; authDone = true; },
+                    fail = e => { authErr = e != null ? e.errMsg : "authorize fail"; authDone = true; },
+                });
+            }
+            catch (Exception e)
+            {
+                authErr = e.Message;
+                authDone = true;
+            }
+
+            float authUntil = Time.realtimeSinceStartup + 30f;
+            while (!authDone && Time.realtimeSinceStartup < authUntil) yield return null;
+
+            if (authOk)
+            {
+                LastDiag = "scope=authorized";
+                done?.Invoke(true, null);
+                yield break;
+            }
+
+            string errText = !authDone ? "authorize timeout" : (authErr ?? "authorize fail");
+            var kind = ClassifyWxError(errText);
+            Debug.LogWarning("[GameClub] authorize scope.gameClubData failed: " + errText + " kind=" + kind);
+            if (kind == Meta.ClubWxErrKind.PrivacyNotDeclared)
+            {
+                LastDiag = "auth_112:" + ShortErr(errText);
+                done?.Invoke(false, FormatWxUserError(kind, errText));
+                yield break;
+            }
+            if (kind == Meta.ClubWxErrKind.PrivacyNotAgreed)
+            {
+                WxProfile.ResetPrivacyAgreed();
+                LastDiag = "auth_privacy:" + ShortErr(errText);
+                done?.Invoke(false, FormatWxUserError(kind, errText));
+                yield break;
+            }
+            if (kind == Meta.ClubWxErrKind.ScopeDenied)
+            {
+                LastDiag = "auth_denied:" + ShortErr(errText);
+                done?.Invoke(false, FormatWxUserError(kind, errText));
+                yield break;
+            }
+
+            // 兼容兜底：若个别旧基础库不支持提前 authorize，放行交由 getGameClubData 本身再校验一次
+            LastDiag = "auth_pass:" + ShortErr(errText);
+            done?.Invoke(true, null);
+        }
+
+        static IEnumerator SyncRoutine(bool interactivePrivacy, Action<string> done)
+        {
+            if (_globalSyncing)
+            {
+                _resyncQueued = true;
+                if (interactivePrivacy) _resyncInteractive = true;
+                while (_globalSyncing) yield return null;
+                done?.Invoke(_lastSyncErr);
+                yield break;
+            }
+            _globalSyncing = true;
+            string userErr = null;
+            bool syncOk = false;
+            try
+            {
+                bool interactive = interactivePrivacy;
+                do
+                {
+                    _resyncQueued = false;
+                    userErr = null;
+                    syncOk = false;
+
+                    bool privacyOk = true;
+                    yield return WxProfile.EnsurePrivacyRoutine(interactive, ok => privacyOk = ok);
+                    if (!privacyOk)
+                    {
+                        string pErr = WxProfile.LastPrivacyErr;
+                        var pKind = ClassifyWxError(pErr);
+                        Debug.LogWarning($"[GameClub] privacy not authorized (interactive={interactive}, err={pErr}, kind={pKind})");
+                        LastDiag = "privacy_fail:" + ShortErr(pErr);
+                        userErr = pKind == Meta.ClubWxErrKind.PrivacyNotDeclared
+                            ? FormatWxUserError(pKind, pErr)
+                            : "请先同意微信隐私保护指引后再领奖";
+                        break;
+                    }
+
+                    bool scopeOk = true;
+                    string scopeErr = null;
+                    yield return EnsureClubScopeRoutine(interactive, (ok, err) => { scopeOk = ok; scopeErr = err; });
+                    if (!scopeOk)
+                    {
+                        userErr = scopeErr;
+                        break;
+                    }
+
+                    // 若微信侧 session_key 已过期，先刷新 session_key 再拉加密数据（不清空现有 GM 状态）
+                    bool sessDone = false, sessValid = true;
                     try
                     {
-                        WX.GetGameClubData(new GetGameClubDataOption
+                        WX.CheckSession(new CheckSessionOption
                         {
-                            dataTypeList = new[]
-                            {
-                                new DataType { type = 1 },
-                                new DataType { type = 4 },
-                                new DataType { type = 5 },
-                                new DataType { type = 6 },
-                            },
-                            success = r =>
-                            {
-                                enc = r != null ? r.encryptedData : null;
-                                iv = r != null ? r.iv : null;
-                                wxErr = string.IsNullOrEmpty(enc) ? "empty" : null;
-                                back = true;
-                            },
-                            fail = e =>
-                            {
-                                wxErr = e != null ? e.errMsg : "fail";
-                                back = true;
-                            },
+                            success = _ => { sessValid = true; sessDone = true; },
+                            fail = _ => { sessValid = false; sessDone = true; },
                         });
                     }
-                    catch (Exception e)
+                    catch (Exception) { sessDone = true; }
+                    float sessUntil = Time.realtimeSinceStartup + 3f;
+                    while (!sessDone && Time.realtimeSinceStartup < sessUntil) yield return null;
+                    if (!sessValid)
                     {
-                        wxErr = e.Message;
-                        back = true;
-                    }
-
-                    float until = Time.realtimeSinceStartup + CloudConfig.RequestTimeoutSec;
-                    while (!back && Time.realtimeSinceStartup < until) yield return null;
-                    if (!back || wxErr != null)
-                    {
-                        if (wxErr != null) Debug.LogWarning("[GameClub] getGameClubData: " + wxErr);
-                        yield break;
-                    }
-
-                    CloudReply reply = null;
-                    string callErr = null;
-                    string body = JsonUtility.ToJson(new ClubSyncReq { encryptedData = enc, iv = iv });
-                    yield return Backend.Call(CloudConfig.GameClubSyncPath, body, (s, r, err) =>
-                    {
-                        reply = r;
-                        callErr = err;
-                    });
-
-                    if (callErr == null && reply != null && reply.data != null)
-                    {
-                        var d = reply.data;
-                        if (Meta.SyncClubData(Profile.S, Profile.Today, d.joined, d.dayLikes, d.dayComments, d.dayPosts))
+                        string preLoginErr = null;
+                        yield return Backend.ForceRelogin(e => preLoginErr = e);
+                        if (preLoginErr != null)
                         {
-                            Profile.Save();
-                            if (layer != null && modal != null && !modal.name.EndsWith("_closing", StringComparison.Ordinal))
-                                MetaUi.GameClub(layer);
+                            Debug.LogWarning("[GameClub] pre-relogin failed: " + preLoginErr);
+                            LastDiag = "relogin_fail:" + ShortErr(preLoginErr);
+                            userErr = "登录态刷新失败，请稍后重试";
+                            break;
                         }
-                        yield break;
                     }
 
-                    string code = reply != null ? reply.code : null;
-                    if ((code != "NO_WX_SESSION" && code != "DECRYPT_FAIL") || attempt > 0)
-                        yield break;
+                    for (int attempt = 0; attempt < 2; attempt++)
+                    {
+                        string enc = null, iv = null, wxErr = null;
+                        bool back = false;
+                        try
+                        {
+                            // C# 侧显式传 subKey = "" 防未补丁桥接报 Null；导出补丁 sdk.js 会再清掉空 subKey 以精确匹配微信官方入参。
+                            WX.GetGameClubData(new GetGameClubDataOption
+                            {
+                                dataTypeList = new[]
+                                {
+                                    new DataType { type = 1, subKey = "" },
+                                    new DataType { type = 4, subKey = "" },
+                                    new DataType { type = 5, subKey = "" },
+                                    new DataType { type = 6, subKey = "" },
+                                },
+                                success = r =>
+                                {
+                                    enc = r != null ? r.encryptedData : null;
+                                    iv = r != null ? r.iv : null;
+                                    wxErr = string.IsNullOrEmpty(enc) ? "empty" : null;
+                                    back = true;
+                                },
+                                fail = e =>
+                                {
+                                    wxErr = e != null ? e.errMsg : "fail";
+                                    back = true;
+                                },
+                            });
+                        }
+                        catch (Exception e)
+                        {
+                            wxErr = e.Message;
+                            back = true;
+                        }
 
-                    Backend.ClearToken();
-                    string loginErr = null;
-                    yield return Backend.EnsureToken(e => loginErr = e);
-                    if (loginErr != null) yield break;
-                }
+                        float until = Time.realtimeSinceStartup + CloudConfig.RequestTimeoutSec;
+                        while (!back && Time.realtimeSinceStartup < until) yield return null;
+                        if (!back || wxErr != null)
+                        {
+                            string errText = !back ? "timeout" : wxErr;
+                            var kind = ClassifyWxError(errText);
+                            Debug.LogWarning($"[GameClub] getGameClubData failed: {errText} kind={kind}");
+                            LastDiag = $"wx_{kind}:{ShortErr(errText)}";
+                            if (kind == Meta.ClubWxErrKind.PrivacyNotAgreed)
+                                WxProfile.ResetPrivacyAgreed();
+                            if (kind == Meta.ClubWxErrKind.ScopeDenied && interactive)
+                            {
+                                bool reopened = false;
+                                yield return AskOpenClubSettingRoutine(ok => reopened = ok);
+                                if (reopened && attempt == 0) continue;
+                            }
+                            userErr = FormatWxUserError(kind, errText);
+                            break;
+                        }
+
+                        long httpStatus = 0;
+                        CloudReply reply = null;
+                        string callErr = null;
+                        string body = JsonUtility.ToJson(new ClubSyncReq { encryptedData = enc, iv = iv });
+                        yield return Backend.Call(CloudConfig.GameClubSyncPath, body, (s, r, err) =>
+                        {
+                            httpStatus = s;
+                            reply = r;
+                            callErr = err;
+                        });
+
+                        if (callErr == null && reply != null && reply.data != null)
+                        {
+                            userErr = null;
+                            syncOk = true;
+                            var d = reply.data;
+                            LastDiag = $"ok joined={(d.joined ? 1 : 0)} cnt={d.dataCount} l={d.dayLikes} c={d.dayComments} p={d.dayPosts}";
+                            Debug.Log($"[GameClub] sync ok joined={d.joined} joinTime={d.joinTime} count={d.dataCount} likes={d.dayLikes} comments={d.dayComments} posts={d.dayPosts}");
+                            if (Meta.SyncClubData(Profile.S, Profile.Today, d.joined, d.dayLikes, d.dayComments, d.dayPosts))
+                            {
+                                Profile.Save();
+                                Synced?.Invoke();
+                            }
+                            break;
+                        }
+
+                        string code = reply != null ? reply.code : null;
+                        Debug.LogWarning($"[GameClub] /gameclub/sync failed status={httpStatus} code={code} err={callErr}");
+                        bool stale = code == "NO_WX_SESSION" || code == "DECRYPT_FAIL" || httpStatus == 400;
+                        if (!stale || attempt > 0)
+                        {
+                            LastDiag = $"api_{httpStatus}_{code ?? "ERR"}";
+                            userErr = $"同步游戏圈数据失败（{code ?? ("HTTP " + httpStatus)}）";
+                            break;
+                        }
+
+                        string loginErr = null;
+                        yield return Backend.ForceRelogin(e => loginErr = e);
+                        if (loginErr != null)
+                        {
+                            Debug.LogWarning("[GameClub] relogin for decrypt retry failed: " + loginErr);
+                            LastDiag = "retry_login_fail:" + ShortErr(loginErr);
+                            userErr = "重新登录失败，请稍后重试";
+                            break;
+                        }
+                    }
+
+                    interactive = _resyncInteractive;
+                    _resyncInteractive = false;
+                } while (_resyncQueued);
             }
             finally
             {
+                _lastSyncErr = userErr;
+                _lastSyncOk = syncOk;
                 _globalSyncing = false;
             }
+            done?.Invoke(userErr);
         }
 #endif
     }

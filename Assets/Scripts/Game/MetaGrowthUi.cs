@@ -74,7 +74,7 @@ namespace Liangshan
 
         /// <summary>对标参考图 1 的标准任务横条：左侧等大方格阵列（道具 + 积分卡），中部暖棕标题 + 清爽胶囊进度条，右侧琥珀金领取 / 青翠前往立体按钮。</summary>
         static void ProgressRow(RectTransform r, float w, IList<Item> rewards, string title, int cur, int need, RowState st,
-            Action claim, Action go, Transform tipLayer, int points = 0, string ptsTitle = "活跃度", string ptsDesc = "完成日常任务获取，集满可开启上方活跃宝箱")
+            Action claim, Action go, Transform tipLayer, int points = 0, string ptsTitle = "活跃度", string ptsDesc = "完成日常任务获取，集满可开启上方活跃宝箱", string claimAnchor = null)
         {
             string rowSkin = st == RowState.Claim ? "row_claim" : (st == RowState.Taken || st == RowState.Locked) ? "row_done" : "row";
             Ui.Skin(r, rowSkin, new Vector2(w, 134f), Vector2.zero, 1f, null, "card");
@@ -132,6 +132,7 @@ namespace Liangshan
                 case RowState.Claim:
                     var cb = Ui.Btn(r, "领取", new Vector2(btnW, 80f), bpos, Claim, claim, 32);
                     Dot(cb, new Vector2(btnW * 0.5f - 10f, 32f));
+                    if (!string.IsNullOrEmpty(claimAnchor)) GuideAnchor.Bind(cb, claimAnchor);
                     break;
                 case RowState.Locked:
                     Ui.Btn(r, "未开启", new Vector2(btnW, 78f), bpos, Pal.Slate, () => Ui.Toast("还没到这一天", 200), 28);
@@ -145,7 +146,7 @@ namespace Liangshan
 
         /// <summary>复刻参考图 1 顶部木栓暖米黄积分挂板：左侧大积分徽章 + 等间距一字排开的奖励箱（绝不再按非线性比例挤成一团！）。</summary>
         static void BoxBar(Transform p, float y, float w, int points, int[] need, Func<int, bool> opened, Func<int, bool> can,
-            Action<int> open, string[] icons, Func<int, IList<Item>> preview, Transform tipLayer)
+            Action<int> open, string[] icons, Func<int, IList<Item>> preview, Transform tipLayer, string boxAnchor = null)
         {
             const float trayH = 186f;
             var tray = Ui.Rect(p, "boxTray");
@@ -193,6 +194,7 @@ namespace Liangshan
             Ui.Outlined(badge, points.ToString(), 28, Color.white, new Vector2(0, -48f), new Vector2(110, 36), Pal.Hex("4A2E14"), 2.2f);
 
             // 等间距排布 5 个阶段宝箱（彻底消除 50 与 100 贴脸拥挤！）
+            bool boundBox = false;
             for (int k = 0; k < count; k++)
             {
                 int kk = k;
@@ -202,6 +204,7 @@ namespace Liangshan
                 c.sizeDelta = new Vector2(108, 128);
 
                 bool o = opened(k), ok = can(k);
+                if (ok && !boundBox && !string.IsNullOrEmpty(boxAnchor)) { GuideAnchor.Bind(c, boxAnchor); boundBox = true; }
                 string boxSlot = k >= count - 1 ? "slot_orange" : k >= count - 2 ? "slot_purple" : k >= 1 ? "slot_blue" : "slot_wood";
                 var slotImg = Slot(c, boxSlot, 90f, new Vector2(0, 8f));
                 if (o) slotImg.color = new Color(0.84f, 0.84f, 0.84f, 0.85f);
@@ -270,10 +273,11 @@ namespace Liangshan
             {
                 var got = Meta.OpenActBox(S, k);
                 if (got == null) return;
+                if (!Meta.HasGuideFlag(S, Meta.GF_DailyUnlock) && S.Cleared >= 2) GuideCtrl.NotifySoftAction(Meta.GF_DailyUnlock);
                 Save();
                 Tasks(layer);
                 ShowRewards(layer, "活跃宝箱", new List<Item>(got));
-            }, ChestIcons, Meta.ActBoxReward, layer);
+            }, ChestIcons, Meta.ActBoxReward, layer, "quest_box_btn");
 
             // 2. 下部微凹槽包裹的任务卡片列表
             var order = new List<int>();
@@ -288,6 +292,7 @@ namespace Liangshan
             float listBot = -top + 54f;
             const float step = 146f;
             var content = ScrollList(p, 876f, listTop, listBot, order.Count * step + 14f);
+            bool boundTaskClaim = false;
             for (int n = 0; n < order.Count; n++)
             {
                 int i = order[n];
@@ -295,13 +300,16 @@ namespace Liangshan
                 var r = TopChild(content, "task" + i, -74f - n * step, new Vector2(860, 134));
                 var st = Meta.TaskTaken(S, i) ? RowState.Taken : Meta.TaskDone(S, i) ? RowState.Claim : RowState.Go;
                 Action go = t.Kind == Act.Login ? null : (Action)(() => { Close(m); Game.I.Home?.Goto(t.Kind); });
+                string anchor = (st == RowState.Claim && !boundTaskClaim) ? "quest_claim_btn" : null;
+                if (anchor != null) boundTaskClaim = true;
                 ProgressRow(r, 860f, new[] { t.Reward }, t.Name, Meta.TaskCount(S, i), t.Need, st, () =>
                 {
                     if (!Meta.ClaimTask(S, i)) return;
+                    if (!Meta.HasGuideFlag(S, Meta.GF_DailyUnlock) && S.Cleared >= 2) GuideCtrl.NotifySoftAction(Meta.GF_DailyUnlock);
                     Save();
                     Tasks(layer);
                     ShowRewards(layer, $"任务奖励 · 活跃度 +{t.Points}", new List<Item> { t.Reward });
-                }, go, layer, t.Points);
+                }, go, layer, t.Points, "活跃度", "完成日常任务获取，集满可开启上方活跃宝箱", anchor);
             }
         }
 
@@ -328,10 +336,11 @@ namespace Liangshan
             {
                 var got = Meta.OpenSevenBox(S, k, out var unlock);
                 if (got == null) return;
+                if (!Meta.HasGuideFlag(S, Meta.GF_DailyUnlock) && S.Cleared >= 2) GuideCtrl.NotifySoftAction(Meta.GF_DailyUnlock);
                 Save();
                 Seven(layer);
                 ShowRewards(layer, "七日积分宝箱", new List<Item>(got), unlock);
-            }, ChestIcons, Meta.SevenBoxReward, layer);
+            }, ChestIcons, Meta.SevenBoxReward, layer, "quest_box_btn");
 
             // 2. 左侧 7 枚高清立体三态日签（选中青翠、可切暖白、未开冷灰蓝，彻底告别发灰糊边！）
             float bodyTop = top - 318f;
@@ -390,6 +399,7 @@ namespace Liangshan
 
             const float gStep = 146f;
             var content = ScrollList(p, 748f, bodyTop, bodyBot, dayGoals.Count * gStep + 14f, 84f, true);
+            bool boundGoalClaim = false;
             for (int rIdx = 0; rIdx < dayGoals.Count; rIdx++)
             {
                 int i = dayGoals[rIdx];
@@ -397,14 +407,17 @@ namespace Liangshan
                 var r = TopChild(content, "goal" + i, -74f - rIdx * gStep, new Vector2(734, 134));
                 int idx = i;
                 var st = !dayOpen ? RowState.Locked : Meta.GoalTaken(S, i) ? RowState.Taken : Meta.GoalDone(S, i) ? RowState.Claim : RowState.Go;
+                string anchor = (st == RowState.Claim && !boundGoalClaim) ? "quest_claim_btn" : null;
+                if (anchor != null) boundGoalClaim = true;
                 ProgressRow(r, 734f, g.Reward, g.Name, Meta.GoalValue(S, g), g.Need, st, () =>
                 {
                     var got = Meta.ClaimGoal(S, idx, today);
                     if (got == null) return;
+                    if (!Meta.HasGuideFlag(S, Meta.GF_DailyUnlock) && S.Cleared >= 2) GuideCtrl.NotifySoftAction(Meta.GF_DailyUnlock);
                     Save();
                     Seven(layer);
                     ShowRewards(layer, $"七日目标 · 积分 +{Meta.SevenPoints}", new List<Item>(got));
-                }, () => { Close(m); Game.I.Home?.Goto(g.Act); }, layer);
+                }, () => { Close(m); Game.I.Home?.Goto(g.Act); }, layer, 0, "活跃度", "完成日常任务获取，集满可开启上方活跃宝箱", anchor);
             }
 
             string tip = dayOpen ? $"每完成 1 个目标 +{Meta.SevenPoints} 积分，后续天数的目标也可提前累积进度" : $"第 {day} 天零点解锁领取，当前可提前累积任务进度";

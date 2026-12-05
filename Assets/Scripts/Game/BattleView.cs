@@ -51,6 +51,7 @@ namespace Liangshan
         {
             Tutorial = tutorial;
             B = new Battle(seed, lo.Lineup, stage, lo);
+            B.ScriptedTutorial = tutorial;
             Bottom = -9.6f;
             _world = new GameObject("World").transform;
             _world.SetParent(transform, false);
@@ -218,10 +219,18 @@ namespace Liangshan
             BookAura = WorldFx.Spr(Book, Art.SoftDot, new Vector2(0f, 0.24f), 0.72f, 302, Pal.Hex("68F4FF").A(0f), "bookAura");
             BookAura.sharedMaterial = WorldFx.AddMat;
             BookAura.transform.localScale = new Vector3(0.82f, 0.56f, 1f);
-            // 立绘轴心在画布正中、脚底在中心下方 252/522。放大后脚仍踩原台面，人往右让到凹槽正中，帽顶不顶到血条。
-            const float lordScale = 1.62f;
-            float lordFeet = 252f / 522f * lordScale;
-            Leader = WorldFx.Spr(_world, Art.Img("prop_songjiang"), new Vector2(lordX, py + feetY + lordFeet), lordScale, 301, null, "songjiang").transform;
+            // 阶段三 · 城墙统帅同步换装：默认沿用举剑 prop_songjiang，穿戴华服时切换对应高精华服立绘并附加专属法相底光
+            int lordSkin = B != null ? B.Lo.LordSkin : 0;
+            bool customSkin = lordSkin > 0 && lordSkin < Meta.LordSkinCount;
+            float lordScale = customSkin ? 1.82f : 1.62f;
+            float lordFeet = (customSkin ? 0.485f : 252f / 522f) * lordScale;
+            if (customSkin)
+            {
+                var sc = Pal.Hex(Meta.LordSkins[lordSkin].TintHex);
+                var aura = WorldFx.Spr(_world, Art.SoftDot, new Vector2(lordX, py + feetY + 0.56f), 1.9f, 299, sc.A(0.42f), "leaderSkinAura");
+                aura.sharedMaterial = WorldFx.AddMat;
+            }
+            Leader = WorldFx.Spr(_world, Art.Img(Meta.LordBattleArt(lordSkin)), new Vector2(lordX, py + feetY + lordFeet), lordScale, 301, null, "songjiang").transform;
             Drum = WorldFx.Spr(_world, Art.Img("prop_drum"), new Vector2(3.04f, py - 0.14f), 2.26f, 300, null, "drum").transform;
         }
 
@@ -389,7 +398,8 @@ namespace Liangshan
             foreach (var d in _doors) d?.Tick();
             bool frozen = Paused || Hud.Blocking;
             bool running = B.Phase == Phase.Running && !frozen;
-            Time.timeScale = frozen ? 0f : Speed * SlowMo();
+            float guideMul = Hud != null ? Hud.GuideSlowMo : 1f;
+            Time.timeScale = frozen ? 0f : Speed * SlowMo() * guideMul;
             if (running)
             {
                 float dt = Mathf.Min(Time.deltaTime, 0.05f);
@@ -481,6 +491,7 @@ namespace Liangshan
                         if (trait != null) fx.Say(p + new Vector2(0, 1.55f), $"解锁「{trait.Name}」", WorldFx.Tx.Skill, Pal.Hex("FFC63A"), 0.85f);
                         Sfx.Play(Snd.Merge, 0.7f, 0.9f + e.Value * 0.06f);
                         LastMergeTime = Time.unscaledTime;
+                        Hud?.OnTutorialMerge(e.Value);
                         MergesDone++;
                         break;
                     }
@@ -549,13 +560,20 @@ namespace Liangshan
                         break;
                     case Ev.LordSkill:
                         OnLordSkill(e);
+                        Hud?.OnTutorialLordSkill();
                         break;
                     case Ev.Rally:
-                        Hud.Banner("杏黄旗 · 聚义", $"寨墙告急！全场官军被震慑 {e.Radius:0.#} 秒", Pal.Hex("D89A1A"), "ic_flag", true);
-                        fx.Ring(new Vector2(0, -4.5f), 9f, Pal.Gold, 0.8f);
-                        fx.ScreenFlash(Pal.Hex("FFE2A0").A(0.3f), 0.35f);
+                        Hud.Banner("天罡战氅 · 罡风护主", $"寨墙告急！全场官军被震慑 {e.Radius:0.#} 秒并获护盾", Pal.Hex("2D88C8"), "eq_cloak", true);
+                        fx.Ring(new Vector2(0, -4.5f), 9f, Pal.Hex("6AD8FF"), 0.8f);
+                        fx.ScreenFlash(Pal.Hex("A8E6FF").A(0.28f), 0.35f);
                         fx.Shake(0.12f, 0.3f);
                         Sfx.Play(Snd.Drum, 0.9f);
+                        break;
+                    case Ev.CastleMech:
+                        OnCastleMech(e, p);
+                        break;
+                    case Ev.LordAvatar:
+                        OnLordAvatar(e, p);
                         break;
                     case Ev.WaveStart:
                         Hud.OnWave(e.Value);
@@ -830,15 +848,16 @@ namespace Liangshan
                 }
                 case ShotKind.Slash:
                 {
-                    // 主公剑气切过敌军：高于剑气层级(9622..9632)绽放横向白炽镜头十字闪 + 绯红弯月斩痕 + 受击顿帧染红后仰击退
+                    // 主公剑气切过敌军：根据武器幻化展示青锋/玄冰/赤焰/紫电元素闪光
                     var body = p + new Vector2(0, 0.48f);
                     var fly = body - Layout.LordOrigin.ToV();
                     fly = fly.sqrMagnitude < 1e-4f ? Vector2.up : fly.normalized;
+                    Color skinTint = e.Value == 1 ? Pal.Hex("6AD4FF") : e.Value == 2 ? Pal.Hex("FF6B3A") : e.Value == 3 ? Pal.Hex("C682FF") : WorldFx.QiIce;
                     fx.CrimsonCrescent(body, fly, e.Crit);
                     fx.SlashHitFlare(body, e.Crit);
-                    fx.Ring(body, e.Crit ? 0.85f : 0.66f, WorldFx.QiIce.A(0.86f), 0.24f, 9622);
-                    fx.Flash(body, e.Crit ? 1.75f : 1.30f, WorldFx.QiCyan.A(0.58f), 0.18f, 9620);
-                    fx.SparkStreaks(body + fly * 0.18f, e.Crit ? 9 : 6, 0.44f, 5.6f, WorldFx.QiIce, 0.26f, 9628, 3f, fly, 46f);
+                    fx.Ring(body, e.Crit ? 0.85f : 0.66f, skinTint.A(0.88f), 0.24f, 9622);
+                    fx.Flash(body, e.Crit ? 1.75f : 1.30f, skinTint.A(0.58f), 0.18f, 9620);
+                    fx.SparkStreaks(body + fly * 0.18f, e.Crit ? 9 : 6, 0.44f, 5.6f, skinTint, 0.26f, 9628, 3f, fly, 46f);
                     bool jolted = false;
                     if (e.EnemyId > 0)
                     {
@@ -1468,15 +1487,97 @@ namespace Liangshan
                 Leader.localRotation = Quaternion.Euler(0, 0, rot);
                 Leader.localScale = baseScale * sc;
             }, () => { if (Leader != null) { Leader.localRotation = Quaternion.identity; Leader.localScale = baseScale; } });
-            fx.Flash(lp + new Vector2(0, 0.6f), 3.6f, Pal.Gold.A(0.6f), 0.35f);
-            fx.Rise(Art.Img("fx_pillar"), lp + new Vector2(0, -0.3f), 2.6f, 0.6f, Pal.Hex("FFD27A"), 9050, true, 0.3f);
-            fx.Sparks(Art.Img("fx_star"), lp + new Vector2(0, 0.8f), 8, 0.3f, 3f, Pal.Gold, 0.6f, 9700, 3f, true);
+            Color skinCol = e.EnemyId == 1 ? Pal.Hex("6AD4FF") : e.EnemyId == 2 ? Pal.Hex("FF6E3A") : e.EnemyId == 3 ? Pal.Hex("C07CFF") : Pal.Gold;
+            fx.Flash(lp + new Vector2(0, 0.6f), 3.6f, skinCol.A(0.6f), 0.35f);
+            fx.Rise(Art.Img("fx_pillar"), lp + new Vector2(0, -0.3f), 2.6f, 0.6f, skinCol, 9050, true, 0.3f);
+            fx.Sparks(Art.Img("fx_star"), lp + new Vector2(0, 0.8f), 8, 0.3f, 3f, skinCol, 0.6f, 9700, 3f, true);
             fx.SwordWave(origin, aim);
-            fx.ScreenFlash(Pal.Hex("FFE2A0").A(0.16f), 0.26f);
-            fx.Say(lp + new Vector2(0, 2.1f), Defs.LordSkillName, WorldFx.Tx.Skill, Pal.Hex("FFC63A"), 1.15f);
+            fx.ScreenFlash(skinCol.A(0.16f), 0.26f);
+            string title = e.EnemyId > 0 && e.EnemyId < Meta.WeaponSkinCount
+                ? $"{Defs.LordSkillName} · {Meta.WeaponSkins[e.EnemyId].Name}"
+                : Defs.LordSkillName;
+            fx.Say(lp + new Vector2(0, 2.1f), title, WorldFx.Tx.Skill, skinCol, 1.15f);
             Sfx.Play(Snd.LordSlash, 0.92f);
             Sfx.Play(Snd.Wave, 0.45f, 1.05f);
             Hud.OnLordSkill();
+        }
+
+        /// <summary>梁山城防 6 大机关战场演出。</summary>
+        void OnCastleMech(BattleEvent e, Vector2 p)
+        {
+            var fx = WorldFx.I;
+            int mid = e.Slot;
+            if (mid < 0 || mid >= Meta.MechCount) return;
+            var def = Meta.CastleMechs[mid];
+            var col = Pal.Hex(def.TintHex);
+            switch (mid)
+            {
+                case Meta.MechFlag:
+                    Hud.Banner("城防 · 杏黄大旗", $"全军攻速与暴击暴涨 8 秒{(e.Value >= 5 ? " · 大招冷却-3s" : "")}", col, def.Icon, false);
+                    fx.Ring(new Vector2(0, Layout.WallRowY + 0.5f), 8.5f, col, 0.7f);
+                    fx.ScreenFlash(col.A(0.22f), 0.3f);
+                    Sfx.Play(Snd.Drum, 0.88f);
+                    break;
+                case Meta.MechCannon:
+                    Hud.Banner("城防 · 轰天雷炮", $"凌振火炮齐射 {6 + e.Value / 2} 轮并引燃敌军", col, def.Icon, false);
+                    fx.ScreenFlash(col.A(0.18f), 0.25f);
+                    Sfx.Play(Snd.Bomb, 0.85f);
+                    break;
+                case Meta.MechTrap:
+                    fx.GroundWave(p, Mathf.Max(2.5f, e.Radius), col, 0.55f, 159, 0.45f);
+                    fx.Ring(p, 4.2f, col, 0.45f);
+                    fx.Say(p + new Vector2(0, 0.8f), "拒马震荡!", WorldFx.Tx.Skill, col, 0.95f);
+                    fx.Shake(0.08f, 0.16f);
+                    Sfx.Play(Snd.WallHit, 0.65f, 0.92f);
+                    break;
+                case Meta.MechShield:
+                    if (e.Radius > 0.5f)
+                    {
+                        Hud.Banner("城防 · 连环铁壁盾", "触发 3 秒无敌并将所受攻击转为寨墙回血！", col, def.Icon, true);
+                        fx.Ring(new Vector2(0, Layout.WallRowY), 7.5f, col, 0.7f);
+                        Sfx.Play(Snd.Drum, 0.8f);
+                    }
+                    else
+                    {
+                        fx.Ring(p, 1.4f, col, 0.25f);
+                        fx.Say(p + new Vector2(0, 0.5f), "铁壁格挡!", WorldFx.Tx.Skill, col, 0.85f);
+                    }
+                    break;
+                case Meta.MechDrum:
+                    fx.Ring(p, 2.8f, col, 0.4f);
+                    fx.Say(p + new Vector2(0, 0.9f), "聚义战鼓 +15%伤!", WorldFx.Tx.Skill, col, 0.92f);
+                    Sfx.Play(Snd.Drum, 0.65f);
+                    break;
+                case Meta.MechHook:
+                    Hud.Banner("城防 · 吸星钩锁阵", "强行聚拢城前官军并破除护盾！", col, def.Icon, false);
+                    fx.Ring(p, 4.8f, col, 0.55f);
+                    fx.Flash(p, 3.2f, col.A(0.6f), 0.35f);
+                    fx.Shake(0.10f, 0.2f);
+                    Sfx.Play(Snd.Wave, 0.8f, 0.85f);
+                    break;
+            }
+        }
+
+        void OnLordAvatar(BattleEvent e, Vector2 p)
+        {
+            if (e.Slot <= 0 || e.Slot >= Meta.LordSkinCount) return;
+            var fx = WorldFx.I;
+            var d = Meta.LordSkins[e.Slot];
+            var col = Pal.Hex(d.TintHex);
+            string stackDesc = e.Slot == 1
+                ? $"前排冰封！本局全军终伤 +{e.Value * 4}%（{e.Value}/5层）"
+                : e.Slot == 2
+                    ? $"烈焰焚营！本局全军攻速 +{e.Value * 3}%（{e.Value}/5层）"
+                    : $"星宿破阵击退！本局全军终伤 +{e.Value * 5}%（{e.Value}/5层）";
+            Hud.Banner($"{d.Name} · {d.SkillName}", stackDesc, col, d.Portrait, true);
+            fx.GroundWave(p, 6.2f, col, 0.72f, 159, 0.55f);
+            fx.Ring(p, 8.4f, col, 0.75f);
+            fx.Flash(p, 4.6f, col.A(0.62f), 0.42f);
+            fx.ScreenFlash(col.A(0.24f), 0.34f);
+            fx.Shake(0.14f, 0.28f);
+            if (Leader != null)
+                fx.Ring(Leader.position, 3.2f, col, 0.5f);
+            Sfx.Play(e.Slot == 2 ? Snd.Bomb : Snd.Drum, 0.88f, e.Slot == 3 ? 1.12f : 0.96f);
         }
 
         /// <summary>天书连斩的后续剑气。按战斗时间等，子弹时间里也和伤害对齐。</summary>
