@@ -631,37 +631,57 @@ namespace Liangshan
             var dimImg = _modal.Find("dim")?.GetComponent<Image>();
             if (dimImg != null) Ui.Tap(dimImg, () => CloseModal(), null, false);
 
-            var card = Ui.Panel(c, new Vector2(740, 536), new Vector2(0, 12));
-            Ui.Ribbon(card, "极速战斗", new Vector2(0, 272), 400, Pal.Hex("D68C1E"));
-            var x = Ui.Icon(card, "ui/close", 84, new Vector2(326, 224), "close");
+            var card = Ui.Panel(c, new Vector2(760, 588), new Vector2(0, 12));
+            Ui.Ribbon(card, "极速特权", new Vector2(0, 298), 408, Pal.Hex("D68C1E"));
+            var x = Ui.Icon(card, "ui/close", 82, new Vector2(344, 258), "close");
             Ui.Tap(x, () => CloseModal(), null, false);
 
-            // 顶部核心视觉卡：大徽标 ×2.0 + 1 行标题 + 图形化两步阶梯（零说明段落，0.5 秒直觉看懂）
-            var heroBox = Ui.Box(card, new Vector2(648, 174), new Vector2(0, 108), Pal.Hex("FFF6DC"), Art.Rounded);
-            Ui.Box(heroBox.transform, new Vector2(640, 166), Vector2.zero, Pal.Hex("FDF2D2"), Art.Rounded);
+            // 1. 顶部宋风鎏金深蓝展示台（100% 手绘九宫格 gacha_dock_gold + 精绘 3D 鎏金勋章，零程序平涂色块）
+            var stage = Ui.Rect(card, "speedStage");
+            stage.sizeDelta = new Vector2(668, 214);
+            stage.anchoredPosition = new Vector2(0, 108);
+            Ui.Skin(stage, "gacha_dock_gold", new Vector2(668, 214), Vector2.zero, 0.80f, null, "stageBg").raycastTarget = false;
 
-            var hexRim = Ui.Box(heroBox.transform, new Vector2(130, 130), new Vector2(-214, 0), Pal.Hex("7C3608"), Art.Hex6);
-            Ui.Box(hexRim.transform, new Vector2(118, 118), Vector2.zero, Pal.Hex("D64A22"), Art.Hex6);
-            Ui.Outlined(hexRim.transform, "×2.0", 42, Pal.Hex("FFF8C4"), new Vector2(0, 8), new Vector2(118, 52), Pal.Hex("4E1806"), 2.4f);
-            Ui.Outlined(hexRim.transform, "极速", 21, Color.white, new Vector2(0, -32), new Vector2(96, 30), Pal.Hex("4E1806"), 1.6f);
+            var halo = Ui.Icon(stage, "ui/fx_halo_ring", 206, new Vector2(-204, 0), "halo");
+            halo.color = Pal.Gold.A(0.46f);
+            halo.raycastTarget = false;
+            Ui.Icon(stage, "ic_speed_2x", 150, new Vector2(-204, 0), "medallion").raycastTarget = false;
 
-            Ui.Label(heroBox.transform, nextFullDay ? "全天免费 2× 极速" : "15 分钟 2× 极速",
-                42, Pal.Hex("8A2E0E"), new Vector2(88, 34), new Vector2(424, 56), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Outlined(stage, nextFullDay ? "升级全天 2× 极速" : "开启 15 分钟 2× 极速",
+                41, Pal.Hex("FFE99C"), new Vector2(94, 42), new Vector2(424, 54), Pal.Hex("241206"), 2.2f, TextAnchor.MiddleLeft);
+            Ui.Label(stage, nextFullDay ? "本次看完今日全天免再看" : "今日看满 2 次 · 升级全天免费",
+                23, Pal.Hex("C8D9EA"), new Vector2(94, -8), new Vector2(424, 34), TextAnchor.MiddleLeft, Fonts.Heavy).raycastTarget = false;
 
-            void StepChip(float px, float pw, string text, bool done, bool active)
+            // 手绘金属进度条（bar_bg + bar_gold），安静克制，彻底去掉醒目程序横框
+            const float progW = 308f;
+            var progBg = Ui.Skin(stage, "bar_bg", new Vector2(progW, 20), new Vector2(38, -54), -1f, null, "progBg");
+            progBg.raycastTarget = false;
+            if (watched > 0)
             {
-                Color col = done ? Pal.Hex("2E8C4E") : active ? Pal.Hex("D68C1E") : Pal.Hex("98A3AE");
-                var p = Ui.Box(heroBox.transform, new Vector2(pw, 40), new Vector2(px, -32), col, Art.Pill);
-                Ui.Outlined(p.transform, (done ? "✓ " : "") + text, 21, Color.white, new Vector2(0, 1), new Vector2(pw - 12f, 34), Pal.Hex("1A2430"), 1.5f);
+                float fillW = Mathf.Clamp((progW - 10f) * watched / Meta.SpeedAdDailyCap, 24f, progW - 10f);
+                var progFill = Ui.Skin(progBg.transform, "bar_gold", new Vector2(fillW, 13),
+                    new Vector2(-(progW - 10f) * 0.5f + fillW * 0.5f, 0), -1f, null, "progFill");
+                progFill.raycastTarget = false;
             }
-            StepChip(-34, 176, "第1次 15分", watched >= 1, watched == 0);
-            Ui.Label(heroBox.transform, ">", 28, Pal.Hex("C47A1E"), new Vector2(72, -31), new Vector2(36, 38), TextAnchor.MiddleCenter, Fonts.Heavy);
-            StepChip(186, 186, "第2次 全天", watched >= 2, watched == 1);
+            Ui.Outlined(stage, $"{watched}/{Meta.SpeedAdDailyCap}",
+                23, Pal.Hex("FFD86E"), new Vector2(240, -54), new Vector2(88, 34), Pal.Hex("182432"), 1.6f, TextAnchor.MiddleLeft);
 
-            // 中部平权双选决策行：把主动选择权清晰摆在玩家面前，零暗黑模式
-            Ui.Btn(card, "保持 1×", new Vector2(264, 98), new Vector2(-178, -68), Pal.Hex("8B9BA8"), () => CloseModal(), 34);
+            // 2. 手绘典雅分割线 + 无框通透观影豪礼联动行（不套横框、零推销感）
+            var div = Ui.Box(card, new Vector2(604, 22), new Vector2(0, -18), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
+            div.raycastTarget = false;
 
-            var cta = Ui.Btn(card, nextFullDay ? "解锁全天 2×" : "开启 2×", new Vector2(344, 98), new Vector2(142, -68), Pal.Gold, () =>
+            string shortHint = Meta.AdBoxShortHint(s);
+            string bonusLine = $"同步计入 · {shortHint}";
+            var bonusRow = Ui.Rect(card, "adBonusRow");
+            bonusRow.sizeDelta = new Vector2(560, 40);
+            bonusRow.anchoredPosition = new Vector2(0, -54);
+            float estW = Mathf.Clamp(bonusLine.Length * 18.5f, 180f, 380f);
+            Ui.Icon(bonusRow, "ic_chest_gold", 34, new Vector2(-estW * 0.5f - 14f, 1)).raycastTarget = false;
+            Ui.Label(bonusRow, bonusLine, 24, Pal.Hex("8A4E16"),
+                new Vector2(20f, 0), new Vector2(460, 36), TextAnchor.MiddleCenter, Fonts.Heavy).raycastTarget = false;
+
+            // 3. 唯一主焦全宽金色行动钮（确保高转化主视觉层级）
+            var cta = Ui.Btn(card, nextFullDay ? "解锁今日全天极速" : "开启 15 分钟极速", new Vector2(528, 106), new Vector2(0, -146), Pal.Gold, () =>
             {
                 FakeAd("speed2", () =>
                 {
@@ -676,17 +696,13 @@ namespace Liangshan
                         ? "已升级今日全天 ×2.0 极速！"
                         : "已开启 15 分钟 ×2.0 极速！", 220);
                 });
-            }, 38, "ic_ad", Pal.Hex("542F06"));
+            }, 39, "ic_ad", Pal.Hex("542F06"));
             Tween.Pop(cta, 0.24f, 0.08f);
 
-            // 底部精简观影豪礼进度徽章（超短 8 字，轻提示不抢戏）
-            string shortHint = Meta.AdBoxShortHint(s);
-            var bonusBar = Ui.Box(card, new Vector2(400, 46), new Vector2(0, -184), Pal.Hex("F6EBD0"), Art.Pill, "adBonusStrip");
-            bonusBar.raycastTarget = false;
-            float estW = Mathf.Clamp(shortHint.Length * 22f, 160f, 300f);
-            Ui.Icon(bonusBar.transform, "ic_chest_gold", 32, new Vector2(-estW * 0.5f - 16f, 1)).raycastTarget = false;
-            Ui.Label(bonusBar.transform, shortHint, 23, Pal.Hex("8A4A10"),
-                new Vector2(18f, 0), new Vector2(320, 36), TextAnchor.MiddleCenter, Fonts.Heavy).raycastTarget = false;
+            // 4. 下方克制次级退路（体面清晰、不与主按钮平级争焦）
+            var cancelLbl = Ui.Label(card, "暂不需要，保持 1×", 25, Pal.Hex("7E8C9A"), new Vector2(0, -234), new Vector2(340, 48), TextAnchor.MiddleCenter);
+            cancelLbl.raycastTarget = true;
+            Ui.Tap(cancelLbl, () => CloseModal(), null, false);
 
             Tween.Pop(card, 0.24f);
         }
@@ -3383,41 +3399,36 @@ namespace Liangshan
             // 零暗幕（dimAlpha = 0f）+ 轻量星盘脉动，不盖战场、不用大手挡怪
             _speedSpotRig = GuideVisuals.CreateSpotlight(_speedGuide, speedRect, speedRect.width * 0.5f, 0f, false, true);
 
-            // 紧贴 ×1 按钮右侧的精简决策浮条（零长文、零阻挡，玩家可直接点「开启」直达极速选择，8 秒无操作自然淡出）
+            // 紧贴 ×1 右侧的手绘宋风精简决策浮条（100% 手绘 gacha_dock_gold + 精绘 ic_speed_2x 勋章 + 原生 ui/close）
             bool nextFullDay = Profile.S != null && Profile.S.AdSpeedDayCount + 1 >= Meta.SpeedAdDailyCap;
-            const float pillW = 516f, pillH = 92f;
-            float px = Mathf.Min(speedRect.xMax + 18f + pillW * 0.5f, 540f - pillW * 0.5f - 20f);
+            const float pillW = 486f, pillH = 88f;
+            float px = Mathf.Min(speedRect.xMax + 18f + pillW * 0.5f, 540f - pillW * 0.5f - 24f);
             float py = Mathf.Clamp(speedRect.center.y - 2f, -Ui.Height * 0.5f + 260f, Ui.Height * 0.5f - _st - 180f);
 
             var pill = Ui.Rect(_speedGuide, "speedChoicePill");
             pill.sizeDelta = new Vector2(pillW, pillH);
             pill.anchoredPosition = new Vector2(px, py);
 
-            Ui.Box(pill, new Vector2(pillW + 8, pillH + 8), new Vector2(0, -4), new Color(0.02f, 0.05f, 0.10f, 0.44f), Art.Rounded).raycastTarget = false;
-            Ui.Box(pill, new Vector2(pillW, pillH), Vector2.zero, Pal.Hex("213A54"), Art.Rounded).raycastTarget = false;
-            Ui.Box(pill, new Vector2(pillW - 6, pillH - 6), Vector2.zero, Pal.Hex("DFB04A"), Art.Rounded).raycastTarget = false;
-            Ui.Box(pill, new Vector2(pillW - 12, pillH - 12), Vector2.zero, Pal.Hex("F9F5EB"), Art.Rounded).raycastTarget = false;
+            Ui.Skin(pill, "gacha_dock_gold", new Vector2(pillW, pillH), Vector2.zero, 0.58f, null, "pillBg").raycastTarget = false;
 
-            var miniRim = Ui.Box(pill, new Vector2(64, 64), new Vector2(-206, 0), Pal.Hex("7C3608"), Art.Hex6);
-            miniRim.raycastTarget = false;
-            Ui.Box(miniRim.transform, new Vector2(56, 56), Vector2.zero, Pal.Hex("D64A22"), Art.Hex6).raycastTarget = false;
-            Ui.Outlined(miniRim.transform, "×2", 24, Pal.Hex("FFF8C4"), new Vector2(0, 1), new Vector2(54, 34), Pal.Hex("4E1806"), 1.8f).raycastTarget = false;
+            var miniHalo = Ui.Icon(pill, "ui/fx_halo_ring", 82, new Vector2(-190, 0), "miniHalo");
+            miniHalo.color = Pal.Gold.A(0.42f);
+            miniHalo.raycastTarget = false;
+            Ui.Icon(pill, "ic_speed_2x", 62, new Vector2(-190, 0), "miniMedallion").raycastTarget = false;
 
-            Ui.Label(pill, nextFullDay ? "升级全天 2×" : "2倍极速", 27, Pal.Hex("8A2E0E"),
-                new Vector2(-46, 15), new Vector2(226, 34), TextAnchor.MiddleLeft, Fonts.Heavy).raycastTarget = false;
-            Ui.Label(pill, nextFullDay ? "本次看完今日免再看" : "15分钟 · 2次升全天", 19, Pal.Hex("5A6674"),
-                new Vector2(-46, -15), new Vector2(226, 28), TextAnchor.MiddleLeft, Fonts.Heavy).raycastTarget = false;
+            Ui.Outlined(pill, nextFullDay ? "升全天 2×" : "2× 极速", 27, Pal.Hex("FFE99C"),
+                new Vector2(-42, 15), new Vector2(216, 34), Pal.Hex("162230"), 1.8f, TextAnchor.MiddleLeft);
+            Ui.Label(pill, nextFullDay ? "看 1 次今日全天" : "15分钟 · 2次全天", 19, Pal.Hex("C8D9EA"),
+                new Vector2(-42, -16), new Vector2(216, 26), TextAnchor.MiddleLeft, Fonts.Heavy).raycastTarget = false;
 
-            Ui.Btn(pill, "开启", new Vector2(142, 58), new Vector2(146, 0), Pal.Gold, () =>
+            Ui.Btn(pill, "开启", new Vector2(134, 54), new Vector2(142, 0), Pal.Gold, () =>
             {
                 ClearSpeedGuide();
                 OpenSpeedUnlockModal();
-            }, 26, "ic_ad", Pal.Hex("542F06"));
+            }, 25, "ic_ad", Pal.Hex("542F06"));
 
-            var closeCircle = Ui.Box(pill, new Vector2(36, 36), new Vector2(pillW * 0.5f - 8f, pillH * 0.5f - 6f), Pal.Hex("2B3D50"), Art.Circle, "spClose");
-            closeCircle.raycastTarget = true;
-            Ui.Outlined(closeCircle.transform, "×", 22, Color.white, new Vector2(0, 1), new Vector2(32, 32), Pal.Ink, 1.2f).raycastTarget = false;
-            Ui.Tap(closeCircle, ClearSpeedGuide, closeCircle.rectTransform);
+            var closeBtn = Ui.Icon(pill, "ui/close", 44, new Vector2(pillW * 0.5f - 6f, pillH * 0.5f - 4f), "spClose");
+            Ui.Tap(closeBtn, ClearSpeedGuide, closeBtn.rectTransform);
 
             var cg = _speedGuide.gameObject.AddComponent<CanvasGroup>();
             if (qaMode) cg.alpha = 1f;
