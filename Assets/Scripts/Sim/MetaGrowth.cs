@@ -389,6 +389,20 @@ namespace Liangshan.Sim
             return "今日观影豪礼已全部圆满领取";
         }
 
+        /// <summary>局内极速决策卡专用超短进度标签（≤10字，零阅读负担）。</summary>
+        public static string AdBoxShortHint(SaveData s)
+        {
+            if (s == null) return "";
+            if (AdBoxBadge(s) > 0) return "观影豪礼 · 可领宝箱";
+            int cur = AdWatchToday(s);
+            for (int k = 0; k < AdBoxNeed.Length; k++)
+            {
+                if ((s.AdBox & (1 << k)) != 0) continue;
+                return $"观影豪礼 {cur}/{AdBoxNeed[k]}";
+            }
+            return "观影豪礼 · 今日已满";
+        }
+
         // ---------------- 微信游戏圈（入圈领奖 + 累计链式解锁 + 今日互动日常，全部对齐 wx.getGameClubData 官方可查字段） ----------------
 
         public enum ClubMetric { Join, TotalLikes, TotalComments, DayLikes, DayComments, DayPosts }
