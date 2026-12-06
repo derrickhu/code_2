@@ -122,6 +122,9 @@ namespace Liangshan.Sim
         public int NextTotemId = 1, TotemPity;
         /// <summary>聚义信物已消耗点数、每周半价碎片计数、跳过招募动画、整日2倍速日期、今日无损撤退与广告计数、首次出橙标记。</summary>
         public int CreditSpent, ShardWeek, SkipRecruitAnim, Speed2Day, FreeRetreats, AdStart2Star, AdTakeAll, LegendPulled;
+        /// <summary>纯 IAA 战斗倍速限时+封顶：今日倍速广告已看次数（第 1 次给 15 分钟 2.0x，满 2 次升今日全天）与限时到期 Unix 秒。</summary>
+        public int AdSpeedDayCount;
+        public long SpeedBoostUntil;
         /// <summary>每日广告扩展计数：兽魂免费寻宝、神兵装备箱免费开启、日常挑战加次、生辰纲加次、每日福利加赠日期、插屏展示次数。</summary>
         public int AdTotem, AdGearBox, AdDailyTries, AdEscortTries, AdWelfareDay, AdInterstitial;
         /// <summary>最近一次主线战败的关卡号。援军开局只在这一关还没打过时出现。</summary>
@@ -353,6 +356,8 @@ namespace Liangshan.Sim
             s.AdTotem = s.AdGearBox = s.AdDailyTries = s.AdEscortTries = s.AdInterstitial = 0;
             s.MainDoubleUsed = s.SweepUsed = s.AdSweep = 0;
             s.AdTemper = s.AdMeltDouble = s.AdSmithWash = s.AdSmithCraft = s.AdGearTrial = 0;
+            s.AdSpeedDayCount = 0;
+            s.SpeedBoostUntil = 0;
             EnsureClubDay(s, day);
             Progress(s, Act.Login);
         }
@@ -367,6 +372,54 @@ namespace Liangshan.Sim
         }
 
         public static int StaminaWait(SaveData s, long now) => s.Stamina >= StaminaMax ? 0 : (int)(StaminaSec - (now - s.StaminaAt) % StaminaSec);
+
+        // ---------------- 战斗倍速（纯 IAA：首关免费试玩 1.5x → 第 2 关起回 1x，看 1 次给 15 分钟 2.0x，满 2 次升今日全天） ----------------
+
+        /// <summary>单次观看倍速激励视频授予的极速时长（15 分钟 = 900 秒，期间可自由切换 1x/1.5x/2x）。</summary>
+        public const int SpeedAdWindowSec = 15 * 60;
+        /// <summary>当日观看满 2 次倍速广告即封顶升级「今日全天 2.0x 畅玩」，次日 0 点重置。</summary>
+        public const int SpeedAdDailyCap = 2;
+
+        /// <summary>判断某关卡是否处于第 1 关首局免费试玩 1.5x 阶段（仅尚未通关第 1 关时生效）。</summary>
+        public static bool IsStage1FreeSpeedTrial(SaveData s, LevelDef stage)
+            => s != null && stage != null && stage.Mode == StageMode.Main && stage.No == 1 && s.Cleared == 0;
+
+        /// <summary>当前是否已升级今日全天极速特权。</summary>
+        public static bool IsSpeedFullDay(SaveData s, int today)
+            => s != null && ((today > 0 && s.Speed2Day == today) || s.AdSpeedDayCount >= SpeedAdDailyCap);
+
+        /// <summary>当前极速特权剩余秒数（今日全天返回 int.MaxValue，未激活返回 0）。</summary>
+        public static int SpeedBoostRemainSec(SaveData s, int today, long nowSec)
+        {
+            if (s == null) return 0;
+            if (IsSpeedFullDay(s, today)) return int.MaxValue;
+            long rem = s.SpeedBoostUntil - nowSec;
+            return rem > 0 ? (int)Math.Min(int.MaxValue - 1, rem) : 0;
+        }
+
+        /// <summary>当前是否已激活广告极速特权（15 分钟限时或今日全天）。</summary>
+        public static bool HasSpeedBoost(SaveData s, int today, long nowSec)
+            => SpeedBoostRemainSec(s, today, nowSec) > 0;
+
+        /// <summary>
+        /// 观看一次倍速激励视频后发奖：第 1 次给 15 分钟 2.0x（兼容自由切 1.5x/2.0x），满 2 次直接升级今日全天 2.0x。
+        /// 返回 true 表示本次已升级为今日全天特权。
+        /// </summary>
+        public static bool GrantSpeedBoostAd(SaveData s, int today, long nowSec)
+        {
+            if (s == null) return false;
+            RollDay(s, today);
+            s.AdSpeedDayCount++;
+            if (s.AdSpeedDayCount >= SpeedAdDailyCap)
+            {
+                s.Speed2Day = Math.Max(1, today);
+                s.SpeedBoostUntil = 0;
+                return true;
+            }
+            long baseAt = s.SpeedBoostUntil > nowSec ? s.SpeedBoostUntil : nowSec;
+            s.SpeedBoostUntil = baseAt + SpeedAdWindowSec;
+            return false;
+        }
 
         public static int Have(SaveData s, Cur c)
         {

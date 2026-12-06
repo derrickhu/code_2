@@ -528,7 +528,7 @@ namespace Liangshan
                             Id = "g_stage_next_lv2",
                             Anchor = "home_stage_next",
                             Badge = "变强指引 · 4/4",
-                            Text = "点右箭头切到<color=#C94028>第 2 关</color>，新局已开放倍速！",
+                            Text = "点右箭头切到<color=#C94028>第 2 关</color>，检验花荣的箭雨威力！",
                             Blocking = false,
                             Pad = new Vector2(12, 12)
                         };

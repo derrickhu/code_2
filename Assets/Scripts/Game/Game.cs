@@ -460,13 +460,19 @@ namespace Liangshan
             }
             else
             {
-                // 默认 1.0 倍速；教学完成后开放 1.5 倍速并引导玩家手动切换，一旦切换则记忆偏好
+                // 首关教学免费试玩 1.5x；第 2 关起若未激活倍速特权，一律回到 1.0x（激活 15 分钟/全天特权期间沿用玩家上次自选倍速，默认 2.0x）
                 var s = Profile.S;
                 bool inTut = _battle.Tutorial;
-                bool can15 = !inTut && (s.TutorialDone != 0 || s.Cleared >= 1 || s.Speed15 == 1);
-                bool can2 = !inTut && ((st.Mode == StageMode.Main && st.No <= s.Cleared) || s.Speed2Day == Profile.Today);
-                int pref = PlayerPrefs.GetInt("battle_spd", 0);
-                _battle.Speed = inTut ? 1f : pref >= 2 && can2 ? 2f : pref >= 1 && can15 ? 1.5f : 1f;
+                bool boosted = !inTut && Meta.HasSpeedBoost(s, Profile.Today, Profile.Now);
+                if (!boosted)
+                {
+                    _battle.Speed = 1f;
+                }
+                else
+                {
+                    int pref = PlayerPrefs.GetInt("battle_spd", 2);
+                    _battle.Speed = pref <= 0 ? 1f : pref == 1 ? 1.5f : 2f;
+                }
             }
             _floatLayer.SetAsFirstSibling();
             Sfx.PlayMusic(st.Mode == StageMode.Main && st.IsChapterBoss ? Bgm.Boss : Bgm.Battle);

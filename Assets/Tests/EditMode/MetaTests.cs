@@ -1960,6 +1960,48 @@ namespace Liangshan.Tests
             Assert.IsTrue(Meta.CanUpgradeMech(s, 0), "解锁梁山城防时应可立即打造第1个机关");
         }
 
+        [Test]
+        public void BattleSpeed_PureIaa_Stage1Trial_Timed15Min_And_2ndAdFullDayReset()
+        {
+            var s = Meta.NewSave(10000);
+            int day1 = 340;
+            long t0 = 1700000000L;
+            Meta.RollDay(s, day1);
+
+            // 1) 纯新号第 1 关享受免费 1.5x 试玩；第 2 关起非免费且默认无倍速特权（回到 1.0x）
+            Assert.IsTrue(Meta.IsStage1FreeSpeedTrial(s, Defs.Level(1)), "首局第 1 关应免费试玩 1.5x");
+            Assert.IsFalse(Meta.IsStage1FreeSpeedTrial(s, Defs.Level(2)), "第 2 关起不得免费，须看广告解锁");
+            Assert.IsFalse(Meta.HasSpeedBoost(s, day1, t0), "未看广告前无极速特权，开局回到 1.0x");
+
+            // 通第 1 关后，即使复刷第 1 关也不再属于首关试玩
+            s.Cleared = 1;
+            Assert.IsFalse(Meta.IsStage1FreeSpeedTrial(s, Defs.Level(1)));
+
+            // 2) 第 1 次看倍速激励广告 → 授予 15 分钟（900s）极速特权，尚未封顶全天
+            bool full1 = Meta.GrantSpeedBoostAd(s, day1, t0);
+            Assert.IsFalse(full1, "第 1 次观看应给 15 分钟限时，尚未升级全天");
+            Assert.AreEqual(1, s.AdSpeedDayCount);
+            Assert.IsTrue(Meta.HasSpeedBoost(s, day1, t0 + 10));
+            Assert.AreEqual(Meta.SpeedAdWindowSec - 10, Meta.SpeedBoostRemainSec(s, day1, t0 + 10));
+            Assert.IsFalse(Meta.IsSpeedFullDay(s, day1));
+
+            // 15 分钟到期后自动回落为未激活（1.0x）
+            Assert.IsFalse(Meta.HasSpeedBoost(s, day1, t0 + Meta.SpeedAdWindowSec + 1), "15 分钟到期应回落 1.0x");
+
+            // 3) 当日第 2 次看倍速广告 → 封顶直接升级今日全天 2.0x 极速
+            bool full2 = Meta.GrantSpeedBoostAd(s, day1, t0 + Meta.SpeedAdWindowSec + 60);
+            Assert.IsTrue(full2, "当日看满 2 次应升级今日全天 2.0x");
+            Assert.IsTrue(Meta.IsSpeedFullDay(s, day1));
+            Assert.AreEqual(int.MaxValue, Meta.SpeedBoostRemainSec(s, day1, t0 + 50000));
+
+            // 4) 次日 0 点跨天重置回 1.0x，重新产出黄金首曝
+            int day2 = day1 + 1;
+            Meta.RollDay(s, day2);
+            Assert.AreEqual(0, s.AdSpeedDayCount);
+            Assert.IsFalse(Meta.IsSpeedFullDay(s, day2));
+            Assert.IsFalse(Meta.HasSpeedBoost(s, day2, t0 + 90000), "次日应重置回 1.0x");
+        }
+
         static int SkillRowLevel(Meta.TalentSkill kind)
         {
             switch (kind)

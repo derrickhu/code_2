@@ -15,7 +15,7 @@ namespace Liangshan
         RectTransform _root;
         float _st;
 
-        Text _title, _wave, _timer, _speedText, _coins, _hpText, _leaderText, _lordCd;
+        Text _title, _wave, _timer, _speedText, _speedSub, _coins, _hpText, _leaderText, _lordCd;
         RectTransform _lordBadge;
         Image _lordFill, _lordGlow;
         Text _sumLabel, _sumCost, _enhLabel, _enhCost;
@@ -58,6 +58,7 @@ namespace Liangshan
         bool _guideStep3Logged;
         RectTransform _speedRoot;
         GameObject _speedAdMark;
+        bool _hadSpeedBoost;
         // 局内倍速轻引导（第1关教学结束后指明左侧 ×1 可切 1.5 倍速，非阻挡）
         RectTransform _speedGuide, _speedGuideHand;
         Image _speedGuideRipple;
@@ -263,10 +264,13 @@ namespace Liangshan
             _speedHex = Hex(224, "speed", out var speed);
             _speedRoot = speed;
             _speedText = Ui.Outlined(speed, "×1", 34, Color.white, new Vector2(0, 1), new Vector2(hex, 52), Pal.Hex("0E1A28"), 2.2f);
+            _speedSub = Ui.Outlined(speed, "", 22, Pal.Hex("FFE47A"), new Vector2(0, -62), new Vector2(116, 32), Pal.Hex("0E1A28"), 2f);
+            _speedSub.raycastTarget = false;
             var speedAd = Ui.Icon(speed, "ic_ad", 30, new Vector2(30, -28), "adMark");
             speedAd.raycastTarget = false;
             _speedAdMark = speedAd.gameObject;
             _speedAdMark.SetActive(false);
+            _hadSpeedBoost = Meta.HasSpeedBoost(Profile.S, Profile.Today, Profile.Now);
             Ui.Tap(_speedHex, ToggleSpeed, speed);
             if (_v.Tutorial) speed.gameObject.SetActive(false);
 
@@ -548,7 +552,7 @@ namespace Liangshan
             });
         }
 
-        /// <summary>仅第 1 关局内新手教学期锁 1× 便于操作；教学结束与第 2 关起全部开放开荒倍速（×1.5 免费，×2.0 激励视频全天解锁）。</summary>
+        /// <summary>仅第 1 关教学期锁 1×；教学结束第 1 关免费试玩 1.5×；第 2 关起回 1×，看广告解锁 15 分钟 2.0×（当日看 2 次升全天，可自由切 1×/1.5×/2×）。</summary>
         bool SpeedLocked() => _v.Auto == null && _v.Tutorial;
 
         void ToggleSpeed()
@@ -561,49 +565,127 @@ namespace Liangshan
                 return;
             }
             var s = Profile.S;
-            bool can15 = s.TutorialDone != 0 || s.Cleared >= 1 || s.Speed15 == 1 || _v.Auto != null;
-            if (!can15)
-            {
-                Ui.Toast("完成首关教学后开放倍速", 200);
-                return;
-            }
-            bool can2Free = (B.Stage.Mode == StageMode.Main && B.Stage.No <= s.Cleared) || s.Speed2Day == Profile.Today || _v.Auto != null;
-            if (_v.Speed < 1.2f)
+            bool freeTrial = Meta.IsStage1FreeSpeedTrial(s, B.Stage);
+            bool boosted = Meta.HasSpeedBoost(s, Profile.Today, Profile.Now) || _v.Auto != null;
+
+            // 1) 首关免费试玩阶段：1× ↔ 1.5× 自由切换，零广告护航首通
+            if (freeTrial && !boosted)
             {
                 bool fromSpeedGuide = _speedGuide != null;
-                _v.Speed = 1.5f;
-                PlayerPrefs.SetInt("battle_spd", 1);
-                if (fromSpeedGuide)
+                if (_v.Speed < 1.2f)
                 {
-                    ClearSpeedGuide();
-                    Analytics.GuideStep("battle_g6_speed15_toggled", Profile.S.GuideStage);
-                    Ui.Toast("已切 1.5 倍速！点左侧按钮可随时切换", 220);
-                }
-            }
-            else if (_v.Speed < 1.8f)
-            {
-                if (can2Free)
-                {
-                    _v.Speed = 2f;
-                    PlayerPrefs.SetInt("battle_spd", 2);
+                    _v.Speed = 1.5f;
+                    if (fromSpeedGuide)
+                    {
+                        ClearSpeedGuide();
+                        Analytics.GuideStep("battle_g6_speed15_toggled", Profile.S.GuideStage);
+                        Ui.Toast("首关免费 1.5 倍速已开启！畅快清场", 220);
+                    }
                 }
                 else
                 {
-                    FakeAd("speed2", () =>
-                    {
-                        s.Speed2Day = Profile.Today;
-                        Profile.Save();
-                        _v.Speed = 2f;
-                        PlayerPrefs.SetInt("battle_spd", 2);
-                        Ui.Toast("今日全天已解锁 ×2.0 开荒极速！", 220);
-                    });
+                    _v.Speed = 1f;
                 }
+                return;
+            }
+
+            // 2) 第 2 关起未激活极速特权：弹出「极速战斗特权」确认卡，看 1 次视频即升 2.0×（15 分钟），当日第 2 次升今日全天
+            if (!boosted)
+            {
+                if (_speedGuide != null) ClearSpeedGuide();
+                OpenSpeedUnlockModal();
+                return;
+            }
+
+            // 3) 极速特权生效期：自由循环切换 1.0× → 1.5× → 2.0× → 1.0×，兼顾手速偏好并记住选择
+            if (_v.Speed < 1.2f)
+            {
+                _v.Speed = 1.5f;
+                PlayerPrefs.SetInt("battle_spd", 1);
+            }
+            else if (_v.Speed < 1.8f)
+            {
+                _v.Speed = 2f;
+                PlayerPrefs.SetInt("battle_spd", 2);
             }
             else
             {
                 _v.Speed = 1f;
                 PlayerPrefs.SetInt("battle_spd", 0);
             }
+        }
+
+        void OpenSpeedUnlockModal()
+        {
+            if (Blocking) return;
+            var s = Profile.S;
+            Meta.RollDay(s, Profile.Today);
+            int watched = Mathf.Clamp(s.AdSpeedDayCount, 0, Meta.SpeedAdDailyCap);
+            bool nextFullDay = watched + 1 >= Meta.SpeedAdDailyCap;
+
+            var c = OpenModal("speed_unlock", 0.72f);
+            var dimImg = _modal.Find("dim")?.GetComponent<Image>();
+            if (dimImg != null) Ui.Tap(dimImg, () => CloseModal(), null, false);
+
+            var card = Ui.Panel(c, new Vector2(820, 680), new Vector2(0, 20));
+            Ui.Ribbon(card, "极速战斗", new Vector2(0, 344), 440, Pal.Hex("D68C1E"));
+            var x = Ui.Icon(card, "ui/close", 88, new Vector2(362, 294), "close");
+            Ui.Tap(x, () => CloseModal(), null, false);
+
+            // 顶部核心卖点卡（大字 ×2.0 徽标 + 清晰自由切档承诺）
+            var heroBox = Ui.Box(card, new Vector2(720, 208), new Vector2(0, 128), Pal.Hex("FFF6DC"), Art.Rounded);
+            Ui.Box(heroBox.transform, new Vector2(712, 200), Vector2.zero, Pal.Hex("FDF2D2"), Art.Rounded);
+            var hexRim = Ui.Box(heroBox.transform, new Vector2(142, 142), new Vector2(-236, 0), Pal.Hex("7C3608"), Art.Hex6);
+            Ui.Box(hexRim.transform, new Vector2(130, 130), Vector2.zero, Pal.Hex("D64A22"), Art.Hex6);
+            Ui.Outlined(hexRim.transform, "×2.0", 42, Pal.Hex("FFF8C4"), new Vector2(0, 8), new Vector2(128, 54), Pal.Hex("4E1806"), 2.4f);
+            Ui.Outlined(hexRim.transform, "极速", 22, Color.white, new Vector2(0, -34), new Vector2(100, 32), Pal.Hex("4E1806"), 1.6f);
+
+            Ui.Label(heroBox.transform, nextFullDay ? "升级今日全天 ×2.0 极速" : "开启 15 分钟 ×2.0 极速",
+                38, Pal.Hex("8A2E0E"), new Vector2(96, 46), new Vector2(468, 54), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(heroBox.transform, "· 生效期间可自由切 1× / 1.5× / 2×",
+                27, Pal.Hex("3B4A5A"), new Vector2(96, -8), new Vector2(468, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(heroBox.transform, "· 选卡/抽奖自动暂停，畅快不手忙脚乱",
+                25, Pal.Hex("64707C"), new Vector2(96, -48), new Vector2(468, 38), TextAnchor.MiddleLeft);
+
+            // 当日阶梯进度（第 1 次 15 分钟 → 第 2 次升今日全天）
+            var progBg = Ui.Box(card, new Vector2(720, 108), new Vector2(0, -52), Pal.Hex("EFE6D2"), Art.RoundedSmall);
+            Ui.Label(progBg.transform, $"今日极速进度  {watched}/{Meta.SpeedAdDailyCap}",
+                26, Pal.Hex("5B4A34"), new Vector2(-206, 26), new Vector2(260, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(progBg.transform, nextFullDay ? "本次看完直接升级全天！" : "看满 2 次今日全天免再看",
+                24, Pal.Hex("B85814"), new Vector2(166, 26), new Vector2(340, 36), TextAnchor.MiddleRight, Fonts.Heavy);
+
+            void StepPill(float px, string text, bool done, bool highlight)
+            {
+                Color col = done ? Pal.Hex("2E8C4E") : highlight ? Pal.Hex("D68C1E") : Pal.Hex("98A2AC");
+                var p = Ui.Box(progBg.transform, new Vector2(316, 44), new Vector2(px, -22), col, Art.Pill);
+                Ui.Outlined(p.transform, (done ? "✓ " : "") + text, 23, Color.white, new Vector2(0, 1), new Vector2(304, 38), Pal.Hex("1A2430"), 1.6f);
+            }
+            StepPill(-174, "第 1 次 · 15 分钟 ×2.0", watched >= 1, watched == 0);
+            StepPill(174, "第 2 次 · 今日全天 ×2.0", watched >= 2, watched == 1);
+
+            // 主行动金钮（带广告图标）
+            var cta = Ui.Btn(card, nextFullDay ? "升级今日全天极速" : "开启 15 分钟极速", new Vector2(540, 114), new Vector2(0, -190), Pal.Gold, () =>
+            {
+                FakeAd("speed2", () =>
+                {
+                    bool fullDay = Meta.GrantSpeedBoostAd(Profile.S, Profile.Today, Profile.Now);
+                    Profile.Save();
+                    _hadSpeedBoost = true;
+                    _v.Speed = 2f;
+                    PlayerPrefs.SetInt("battle_spd", 2);
+                    CloseModal();
+                    Sfx.Play(Snd.Unlock, 0.85f);
+                    Ui.Toast(fullDay
+                        ? "恭喜升级！今日全天畅享 ×2.0 极速（可自由切 1.5×/2×）"
+                        : "已开启 15 分钟 ×2.0 极速！再看 1 次升级今日全天", 220);
+                });
+            }, 40, "ic_ad", Pal.Hex("542F06"));
+            Tween.Pop(cta, 0.24f, 0.08f);
+
+            var cancelLbl = Ui.Label(card, "暂不需要，保持 1×", 27, Pal.Hex("74808C"), new Vector2(0, -284), new Vector2(360, 46), TextAnchor.MiddleCenter);
+            cancelLbl.raycastTarget = true;
+            Ui.Tap(cancelLbl, () => CloseModal(), null, false);
+            Tween.Pop(card, 0.24f);
         }
 
         // ---------------- 每帧 ----------------
@@ -616,17 +698,43 @@ namespace Liangshan
             _wave.text = $"波次：{Mathf.Max(1, B.Wave)}/{B.Stage.Waves}";
             int sec = Mathf.FloorToInt(B.Time);
             _timer.text = $"{sec / 60}:{sec % 60:00}";
-            if (SpeedLocked() && _v.Speed > 1.01f) _v.Speed = 1f;
+            var sv = Profile.S;
+            bool spdLocked = SpeedLocked();
+            bool freeTrial = Meta.IsStage1FreeSpeedTrial(sv, B.Stage);
+            int remSec = Meta.SpeedBoostRemainSec(sv, Profile.Today, Profile.Now);
+            bool boosted = remSec > 0 || _v.Auto != null;
+            if (spdLocked && _v.Speed > 1.01f) _v.Speed = 1f;
+            else if (!spdLocked && !freeTrial && !boosted && _v.Speed > 1.01f)
+            {
+                _v.Speed = 1f;
+                if (_hadSpeedBoost)
+                {
+                    _hadSpeedBoost = false;
+                    Ui.Toast("15 分钟极速已到期，点左侧 ×1 再看 1 次升级今日全天！", 220);
+                }
+            }
+            else if (boosted) _hadSpeedBoost = true;
+
             bool fast2 = _v.Speed > 1.75f;
             bool fast = _v.Speed > 1.01f;
             _speedText.text = fast2 ? "×2" : fast ? "×1.5" : "×1";
             _speedHex.color = fast2 ? Pal.Hex("C84828") : fast ? Pal.Hex("D88424") : Pal.Hex("162638").A(0.86f);
             if (_speedAdMark != null)
+                _speedAdMark.SetActive(!spdLocked && !freeTrial && !boosted);
+            if (_speedSub != null)
             {
-                var sv = Profile.S;
-                bool can15 = sv.TutorialDone != 0 || sv.Cleared >= 1 || sv.Speed15 == 1 || _v.Auto != null;
-                bool can2Free = (B.Stage.Mode == StageMode.Main && B.Stage.No <= sv.Cleared) || sv.Speed2Day == Profile.Today || _v.Auto != null;
-                _speedAdMark.SetActive(!SpeedLocked() && can15 && fast && !fast2 && !can2Free);
+                if (spdLocked) _speedSub.text = "";
+                else if (freeTrial && !boosted) { _speedSub.text = "试玩"; _speedSub.color = Pal.Hex("98FFB4"); }
+                else if (boosted)
+                {
+                    if (remSec == int.MaxValue || _v.Auto != null) { _speedSub.text = "全天"; _speedSub.color = Pal.Hex("98FFB4"); }
+                    else { _speedSub.text = $"{remSec / 60}:{remSec % 60:00}"; _speedSub.color = Pal.Hex("FFE47A"); }
+                }
+                else
+                {
+                    _speedSub.text = sv.AdSpeedDayCount >= 1 ? "升全天" : "2×加速";
+                    _speedSub.color = Pal.Hex("FFE47A");
+                }
             }
             if (_statsOpen && _stats != null)
             {
@@ -3034,7 +3142,7 @@ namespace Liangshan
                 // 教学收尾后等倍速按钮弹入完成（0.32s），再以非阻挡聚光引导指明左侧「×1」倍速按钮（默认 1.0x，点一下切 1.5x）
                 _coachCd = 5.5f;
                 _coachIdleT = 0f;
-                if (_v.Auto == null && _v.Speed < 1.15f && PlayerPrefs.GetInt("battle_spd", 0) == 0 && _speedRoot != null && !_speedGuideShown)
+                if (_v.Auto == null && _v.Speed < 1.15f && Meta.IsStage1FreeSpeedTrial(Profile.S, B.Stage) && _speedRoot != null && !_speedGuideShown)
                 {
                     Tween.Run(_root, 0.32f, _ => { }, () =>
                     {
@@ -3222,8 +3330,8 @@ namespace Liangshan
             _speedGuideHand.pivot = new Vector2(0.13f, 0.93f);
 
             float tipY = Mathf.Clamp(speedRect.yMin - 134f, -Ui.Height * 0.5f + 260f, Ui.Height * 0.5f - _st - 340f);
-            BuildGuideScrollCard(_speedGuide, "实用技巧 · 战斗倍速",
-                "战斗可随时提速！点左侧 <color=#C94028>×1</color> 切 <color=#C94028>1.5 倍速</color>，默认 1 倍速随心切换！",
+            BuildGuideScrollCard(_speedGuide, "首关试玩 · 战斗倍速",
+                "首关免费试玩加速！点左侧 <color=#C94028>×1</color> 体验 <color=#C94028>1.5 倍速</color>，爽快清场！",
                 new Vector2(24f, tipY), true, true, ClearSpeedGuide, true);
 
             var cg = _speedGuide.gameObject.AddComponent<CanvasGroup>();
