@@ -50,11 +50,35 @@ namespace Liangshan
         RectTransform _rageTag;
         float _bannerBusy;
         RectTransform _guide;
+        GuideVisuals.SpotlightRig _guideSpotRig;
+        Vector2 _guideSpotCenter;
+        float _guideAnimT;
         int _guideStep = -1;
         int _guideRecShown = -1;
         bool _guideStep3Logged;
         RectTransform _speedRoot;
         GameObject _speedAdMark;
+        // 局内倍速轻引导（第1关教学结束后指明左侧 ×1 可切 1.5 倍速，非阻挡）
+        RectTransform _speedGuide, _speedGuideHand;
+        Image _speedGuideRipple;
+        GuideVisuals.SpotlightRig _speedSpotRig;
+        Vector2 _speedSpotCenter;
+        float _speedGuideT;
+        bool _speedGuideShown;
+        // 前期关卡（1~2关）后台静默动态护航教练（压境/掉血/闲置可操作时轻指引召唤/合成/强化）
+        RectTransform _coachRoot, _coachHand;
+        Image _coachRipple;
+        GuideVisuals.SpotlightRig _coachSpotRig;
+        Vector2 _coachSpotCenter, _coachHandAt;
+        Meta.BattleCoachKind _coachKind;
+        float _coachAnimT, _coachRemain, _coachIdleT, _coachCd = 5f;
+        int _coachShownCount, _coachLastRecruited, _coachLastMerges, _coachLastEnhances;
+        // 第1关胜利结算界面「回山寨变强」聚光引导
+        RectTransform _winGuide, _winHand;
+        Image _winRipple;
+        GuideVisuals.SpotlightRig _winSpotRig;
+        Vector2 _winSpotCenter;
+        float _winGuideT;
         // 梁山城防主动机关按钮状态
         readonly List<(int slotIdx, int mechId, RectTransform rt, Image rim, Image glow, Image fill, Text cdTxt)> _mechBtns = new List<(int, int, RectTransform, Image, Image, Image, Text)>();
 
@@ -108,6 +132,10 @@ namespace Liangshan
         void OnDestroy()
         {
             Gm.Changed -= BuildGm;
+            _guideSpotRig?.Dispose(); _guideSpotRig = null;
+            _speedSpotRig?.Dispose(); _speedSpotRig = null;
+            _coachSpotRig?.Dispose(); _coachSpotRig = null;
+            _winSpotRig?.Dispose(); _winSpotRig = null;
         }
 
         /// <summary>左侧统计下面的小巧调试钮。弹层或详情打开时自动避让隐藏，绝不遮挡任何界面。</summary>
@@ -520,8 +548,8 @@ namespace Liangshan
             });
         }
 
-        /// <summary>主线还没打通过的关不能加速。机器人自检不受限。</summary>
-        bool SpeedLocked() => _v.Auto == null && B.Stage.Mode == StageMode.Main && B.Stage.No > Profile.S.Cleared;
+        /// <summary>仅第 1 关局内新手教学期锁 1× 便于操作；教学结束与第 2 关起全部开放开荒倍速（×1.5 免费，×2.0 激励视频全天解锁）。</summary>
+        bool SpeedLocked() => _v.Auto == null && _v.Tutorial;
 
         void ToggleSpeed()
         {
@@ -529,21 +557,28 @@ namespace Liangshan
             {
                 _v.Speed = 1f;
                 Sfx.Play(Snd.Deny);
-                Ui.Toast("通关本关后才能加速", 220);
+                Ui.Toast("完成当前新手引导后即可加速", 200);
                 return;
             }
             var s = Profile.S;
-            bool can15 = s.Cleared >= 1 || s.Speed15 == 1 || _v.Auto != null;
+            bool can15 = s.TutorialDone != 0 || s.Cleared >= 1 || s.Speed15 == 1 || _v.Auto != null;
             if (!can15)
             {
-                Ui.Toast("通关第 1 关后开放倍速", 200);
+                Ui.Toast("完成首关教学后开放倍速", 200);
                 return;
             }
             bool can2Free = (B.Stage.Mode == StageMode.Main && B.Stage.No <= s.Cleared) || s.Speed2Day == Profile.Today || _v.Auto != null;
             if (_v.Speed < 1.2f)
             {
+                bool fromSpeedGuide = _speedGuide != null;
                 _v.Speed = 1.5f;
                 PlayerPrefs.SetInt("battle_spd", 1);
+                if (fromSpeedGuide)
+                {
+                    ClearSpeedGuide();
+                    Analytics.GuideStep("battle_g6_speed15_toggled", Profile.S.GuideStage);
+                    Ui.Toast("已切 1.5 倍速！点左侧按钮可随时切换", 220);
+                }
             }
             else if (_v.Speed < 1.8f)
             {
@@ -560,7 +595,7 @@ namespace Liangshan
                         Profile.Save();
                         _v.Speed = 2f;
                         PlayerPrefs.SetInt("battle_spd", 2);
-                        Ui.Toast("今日全天已解锁 ×2.0 极速！", 220);
+                        Ui.Toast("今日全天已解锁 ×2.0 开荒极速！", 220);
                     });
                 }
             }
@@ -589,7 +624,7 @@ namespace Liangshan
             if (_speedAdMark != null)
             {
                 var sv = Profile.S;
-                bool can15 = sv.Cleared >= 1 || sv.Speed15 == 1 || _v.Auto != null;
+                bool can15 = sv.TutorialDone != 0 || sv.Cleared >= 1 || sv.Speed15 == 1 || _v.Auto != null;
                 bool can2Free = (B.Stage.Mode == StageMode.Main && B.Stage.No <= sv.Cleared) || sv.Speed2Day == Profile.Today || _v.Auto != null;
                 _speedAdMark.SetActive(!SpeedLocked() && can15 && fast && !fast2 && !can2Free);
             }
@@ -661,6 +696,9 @@ namespace Liangshan
             if (_info && !Blocking) _info.SetAsLastSibling();
             UpdatePhase(dt);
             UpdateGuide();
+            UpdateSpeedGuide(dt);
+            UpdateSilentCoach(dt);
+            UpdateWinGuide(dt);
             if (_gm)
             {
                 bool done = B.Phase == Phase.Victory || B.Phase == Phase.Defeat;
@@ -1521,11 +1559,19 @@ namespace Liangshan
             var m = _modal;
             _modal = null;
             _modalKind = null;
+            var oldWinRig = _winSpotRig;
+            _winSpotRig = null;
+            _winGuide = _winHand = null;
+            _winRipple = null;
             WorldFx.I?.ShowNumbers(true);
-            if (m == null) { after?.Invoke(); return; }
+            if (m == null) { oldWinRig?.Dispose(); after?.Invoke(); return; }
             var g = m.GetComponent<CanvasGroup>();
             g.blocksRaycasts = false;
-            Tween.Fade(g, 1, 0, 0.15f, () => Destroy(m.gameObject));
+            Tween.Fade(g, 1, 0, 0.15f, () =>
+            {
+                if (m) Destroy(m.gameObject);
+                oldWinRig?.Dispose();
+            });
             after?.Invoke();
         }
 
@@ -2560,7 +2606,7 @@ namespace Liangshan
                     });
                 }, 40, "ic_ad");
                 bool guideWinLoop = B.Stage.Mode == StageMode.Main && B.Stage.No == 1 && Profile.S.GuideStage < Meta.GuideLoopDone;
-                var backBtn = Ui.Btn(c, guideWinLoop ? "回寨变强 →" : "返回", new Vector2(340, 124), new Vector2(190, btnY),
+                var backBtn = Ui.Btn(c, guideWinLoop ? "回山寨变强" : "返回", new Vector2(340, 124), new Vector2(190, btnY),
                     guideWinLoop ? Pal.Gold : Pal.Slate, () =>
                 {
                     if (guideWinLoop && Profile.S.GuideStage < Meta.GuideBattleDone)
@@ -2573,12 +2619,12 @@ namespace Liangshan
                     Game.I.ShowHome();
                     if (!doubled && !guideWinLoop) Ads.TryInterstitial("win_return");
                 }, guideWinLoop ? 42 : 46, null, guideWinLoop ? Pal.Hex("542F06") : (Color?)null);
-                if (guideWinLoop)
+                if (guideWinLoop && _v.Auto == null)
                 {
-                    var gGlow = Ui.Box(backBtn, new Vector2(396, 178), Vector2.zero, Pal.Gold.A(0.42f), Art.SoftDot, "guideGlow");
-                    gGlow.raycastTarget = false;
-                    gGlow.transform.SetAsFirstSibling();
-                    Tween.Run(gGlow, 999f, kk => gGlow.color = Pal.Gold.A(0.24f + 0.24f * Mathf.Sin(kk * 999f * 5f)));
+                    Tween.Run(c, 0.62f, _ => { }, () =>
+                    {
+                        if (c && _modal == c && backBtn) ShowVictoryReturnGuide(c, backBtn);
+                    });
                 }
                 if (_v.Auto != null) Tween.Run(c, 3f, k => { }, () => Game.I.OnAutoDone(true));
             }
@@ -2780,6 +2826,8 @@ namespace Liangshan
 
         void ClearBattleGuide()
         {
+            _guideSpotRig?.Dispose();
+            _guideSpotRig = null;
             if (_guide) Destroy(_guide.gameObject);
             _guide = null;
             _hand = null;
@@ -2876,6 +2924,11 @@ namespace Liangshan
                     break;
             }
             TickHand();
+            if (_guideSpotRig != null && _guide != null && _guide.gameObject.activeSelf)
+            {
+                _guideAnimT += Time.unscaledDeltaTime;
+                GuideVisuals.TickRig(_guideSpotRig, _guideAnimT, _guideSpotCenter);
+            }
             UpdateGuideWait();
         }
 
@@ -2969,11 +3022,29 @@ namespace Liangshan
             {
                 _v.Tutorial = false;
                 if (_guideWait) _guideWait.gameObject.SetActive(false);
-                if (_speedRoot) _speedRoot.gameObject.SetActive(true);
+                if (_speedRoot)
+                {
+                    _speedRoot.gameObject.SetActive(true);
+                    Tween.Pop(_speedRoot, 0.25f);
+                }
                 Profile.S.TutorialDone = 1;
                 if (Profile.S.GuideStage < Meta.GuideBattleDone) Profile.S.GuideStage = Meta.GuideBattleDone;
                 Profile.Save();
                 Analytics.GuideStep("battle_guide_done", Profile.S.GuideStage);
+                // 教学收尾后等倍速按钮弹入完成（0.32s），再以非阻挡聚光引导指明左侧「×1」倍速按钮（默认 1.0x，点一下切 1.5x）
+                _coachCd = 5.5f;
+                _coachIdleT = 0f;
+                if (_v.Auto == null && _v.Speed < 1.15f && PlayerPrefs.GetInt("battle_spd", 0) == 0 && _speedRoot != null && !_speedGuideShown)
+                {
+                    Tween.Run(_root, 0.32f, _ => { }, () =>
+                    {
+                        if (_root && _v != null && B != null && B.Phase == Phase.Running && !Blocking
+                            && _v.Speed < 1.15f && _speedRoot != null && !_speedGuideShown)
+                            ShowSpeedGuide();
+                    });
+                }
+                else
+                    Ui.Toast("引导完成！点左侧 ×1 可随时加速战斗", 220);
                 return;
             }
             if (_guideStep == 1 && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot()) ShowGuide();
@@ -3013,6 +3084,8 @@ namespace Liangshan
 
         static Vector2 WorldToBottomUi(Vector3 w) => new Vector2(w.x * 100f, Ui.FromBottom(w.y));
 
+        static Vector2 BottomToCenter(Vector2 bottomPos) => new Vector2(bottomPos.x, bottomPos.y - Ui.Height * 0.5f);
+
         void ShowGuide(bool fadeIn = true)
         {
             ClearBattleGuide();
@@ -3033,26 +3106,12 @@ namespace Liangshan
             {
                 bool sum = _guideStep != 4;
                 var prop = WorldToBottomUi((sum ? _v.Drum : _v.Book).position);
-                Spotlight(new Vector2(prop.x, prop.y - 16), 440, _guideStep == 3 ? 0.38f : 0.62f);
-                // 双层极细流光呼吸光波（告别粗硬大圆圈）
-                var wave1 = BottomRect(_guide, new Vector2(prop.x, prop.y - 16), Vector2.one * 290f, "wave1").gameObject.AddComponent<Image>();
-                wave1.sprite = Art.ThinRing;
-                wave1.color = Pal.Hex("FFF0A8").A(0.72f);
-                wave1.raycastTarget = false;
-                var wave2 = BottomRect(_guide, new Vector2(prop.x, prop.y - 16), Vector2.one * 290f, "wave2").gameObject.AddComponent<Image>();
-                wave2.sprite = Art.ThinRing;
-                wave2.color = Pal.Hex("FFD458").A(0f);
-                wave2.raycastTarget = false;
-                Tween.Run(wave1, 999f, kk =>
-                {
-                    float t = kk * 999f;
-                    float s1 = 0.96f + 0.045f * Mathf.Sin(t * 4.2f);
-                    wave1.rectTransform.localScale = Vector3.one * s1;
-                    wave1.color = Pal.Hex("FFF2B0").A(0.55f + 0.25f * Mathf.Sin(t * 4.2f));
-                    float cyc = Mathf.Repeat(t * 0.72f, 1f);
-                    wave2.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.92f, 1.32f, Tween.OutCubic(cyc));
-                    wave2.color = Pal.Hex("FFE078").A((1f - cyc) * 0.62f);
-                });
+                var center = BottomToCenter(new Vector2(prop.x, prop.y - 16f));
+                _guideSpotCenter = center;
+                _guideAnimT = 0f;
+                var holeRect = new Rect(center.x - 122f, center.y - 122f, 244f, 244f);
+                _guideSpotRig = GuideVisuals.CreateSpotlight(
+                    _guide, holeRect, 122f, _guideStep == 3 ? 0.36f : 0.60f, false, true);
                 Hand(prop + new Vector2(8, -6), false);
                 string badge = _guideStep == 0 ? "战场指引 · 1/5"
                     : _guideStep == 1 ? "战场指引 · 2/5"
@@ -3070,87 +3129,353 @@ namespace Liangshan
             }
             else
             {
-                // G3 顶级商业感拖拽合成引导：
-                // 1) 紧贴石台顶面的纤细发光圆角方框（严格留在石台尺寸内，两格间清爽留白绝不重叠压脸）；
-                // 2) 横跨两格上方的优雅抛物流光燕尾箭轨（5 枚 Chevron 按切线精准旋转 + 流光扫波）；
-                // 3) 4 拍丝滑白手套（起手按压涟漪 → 柔光星尘弧线拖曳 → 落点合星光波 + ★2 预览徽标），无重影穿模！
-                _mergeRingA = BottomRect(_guide, Vector2.zero, new Vector2(130f, 118f), "tileFrameA");
-                var glowA = Ui.Box(_mergeRingA, new Vector2(106f, 92f), Vector2.zero, Pal.Hex("FFE270").A(0.18f), Art.SoftDot, "glowA");
-                glowA.raycastTarget = false;
-                var fa = _mergeRingA.gameObject.AddComponent<Image>();
-                fa.sprite = Art.GuideFrame;
-                fa.type = Image.Type.Sliced;
-                fa.color = Pal.Hex("FFE684").A(0.92f);
-                fa.raycastTarget = false;
-
-                _mergeRingB = BottomRect(_guide, Vector2.zero, new Vector2(130f, 118f), "tileFrameB");
-                var glowB = Ui.Box(_mergeRingB, new Vector2(106f, 92f), Vector2.zero, Pal.Hex("68FFA8").A(0.20f), Art.SoftDot, "glowB");
-                glowB.raycastTarget = false;
-                var fb = _mergeRingB.gameObject.AddComponent<Image>();
-                fb.sprite = Art.GuideFrame;
-                fb.type = Image.Type.Sliced;
-                fb.color = Pal.Hex("7BFFB0").A(0.95f);
-                fb.raycastTarget = false;
-
-                // 起手按压涟漪 & 抵达合星光波（极细发光环）
-                _mergeBurstA = BottomRect(_guide, Vector2.zero, Vector2.one * 124f, "burstA").gameObject.AddComponent<Image>();
-                _mergeBurstA.sprite = Art.ThinRing;
-                _mergeBurstA.color = Pal.Hex("FFE680").A(0f);
-                _mergeBurstA.raycastTarget = false;
-
-                _mergeBurstB = BottomRect(_guide, Vector2.zero, Vector2.one * 136f, "burstB").gameObject.AddComponent<Image>();
-                _mergeBurstB.sprite = Art.ThinRing;
-                _mergeBurstB.color = Pal.Hex("84FFB8").A(0f);
-                _mergeBurstB.raycastTarget = false;
-
-                // 终点石台上方精致「★2」预览微徽标（完全不挡好汉脸部）
-                _mergeBadgeB = BottomRect(_guide, Vector2.zero, new Vector2(68f, 30f), "star2Badge");
-                var bRim = Ui.Box(_mergeBadgeB, new Vector2(68f, 30f), Vector2.zero, Pal.Hex("FFE480"), Art.Pill);
-                bRim.raycastTarget = false;
-                var bIn = Ui.Box(_mergeBadgeB, new Vector2(62f, 24f), Vector2.zero, Pal.Hex("1D6A3B"), Art.Pill);
-                bIn.raycastTarget = false;
-                Ui.Outlined(_mergeBadgeB, "★2", 19, Pal.Hex("FFF9CC"), new Vector2(0, 1), new Vector2(64f, 28f), Pal.Hex("0E321A"), 1.5f).raycastTarget = false;
-
-                // 上方弧形流光燕尾箭轨（5 枚高清 Chevron）
-                _mergeTrack = BottomRect(_guide, Vector2.zero, Vector2.zero, "track");
-                for (int di = 0; di < 5; di++)
-                {
-                    var ch = Ui.Box(_mergeTrack, Vector2.one * (24f + di * 2.5f), Vector2.zero, Pal.Hex("FFF098"), Art.Chevron, "ch" + di);
-                    ch.raycastTarget = false;
-                    _trackDots.Add(ch);
-                }
-
-                // 指尖柔光星辉（替代笨重糊脸拖影）
-                _dragGlow = BottomRect(_guide, Vector2.zero, Vector2.one * 58f, "dragGlow").gameObject.AddComponent<Image>();
-                _dragGlow.sprite = Art.SoftDot;
-                _dragGlow.color = Pal.Hex("FFE888").A(0f);
-                _dragGlow.raycastTarget = false;
-
+                BuildMergeGhostRig(_guide);
                 Hand(Vector2.zero, true);
                 _ghostT = 0;
                 GuideText("战场指引 · 3/5", "按住好汉拖到相同好汉上，<color=#C94028>升星伤害翻倍</color>！", new Vector2(0, Ui.FromBottom(-1.2f)), false);
             }
         }
 
-        /// <summary>全屏压暗，只在 center 处留一个柔边圆洞。</summary>
-        void Spotlight(Vector2 c, float d, float dimAlpha = 0.62f)
+        /// <summary>搭建双石台鎏金描边括弧框 + 抛物线流光箭轨 + ★2 预览徽标（教学 G3 与后台护航共用）。</summary>
+        void BuildMergeGhostRig(RectTransform parent)
         {
-            var dim = new Color(0.02f, 0.03f, 0.05f, dimAlpha);
-            float h = Ui.Height + 400f, r = d * 0.5f;
-            var hole = BottomRect(_guide, c, Vector2.one * d, "hole").gameObject.AddComponent<Image>();
-            hole.sprite = Art.Hole;
-            hole.color = dim;
-            hole.raycastTarget = false;
-            void Block(Vector2 min, Vector2 max)
+            _mergeRingA = BottomRect(parent, Vector2.zero, new Vector2(142f, 128f), "tileFrameA");
+            var glowA = Ui.Box(_mergeRingA, new Vector2(110f, 94f), Vector2.zero, Pal.Hex("FFE270").A(0.20f), Art.SoftDot, "glowA");
+            glowA.raycastTarget = false;
+            var fa = _mergeRingA.gameObject.AddComponent<Image>();
+            fa.sprite = Art.GuideCornerFrame;
+            fa.type = Image.Type.Sliced;
+            fa.color = Color.white;
+            fa.raycastTarget = false;
+
+            _mergeRingB = BottomRect(parent, Vector2.zero, new Vector2(142f, 128f), "tileFrameB");
+            var glowB = Ui.Box(_mergeRingB, new Vector2(110f, 94f), Vector2.zero, Pal.Hex("68FFA8").A(0.24f), Art.SoftDot, "glowB");
+            glowB.raycastTarget = false;
+            var fb = _mergeRingB.gameObject.AddComponent<Image>();
+            fb.sprite = Art.GuideCornerFrame;
+            fb.type = Image.Type.Sliced;
+            fb.color = Pal.Hex("B8FFD8");
+            fb.raycastTarget = false;
+
+            _mergeBurstA = BottomRect(parent, Vector2.zero, Vector2.one * 124f, "burstA").gameObject.AddComponent<Image>();
+            _mergeBurstA.sprite = Art.ThinRing;
+            _mergeBurstA.color = Pal.Hex("FFE680").A(0f);
+            _mergeBurstA.raycastTarget = false;
+
+            _mergeBurstB = BottomRect(parent, Vector2.zero, Vector2.one * 136f, "burstB").gameObject.AddComponent<Image>();
+            _mergeBurstB.sprite = Art.ThinRing;
+            _mergeBurstB.color = Pal.Hex("84FFB8").A(0f);
+            _mergeBurstB.raycastTarget = false;
+
+            _mergeBadgeB = BottomRect(parent, Vector2.zero, new Vector2(68f, 30f), "star2Badge");
+            var bRim = Ui.Box(_mergeBadgeB, new Vector2(68f, 30f), Vector2.zero, Pal.Hex("FFE480"), Art.Pill);
+            bRim.raycastTarget = false;
+            var bIn = Ui.Box(_mergeBadgeB, new Vector2(62f, 24f), Vector2.zero, Pal.Hex("1D6A3B"), Art.Pill);
+            bIn.raycastTarget = false;
+            Ui.Outlined(_mergeBadgeB, "★2", 19, Pal.Hex("FFF9CC"), new Vector2(0, 1), new Vector2(64f, 28f), Pal.Hex("0E321A"), 1.5f).raycastTarget = false;
+
+            _mergeTrack = BottomRect(parent, Vector2.zero, Vector2.zero, "track");
+            _trackDots.Clear();
+            for (int di = 0; di < 5; di++)
             {
-                var img = BottomRect(_guide, (min + max) * 0.5f, max - min, "dim").gameObject.AddComponent<Image>();
-                img.color = dim;
-                img.raycastTarget = false;
+                var ch = Ui.Box(_mergeTrack, Vector2.one * (24f + di * 2.5f), Vector2.zero, Pal.Hex("FFF098"), Art.Chevron, "ch" + di);
+                ch.raycastTarget = false;
+                _trackDots.Add(ch);
             }
-            Block(new Vector2(-1400, -200), new Vector2(c.x - r, h));
-            Block(new Vector2(c.x + r, -200), new Vector2(1400, h));
-            Block(new Vector2(c.x - r, c.y + r), new Vector2(c.x + r, h));
-            Block(new Vector2(c.x - r, -200), new Vector2(c.x + r, c.y - r));
+
+            _dragGlow = BottomRect(parent, Vector2.zero, Vector2.one * 58f, "dragGlow").gameObject.AddComponent<Image>();
+            _dragGlow.sprite = Art.SoftDot;
+            _dragGlow.color = Pal.Hex("FFE888").A(0f);
+            _dragGlow.raycastTarget = false;
+        }
+
+        // ---------------- 局内倍速轻引导（教学结束后指明左侧 ×1 可切换 1.5 倍速） ----------------
+
+        void ShowSpeedGuide()
+        {
+            ClearSpeedGuide();
+            if (_speedRoot == null) return;
+            _speedGuideShown = true;
+            _speedGuideT = 0f;
+
+            Canvas.ForceUpdateCanvases();
+            var speedRect = GuideVisuals.LocalRectOf(_speedRoot, _root, new Vector2(10f, 10f));
+            if (speedRect.width < 60f || speedRect.height < 60f)
+                speedRect = new Rect(speedRect.center.x - 58f, speedRect.center.y - 58f, 116f, 116f);
+            _speedSpotCenter = speedRect.center;
+
+            _speedGuide = Ui.Rect(_root, "speedGuide");
+            _speedGuide.anchorMin = Vector2.zero;
+            _speedGuide.anchorMax = Vector2.one;
+            _speedGuide.offsetMin = _speedGuide.offsetMax = Vector2.zero;
+            _speedGuide.SetAsLastSibling();
+
+            _speedSpotRig = GuideVisuals.CreateSpotlight(_speedGuide, speedRect, speedRect.width * 0.5f, 0.36f, false, true);
+
+            // 白手套从右下方轻点左侧倍速六角钮，绝不贴边裁切
+            Vector2 tapPt = speedRect.center + new Vector2(12f, -10f);
+            _speedGuideRipple = Ui.Box(_speedGuide, new Vector2(138f, 138f), tapPt, Color.white.A(0f), Art.ThinRing, "spRipple");
+            _speedGuideRipple.raycastTarget = false;
+            var hImg = Ui.Icon(_speedGuide, "ic_hand", 118f, tapPt, "spHand");
+            hImg.raycastTarget = false;
+            _speedGuideHand = hImg.rectTransform;
+            _speedGuideHand.pivot = new Vector2(0.13f, 0.93f);
+
+            float tipY = Mathf.Clamp(speedRect.yMin - 134f, -Ui.Height * 0.5f + 260f, Ui.Height * 0.5f - _st - 340f);
+            BuildGuideScrollCard(_speedGuide, "实用技巧 · 战斗倍速",
+                "战斗可随时提速！点左侧 <color=#C94028>×1</color> 切 <color=#C94028>1.5 倍速</color>，默认 1 倍速随心切换！",
+                new Vector2(24f, tipY), true, true, ClearSpeedGuide, true);
+
+            var cg = _speedGuide.gameObject.AddComponent<CanvasGroup>();
+            cg.alpha = 0f;
+            Tween.Fade(cg, 0f, 1f, 0.24f);
+            Analytics.GuideStep("battle_g6_speed_shown", Profile.S.GuideStage);
+        }
+
+        void ClearSpeedGuide()
+        {
+            _speedSpotRig?.Dispose();
+            _speedSpotRig = null;
+            if (_speedGuide) Destroy(_speedGuide.gameObject);
+            _speedGuide = _speedGuideHand = null;
+            _speedGuideRipple = null;
+        }
+
+        void UpdateSpeedGuide(float dt)
+        {
+            if (_speedGuide == null) return;
+            if (Blocking || B.Phase != Phase.Running || _v.Speed > 1.15f)
+            {
+                ClearSpeedGuide();
+                return;
+            }
+            _speedGuideT += dt;
+            if (_speedGuideT >= 9.5f)
+            {
+                ClearSpeedGuide();
+                return;
+            }
+            GuideVisuals.TickRig(_speedSpotRig, _speedGuideT, _speedSpotCenter);
+            TickTapHand(_speedGuideHand, _speedGuideRipple, _speedSpotCenter + new Vector2(12f, -10f), _speedGuideT, false);
+        }
+
+        // ---------------- 后台静默动态护航（第 1~2 关教学后，怪压境/掉血/闲置可操作时轻指引） ----------------
+
+        void ClearCoach()
+        {
+            _coachSpotRig?.Dispose();
+            _coachSpotRig = null;
+            if (_coachRoot) Destroy(_coachRoot.gameObject);
+            _coachRoot = _coachHand = null;
+            _coachRipple = null;
+            if (_coachKind == Meta.BattleCoachKind.Merge && _guide == null)
+            {
+                _hand = null;
+                _handRipple = null;
+                _mergeRingA = _mergeRingB = _mergeTrack = _mergeBadgeB = null;
+                _mergeBurstA = _mergeBurstB = _dragGlow = null;
+                _trackDots.Clear();
+            }
+            _coachKind = Meta.BattleCoachKind.None;
+            _coachRemain = 0f;
+        }
+
+        void ShowCoach(Meta.BattleCoachKind kind, bool struggling)
+        {
+            ClearCoach();
+            _coachKind = kind;
+            _coachAnimT = 0f;
+            _coachRemain = 6.5f;
+            _coachShownCount++;
+
+            _coachRoot = Ui.Rect(_root, "battleCoach");
+            _coachRoot.anchorMin = Vector2.zero;
+            _coachRoot.anchorMax = Vector2.one;
+            _coachRoot.offsetMin = _coachRoot.offsetMax = Vector2.zero;
+            var cg = _coachRoot.gameObject.AddComponent<CanvasGroup>();
+            cg.blocksRaycasts = false;
+            cg.alpha = 0f;
+            Tween.Fade(cg, 0f, 1f, 0.24f);
+
+            if (kind == Meta.BattleCoachKind.Merge)
+            {
+                BuildMergeGhostRig(_coachRoot);
+                _handRipple = Ui.Box(_coachRoot, new Vector2(156, 156), Vector2.zero, Color.white.A(0), Art.ThinRing, "ripple");
+                _handRipple.rectTransform.anchorMin = _handRipple.rectTransform.anchorMax = new Vector2(0.5f, 0);
+                _handRipple.raycastTarget = false;
+                var img = Ui.Icon(_coachRoot, "ic_hand", 112, Vector2.zero, "hand");
+                img.raycastTarget = false;
+                _hand = img.rectTransform;
+                _hand.anchorMin = _hand.anchorMax = new Vector2(0.5f, 0);
+                _hand.pivot = new Vector2(0.13f, 0.93f);
+                _handDrag = true;
+                _ghostT = 0f;
+
+                string tip = struggling
+                    ? "官军压近！拖动<color=#C94028>同名好汉合成升星</color>，火力翻倍守住寨墙！"
+                    : "场上可升星！按住<color=#C94028>同名好汉拖到一起</color>，伤害整整翻倍！";
+                BuildGuideScrollCard(_coachRoot, struggling ? "战局护航 · 紧急升星" : "变强提示 · 合成升星",
+                    tip, BottomToCenter(new Vector2(0f, Ui.FromBottom(-1.15f))), false, true, null, true);
+                MoveMergeGhost();
+            }
+            else
+            {
+                bool isSum = kind == Meta.BattleCoachKind.Summon;
+                var prop = WorldToBottomUi((isSum ? _v.Drum : _v.Book).position);
+                var center = BottomToCenter(new Vector2(prop.x, prop.y - 16f));
+                _coachSpotCenter = center;
+                var holeRect = new Rect(center.x - 118f, center.y - 118f, 236f, 236f);
+                // 零压暗纯净鎏金星盘准星，不干扰实时战斗视线
+                _coachSpotRig = GuideVisuals.CreateSpotlight(_coachRoot, holeRect, 118f, 0f, false, true);
+
+                _coachHandAt = center + new Vector2(10f, -8f);
+                _coachRipple = Ui.Box(_coachRoot, new Vector2(142f, 142f), _coachHandAt, Color.white.A(0f), Art.ThinRing, "cRipple");
+                _coachRipple.raycastTarget = false;
+                var hImg = Ui.Icon(_coachRoot, "ic_hand", 122f, _coachHandAt, "cHand");
+                hImg.raycastTarget = false;
+                _coachHand = hImg.rectTransform;
+                _coachHand.pivot = new Vector2(0.13f, 0.93f);
+
+                string badge = isSum
+                    ? (struggling ? "战局护航 · 急召增援" : "战局提示 · 召唤好汉")
+                    : "战局护航 · 书案强化";
+                string tip = isSum
+                    ? (struggling ? "官军攻势凶猛！快擂<color=#C94028>战鼓召唤好汉</color>增援城墙！" : "银两充足！点击<color=#C94028>战鼓召唤好汉</color>，铺满火力更稳！")
+                    : "书案就绪！点击左侧<color=#C94028>书案</color>选强力兵法，全队战力暴涨！";
+                BuildGuideScrollCard(_coachRoot, badge, tip, BottomToCenter(new Vector2(isSum ? 28f : -28f, prop.y + 334f)), !isSum, true, null, true);
+            }
+            Analytics.GuideStep("battle_coach_" + kind.ToString().ToLowerInvariant(), Profile.S.GuideStage);
+        }
+
+        void UpdateSilentCoach(float dt)
+        {
+            if (_v.Tutorial || _v.Auto != null || B.Stage.Mode != StageMode.Main || B.Stage.No > 2)
+            {
+                if (_coachRoot != null) ClearCoach();
+                return;
+            }
+            if (Blocking || _speedGuide != null || B.Phase != Phase.Running)
+            {
+                if (_coachRoot != null) ClearCoach();
+                return;
+            }
+
+            // 监听玩家任意主动操作：立刻清零闲置计时并瞬间收起对应护航提示
+            bool acted = B.Recruited != _coachLastRecruited || _v.MergesDone != _coachLastMerges || B.Enhances != _coachLastEnhances || _v.Dragging;
+            if (acted)
+            {
+                _coachLastRecruited = B.Recruited;
+                _coachLastMerges = _v.MergesDone;
+                _coachLastEnhances = B.Enhances;
+                _coachIdleT = 0f;
+                if (_coachRoot != null)
+                {
+                    ClearCoach();
+                    _coachCd = 9.0f;
+                }
+                return;
+            }
+
+            if (_coachRoot != null)
+            {
+                _coachAnimT += dt;
+                _coachRemain -= dt;
+                bool stillValid = _coachKind == Meta.BattleCoachKind.Enhance
+                    ? (SummonedEnough() && B.SpendableCoins >= B.EnhanceCost && B.Choices == null)
+                    : _coachKind == Meta.BattleCoachKind.Merge
+                        ? _v.FindMergePair(out _, out _)
+                        : (B.HasEmptySlot() && B.SpendableCoins >= B.SummonCost);
+                if (!stillValid || _coachRemain <= 0f)
+                {
+                    ClearCoach();
+                    _coachCd = 9.5f;
+                    return;
+                }
+                if (_coachKind == Meta.BattleCoachKind.Merge)
+                {
+                    MoveMergeGhost();
+                    TickHand();
+                }
+                else
+                {
+                    GuideVisuals.TickRig(_coachSpotRig, _coachAnimT, _coachSpotCenter);
+                    TickTapHand(_coachHand, _coachRipple, _coachHandAt, _coachAnimT, false);
+                }
+                return;
+            }
+
+            _coachIdleT += dt;
+            if (_coachCd > 0f) { _coachCd -= dt; return; }
+            if (_coachShownCount >= 4) return;
+
+            bool hasMerge = _v.FindMergePair(out _, out _);
+            var hint = Meta.PickBattleCoachHint(B, hasMerge, _coachIdleT, out bool struggling);
+            if (hint != Meta.BattleCoachKind.None)
+                ShowCoach(hint, struggling);
+        }
+
+        // ---------------- 第 1 关胜利结算「回山寨变强」聚光引导 ----------------
+
+        void ShowVictoryReturnGuide(RectTransform modal, RectTransform backBtn)
+        {
+            _winSpotRig?.Dispose();
+            _winSpotRig = null;
+            if (_winGuide) Destroy(_winGuide.gameObject);
+
+            Canvas.ForceUpdateCanvases();
+            var btnRect = GuideVisuals.LocalRectOf(backBtn, modal, new Vector2(12f, 10f));
+            _winSpotCenter = btnRect.center;
+            _winGuideT = 0f;
+
+            _winGuide = Ui.Rect(modal, "winGuide");
+            _winGuide.anchorMin = Vector2.zero;
+            _winGuide.anchorMax = Vector2.one;
+            _winGuide.offsetMin = _winGuide.offsetMax = Vector2.zero;
+            _winGuide.SetAsLastSibling();
+            var cg = _winGuide.gameObject.AddComponent<CanvasGroup>();
+            cg.blocksRaycasts = false;
+            cg.alpha = 0f;
+            Tween.Fade(cg, 0f, 1f, 0.28f);
+
+            // 顶级单 Pass 圆角羽化聚光遮罩 + 鎏金描边四角括弧框（非阻挡，不拦双倍军饷）
+            _winSpotRig = GuideVisuals.CreateSpotlight(_winGuide, btnRect, 26f, 0.56f, false, false);
+
+            Vector2 tapPt = btnRect.center + new Vector2(28f, -16f);
+            _winRipple = Ui.Box(_winGuide, new Vector2(146f, 146f), tapPt, Color.white.A(0f), Art.ThinRing, "wRipple");
+            _winRipple.raycastTarget = false;
+            var hImg = Ui.Icon(_winGuide, "ic_hand", 122f, tapPt, "wHand");
+            hImg.raycastTarget = false;
+            _winHand = hImg.rectTransform;
+            _winHand.pivot = new Vector2(0.13f, 0.93f);
+
+            float tipY = Mathf.Clamp(btnRect.yMax + 142f, -Ui.Height * 0.5f + 340f, Ui.Height * 0.5f - _st - 260f);
+            BuildGuideScrollCard(_winGuide, "胜利指引 · 变强启程",
+                "首战大捷！点击<color=#C94028>「回山寨变强」</color>，去招募<color=#8E44AD>史诗猛将花荣</color>助阵！",
+                new Vector2(0f, tipY), false, false, null, true);
+            Analytics.GuideStep("battle_win_return_guide", Profile.S.GuideStage);
+        }
+
+        void UpdateWinGuide(float dt)
+        {
+            if (_winGuide == null || _winSpotRig == null) return;
+            _winGuideT += dt;
+            GuideVisuals.TickRig(_winSpotRig, _winGuideT, _winSpotCenter);
+            TickTapHand(_winHand, _winRipple, _winSpotCenter + new Vector2(28f, -16f), _winGuideT, false);
+        }
+
+        static void TickTapHand(RectTransform hand, Image ripple, Vector2 at, float animT, bool flipLeft)
+        {
+            if (hand == null || ripple == null) return;
+            float dirX = flipLeft ? -1f : 1f;
+            float t = Mathf.Repeat(animT, 1.15f) / 1.15f;
+            float press = t < 0.35f ? Tween.OutCubic(t / 0.35f) : t < 0.6f ? 1f : 1f - Tween.OutCubic((t - 0.6f) / 0.4f);
+            hand.anchoredPosition = at + new Vector2(dirX * 44f, -44f) * (1f - press);
+            float hs = t > 0.35f && t < 0.6f ? 0.88f : 1f;
+            hand.localScale = new Vector3(flipLeft ? -hs : hs, hs, 1f);
+            float rr = t < 0.35f ? 0f : (t - 0.35f) / 0.65f;
+            ripple.rectTransform.anchoredPosition = at;
+            ripple.rectTransform.localScale = Vector3.one * (0.28f + 0.95f * rr);
+            ripple.color = Pal.Hex("FFE98A").A(t < 0.35f ? 0f : (1f - rr) * 0.92f);
         }
 
         /// <summary>白手套：指尖对准 at。drag=true 时由合成引导每帧挪位置，不做点按动画。</summary>
@@ -3190,30 +3515,51 @@ namespace Liangshan
 
         /// <summary>国风宋瓷鎏金卷轴宋江对话框（与局外 GuideCtrl 视觉完全统一）。</summary>
         void GuideText(string badge, string s, Vector2 bottomPos, bool portraitRight, bool popAnim = true)
+            => BuildGuideScrollCard(_guide, badge, s, BottomToCenter(bottomPos), portraitRight, false, null, popAnim);
+
+        void BuildGuideScrollCard(RectTransform parent, string badge, string s, Vector2 centerPos, bool portraitRight, bool softTone, Action onDismiss, bool popAnim)
         {
             const float boxW = 756f, boxH = 160f;
-            var box = BottomRect(_guide, bottomPos, new Vector2(boxW, boxH), "tip");
-            Ui.Box(box, new Vector2(boxW + 10, boxH + 10), new Vector2(0, -6), new Color(0.02f, 0.05f, 0.10f, 0.48f), Art.Rounded);
-            Ui.Box(box, new Vector2(boxW, boxH), Vector2.zero, Pal.Hex("213A54"), Art.Rounded);
-            Ui.Box(box, new Vector2(boxW - 6, boxH - 6), Vector2.zero, Pal.Hex("DFB04A"), Art.Rounded);
-            Ui.Box(box, new Vector2(boxW - 14, boxH - 14), Vector2.zero, Pal.Hex("F9F5EB"), Art.Rounded);
+            var box = Ui.Rect(parent, "tip");
+            box.sizeDelta = new Vector2(boxW, boxH);
+            box.anchoredPosition = centerPos;
+            Ui.Box(box, new Vector2(boxW + 10, boxH + 10), new Vector2(0, -6), new Color(0.02f, 0.05f, 0.10f, 0.48f), Art.Rounded).raycastTarget = false;
+            Ui.Box(box, new Vector2(boxW, boxH), Vector2.zero, Pal.Hex("213A54"), Art.Rounded).raycastTarget = false;
+            Ui.Box(box, new Vector2(boxW - 6, boxH - 6), Vector2.zero, Pal.Hex("DFB04A"), Art.Rounded).raycastTarget = false;
+            Ui.Box(box, new Vector2(boxW - 14, boxH - 14), Vector2.zero, Pal.Hex("F9F5EB"), Art.Rounded).raycastTarget = false;
             var inLine = Ui.Box(box, new Vector2(boxW - 28, boxH - 28), Vector2.zero, Pal.Hex("DFCFA8").A(0.65f), Art.GuideFrame);
             inLine.type = Image.Type.Sliced;
+            inLine.raycastTarget = false;
 
             float side = portraitRight ? 1 : -1;
-            var bgPill = Ui.Box(box, new Vector2(230f, 38f), new Vector2(-side * 116f, boxH * 0.5f - 2f), Pal.Hex("1D344C"), Art.Pill);
-            var inPill = Ui.Box(box, new Vector2(224f, 32f), new Vector2(-side * 116f, boxH * 0.5f - 2f), Pal.Hex("D68C1E"), Art.Pill);
-            Ui.Outlined(inPill.transform, badge, 21, Color.white, new Vector2(0, 1), new Vector2(216f, 32f), Pal.Hex("1B2838"), 1.6f);
+            float badgeX = onDismiss != null ? -side * 34f : -side * 116f;
+            var bgPill = Ui.Box(box, new Vector2(256f, 38f), new Vector2(badgeX, boxH * 0.5f - 2f), Pal.Hex("1D344C"), Art.Pill);
+            bgPill.raycastTarget = false;
+            var inPill = Ui.Box(box, new Vector2(250f, 32f), new Vector2(badgeX, boxH * 0.5f - 2f), softTone ? Pal.Hex("2A8A78") : Pal.Hex("D68C1E"), Art.Pill);
+            inPill.raycastTarget = false;
+            Ui.Outlined(inPill.transform, badge, 21, Color.white, new Vector2(0, 1), new Vector2(242f, 32f), Pal.Hex("1B2838"), 1.6f).raycastTarget = false;
 
             float faceX = side * (boxW * 0.5f - 92f);
-            Ui.Box(box, new Vector2(146f, 146f), new Vector2(faceX, 14f), Pal.Gold.A(0.24f), Art.SoftDot);
+            Ui.Box(box, new Vector2(146f, 146f), new Vector2(faceX, 14f), Pal.Gold.A(0.24f), Art.SoftDot).raycastTarget = false;
             var face = Ui.Icon(box, "lord_songjiang", 172, new Vector2(faceX, 24));
+            face.raycastTarget = false;
             if (portraitRight) face.rectTransform.localScale = new Vector3(-1, 1, 1);
             var tag = Ui.Box(box, new Vector2(102, 34), new Vector2(faceX, -60), Pal.Hex("B83B28"), Art.Pill);
-            Ui.Outlined(tag.transform, "宋江", 22, Color.white, new Vector2(0, 1), new Vector2(96, 32), Pal.Hex("54160E"), 1.6f);
-            var lbl = Ui.Label(box, s, 32, Pal.Hex("1E2D3D"), new Vector2(-side * 76f, -4f), new Vector2(boxW - 220f, 114f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            tag.raycastTarget = false;
+            Ui.Outlined(tag.transform, "宋江", 22, Color.white, new Vector2(0, 1), new Vector2(96, 32), Pal.Hex("54160E"), 1.6f).raycastTarget = false;
+            var lbl = Ui.Label(box, s, 31, Pal.Hex("1E2D3D"), new Vector2(-side * 76f, -4f), new Vector2(boxW - 220f, 114f), TextAnchor.MiddleLeft, Fonts.Heavy);
             lbl.supportRichText = true;
             lbl.lineSpacing = 1.08f;
+            lbl.raycastTarget = false;
+
+            if (onDismiss != null)
+            {
+                float okX = -side * (boxW * 0.5f - 82f);
+                var okBg = Ui.Box(box, new Vector2(126f, 40f), new Vector2(okX, boxH * 0.5f - 2f), Pal.Hex("2B88C4"), Art.Pill, "okBtn");
+                okBg.raycastTarget = true;
+                Ui.Outlined(okBg.transform, "知道了", 21, Color.white, new Vector2(0f, 1f), new Vector2(118f, 34f), Pal.Ink, 1.5f).raycastTarget = false;
+                Ui.Tap(okBg, onDismiss, okBg.rectTransform);
+            }
             if (popAnim) Tween.Pop(box, 0.28f);
         }
 

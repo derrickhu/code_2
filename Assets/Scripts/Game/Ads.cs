@@ -22,8 +22,8 @@ namespace Liangshan
 
         // ==================== 激励视频广告位（共 9 个业务分组） ====================
 
-        /// <summary>1. 战败复活（每局限 1 次：寨墙回半血并震退全场官军）</summary>
-        public const string Revive = "";
+        /// <summary>1. 战败复活（每局限 1 次：寨墙回半血并震退全场官军；独立广告位未注册前先复用结算双倍位止血，杜绝白给假广告）</summary>
+        public const string Revive = SettleDouble;
 
         /// <summary>2. 结算双倍（胜利结算双倍领取 / 二败离开抚恤双倍）</summary>
         public const string SettleDouble = "adunit-d3fa4463a6960c63";
@@ -193,6 +193,8 @@ namespace Liangshan
         static WXRewardedVideoAd _wxAd;
         static Action<bool> _wxClosed;
         static bool _wxBusy;
+        static bool _wxDidLoad;
+        static bool _wxShowRequested;
         static bool _wxDidShow;
         static int _wxGen;
         static bool _onShowHooked;
@@ -210,7 +212,6 @@ namespace Liangshan
             _ = BootAt;
             string unit = AdUnits.RewardedOf(scene);
             string trackUnit = !string.IsNullOrEmpty(unit) ? unit : AdUnits.GroupKeyOf(scene);
-            Analytics.AdRequest(scene, trackUnit, "reward");
 
 #if LIANGSHAN_WX_AD
             // 微信开发者工具播不出激励视频，Show/Load 经常永不回调，按钮会一直停在「广告加载中」。
@@ -218,6 +219,7 @@ namespace Liangshan
             if (Gm.IsDevEnv)
             {
                 if (_wxBusy) { SettleRewarded(_wxGen); DropRewarded(); }
+                Analytics.AdRequest(scene, trackUnit, "reward");
                 ShowFallback(scene, trackUnit, done);
                 return;
             }
@@ -228,11 +230,14 @@ namespace Liangshan
                     Ui.Toast("广告加载中，请稍候", 180);
                     return;
                 }
+                Analytics.AdRequest(scene, trackUnit, "reward");
                 HookWxOnShow();
                 try
                 {
                     DropRewarded();
                     _wxBusy = true;
+                    _wxDidLoad = false;
+                    _wxShowRequested = false;
                     _wxDidShow = false;
                     int gen = ++_wxGen;
 
@@ -276,25 +281,42 @@ namespace Liangshan
                         done?.Invoke();
                     };
 
-                    _wxAd.Show(_ => OnRewardedShown(scene, trackUnit, gen), _ =>
+                    // 消除同帧双请求浪费（AD_DOUBLE_LOAD_WASTE）：
+                    // CreateRewardedVideoAd(multiton:true) 创建即自动发起第 1 次拉取，严禁同帧盲调 Show() 触发失败再 Load()；
+                    // 改为监听 OnLoad 就绪后直接 Show()（1 请求 = 1 曝光）；若个别基础库 1.8s 未触发 OnLoad 再显式兜底 Load() 一次。
+                    _wxAd.OnLoad(_ =>
                     {
-                        if (!_wxBusy || gen != _wxGen || _wxAd == null) return;
-                        _wxAd.Load(
-                            __ =>
-                            {
-                                if (!_wxBusy || gen != _wxGen || _wxAd == null) return;
-                                _wxAd.Show(
-                                    ___ => OnRewardedShown(scene, trackUnit, gen),
-                                    ___ => FailWx(scene, trackUnit, gen, "show_after_load_failed", onFail));
-                            },
-                            err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "load_failed", onFail));
+                        if (!_wxBusy || gen != _wxGen || _wxDidShow || _wxShowRequested || _wxAd == null) return;
+                        _wxDidLoad = true;
+                        _wxShowRequested = true;
+                        _wxAd.Show(
+                            __ => OnRewardedShown(scene, trackUnit, gen),
+                            err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "show_after_onload_failed", onFail));
                     });
+
                     if (Game.I != null)
-                        Tween.Run(Game.I, 8f, _ => { }, () =>
+                    {
+                        Tween.Run(Game.I, 1.8f, _ => { }, () =>
+                        {
+                            if (!_wxBusy || gen != _wxGen || _wxDidLoad || _wxDidShow || _wxShowRequested || _wxAd == null) return;
+                            _wxShowRequested = true;
+                            _wxAd.Load(
+                                __ =>
+                                {
+                                    if (!_wxBusy || gen != _wxGen || _wxAd == null || _wxDidShow) return;
+                                    _wxDidLoad = true;
+                                    _wxAd.Show(
+                                        ___ => OnRewardedShown(scene, trackUnit, gen),
+                                        err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "show_after_load_failed", onFail));
+                                },
+                                err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "load_failed", onFail));
+                        });
+                        Tween.Run(Game.I, 12f, _ => { }, () =>
                         {
                             if (_wxBusy && !_wxDidShow && gen == _wxGen)
                                 FailWx(scene, trackUnit, gen, "timeout", onFail);
                         });
+                    }
                     return;
                 }
                 catch (Exception e)
@@ -305,6 +327,7 @@ namespace Liangshan
                 }
             }
 #endif
+            Analytics.AdRequest(scene, trackUnit, "reward");
             ShowFallback(scene, trackUnit, done);
         }
 
@@ -460,6 +483,8 @@ namespace Liangshan
         {
             if (!_wxBusy || gen != _wxGen) return;
             _wxBusy = false;
+            _wxDidLoad = false;
+            _wxShowRequested = false;
             _wxDidShow = false;
             _wxGen++;
             _wxClosed = null;

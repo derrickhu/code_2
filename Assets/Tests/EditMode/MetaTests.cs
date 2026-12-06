@@ -1751,27 +1751,43 @@ namespace Liangshan.Tests
             Meta.SyncGuideProgress(s);
             Assert.AreEqual(Meta.GuideLineupDone, s.GuideStage);
 
-            // 3) 升级花荣 1→2 级
+            // 3) 升级花荣 1→2 级后直接跃迁至 GuideTotemDone（精简为 4 步核心闭环，强化与图腾拆为通第 2 关后非阻挡软引导）
             Assert.IsTrue(Meta.CanLevel(s, Meta.GuideFirstHero), "首抽后应能直接升级花荣不缺料");
             Assert.IsTrue(Meta.LevelUp(s, Meta.GuideFirstHero));
             Meta.SyncGuideProgress(s);
-            Assert.AreEqual(Meta.GuideHeroUpDone, s.GuideStage);
+            Assert.AreEqual(Meta.GuideTotemDone, s.GuideStage, "花荣升 2 级后应直接进入回出征打第 2 关阶段");
 
-            // 4) 强化龙泉剑 0→1 级
-            Assert.IsTrue(Meta.CanForge(s, 0), "首通精铁应足够直接强化龙泉剑");
-            Assert.IsTrue(Meta.Forge(s, 0));
+            int pwAfterCore = Meta.TeamPower(s);
+            Assert.Greater(pwAfterCore, pwAfterLv1 * 1.10f, $"精简4步核心变强后战力应明显跃升（前={pwAfterLv1} 后={pwAfterCore}）");
+
+            // 4) 兼容旧版停留在 GuideHeroUpDone / GuideForgeDone 的在途存档自动跃迁到 GuideTotemDone
+            var legacy = Meta.NewSave(10000);
+            legacy.Cleared = 1;
+            legacy.GuideStage = Meta.GuideHeroUpDone;
+            Meta.SyncGuideProgress(legacy);
+            Assert.AreEqual(Meta.GuideTotemDone, legacy.GuideStage, "旧版在途强引导存档应自动平滑跃迁，不卡死");
+
+            // 5) 通第 2 关且领完日常软引导后，若尚未强化神兵/镶嵌图腾，应触发非阻挡 GF_ForgeTotem 软引导；操作完即收口
+            var st2 = Defs.Level(2);
+            var rw2 = Meta.BattleRewards(s, st2, true, st2.Waves, 1f, 0, new Rng(2027));
+            Meta.Give(s, rw2);
+            Meta.FinishMain(s, st2, true, rw2, 0);
             Meta.SyncGuideProgress(s);
-            Assert.AreEqual(Meta.GuideForgeDone, s.GuideStage);
+            Assert.AreEqual(Meta.GuideLoopDone, s.GuideStage);
+            Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
+            Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s), "通第 2 关后应弹出非阻挡神兵/图腾软引导");
 
-            // 5) 镶嵌开局自带紫色图腾
+            Assert.IsTrue(Meta.CanForge(s, 0), "前两关精铁应足够直接强化龙泉剑");
+            Assert.IsTrue(Meta.Forge(s, 0));
+            Assert.IsFalse(Meta.NeedsGuideForge(s), "强化一次后即不再重复催促强化");
             int bestTotem = Meta.FindGuideTotemId(s);
             Assert.Greater(bestTotem, 0, "开局应有可镶嵌的兽魂图腾");
             Assert.IsTrue(Meta.ToggleInlayTotem(s, bestTotem));
-            Meta.SyncGuideProgress(s);
-            Assert.AreEqual(Meta.GuideTotemDone, s.GuideStage);
+            Assert.IsFalse(Meta.NeedsGuideTotem(s), "镶嵌图腾后软引导条件自然满足并收口");
+            Assert.AreNotEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s));
 
             int pwAfterLoop = Meta.TeamPower(s);
-            Assert.Greater(pwAfterLoop, pwAfterLv1 * 1.15f, $"局外四连变强后战力应明显跃升（前={pwAfterLv1} 后={pwAfterLoop}）");
+            Assert.Greater(pwAfterLoop, pwAfterLv1 * 1.15f, $"完成强化与图腾后战力应明显跃升（前={pwAfterLv1} 后={pwAfterLoop}）");
         }
 
         [Test]
@@ -1792,6 +1808,10 @@ namespace Liangshan.Tests
             Assert.IsTrue(Meta.GuideShowPatrol(s), "通第2关应开放巡山扫荡");
             Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s));
             Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
+
+            // 通第2关后若还没强化/镶嵌图腾，先推非阻挡 GF_ForgeTotem
+            Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s));
+            Meta.SetGuideFlag(s, Meta.GF_ForgeTotem);
 
             s.Cleared = 3;
             Assert.IsTrue(Meta.GuideShowFortTab(s), "通第3关应开放底部山寨页签");
@@ -1896,6 +1916,7 @@ namespace Liangshan.Tests
             s.GuideStage = Meta.GuideLoopDone;
             s.Cleared = 5;
             Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
+            Meta.SetGuideFlag(s, Meta.GF_ForgeTotem);
             Meta.SetGuideFlag(s, Meta.GF_FortUnlock);
             s.GearBoxes = 0;
 

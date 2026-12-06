@@ -123,7 +123,7 @@ namespace Liangshan
             var eqBtn = Ui.Btn(left, equipped ? "卸下" : "镶嵌", new Vector2(196, 88), new Vector2(112, -lh * 0.5f + 66), equipped ? Pal.Orange : Pal.Teal, () =>
             {
                 float before = Meta.TeamPower(S);
-                bool guideInlay = !equipped && (S.GuideStage == Meta.GuideForgeDone || GuideCtrl.IsSoftGuiding(Meta.GF_TotemMerge));
+                bool guideInlay = !equipped && (S.GuideStage == Meta.GuideForgeDone || GuideCtrl.IsSoftGuiding(Meta.GF_TotemMerge) || GuideCtrl.IsSoftGuiding(Meta.GF_ForgeTotem));
                 Meta.ToggleInlayTotem(S, t.Id);
                 Save();
                 Sfx.Play(Snd.Unlock, 0.75f);

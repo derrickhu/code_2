@@ -1675,7 +1675,7 @@ namespace Liangshan
 
         void BuildForge(bool anim)
         {
-            if (S.GuideStage == Meta.GuideForgeDone) { _forgeSubTab = 0; _totemFilter = -1; }
+            if (S.GuideStage == Meta.GuideForgeDone || (GuideCtrl.IsSoftGuiding(Meta.GF_ForgeTotem) && !Meta.NeedsGuideForge(S))) { _forgeSubTab = 0; _totemFilter = -1; }
             else if (GuideCtrl.IsSoftGuiding(Meta.GF_GearBox)) _equipFilter = -1;
             else if (GuideCtrl.IsSoftGuiding(Meta.GF_TotemMerge)) _totemFilter = -1;
             Cover("forge_bg", new Vector2(1080, 1920), Color.white, 0.25f);

@@ -469,8 +469,9 @@ namespace Liangshan.Tests
                 }
                 else
                 {
-                    Assert.AreEqual(0, st.BossWave, st.Name + " 普通关不出大首领，由双精英挑大梁");
-                    CollectionAssert.AreEqual(new[] { 4, 9 }, st.EliteWaves, st.Name);
+                    Assert.AreEqual(0, st.BossWave, st.Name + " 普通关不出大首领，由精英挑大梁");
+                    int[] expectedElites = st.No == 1 ? new[] { 4 } : st.No == 2 ? new[] { 4, 7 } : new[] { 4, 9 };
+                    CollectionAssert.AreEqual(expectedElites, st.EliteWaves, st.Name);
                 }
                 foreach (var ek in st.EliteKinds) seenElites.Add(ek);
             }
@@ -1828,6 +1829,148 @@ namespace Liangshan.Tests
             float realCd2 = b2.Slots[0].Unit.Cd / b2.HeroSpeedMul(HeroId.XieZhen);
             Assert.AreEqual(Defs.MinAtkInterval, realCd2, 0.02f, "超高攻速真实间隔锁定在保底 0.55s");
             Assert.AreEqual(2.0f, b2.Shots[0].Damage / b1.Shots[0].Damage, 0.02f, "超出保底的2倍溢出攻速1:1无损折算为2倍单发伤害");
+        }
+
+        [Test]
+        public void EarlyStagesLv1AndLv2PacingAndDailyStageBalanceHold()
+        {
+            // 1) 1-2 关减波提速：第 1 关 5 波、第 2 关 7 波、第 3 关起恢复 10 波
+            var lv1 = Defs.Level(1);
+            var lv2 = Defs.Level(2);
+            var lv3 = Defs.Level(3);
+            Assert.AreEqual(5, lv1.Waves, "第 1 关应压缩为 5 波，将首局耗时拉进 90~120 秒黄金窗口");
+            Assert.AreEqual(5, lv1.RageWave);
+            CollectionAssert.AreEqual(new[] { 4 }, lv1.EliteWaves);
+            Assert.AreEqual(7, lv2.Waves, "第 2 关应为 7 波，承接花荣首抽与 1.5x 倍速");
+            Assert.AreEqual(6, lv2.RageWave);
+            CollectionAssert.AreEqual(new[] { 4, 7 }, lv2.EliteWaves);
+            Assert.AreEqual(10, lv3.Waves, "第 3 关起保持完整 10 波");
+
+            // 2) 第 1 关纯新号实测通关率与单局战斗时长验证：连休闲操作 Bot(1) 都应 5/5 稳过且高血量！
+            float lv1TimeSum = 0f, lv1WallPctSum = 0f;
+            int lv1CasualWins = 0, lv1GoodWins = 0;
+            for (int seed = 1; seed <= 5; seed++)
+            {
+                var s0 = Meta.NewSave(10000);
+                var lo0 = Meta.BuildLoadout(s0);
+                var bCasual = new Battle(seed, lo0.Lineup, lv1, lo0) { ScriptedTutorial = true };
+                var casualBot = new Bot(1);
+                while (bCasual.Phase != Phase.Victory && bCasual.Phase != Phase.Defeat && bCasual.Time < 300f)
+                {
+                    casualBot.Step(bCasual, 1f / 30f);
+                    bCasual.Update(1f / 30f);
+                    bCasual.Events.Clear();
+                }
+                if (bCasual.Phase == Phase.Victory)
+                {
+                    lv1CasualWins++;
+                    lv1WallPctSum += bCasual.Wall / bCasual.WallMax;
+                }
+
+                var b1 = new Battle(seed, lo0.Lineup, lv1, lo0) { ScriptedTutorial = true };
+                var bot = new Bot(2);
+                while (b1.Phase != Phase.Victory && b1.Phase != Phase.Defeat && b1.Time < 300f)
+                {
+                    bot.Step(b1, 1f / 30f);
+                    b1.Update(1f / 30f);
+                    b1.Events.Clear();
+                }
+                if (b1.Phase == Phase.Victory) { lv1GoodWins++; lv1TimeSum += b1.Time; }
+            }
+            Assert.AreEqual(5, lv1CasualWins, "休闲新手操作 Bot(1) 第 1 关也必须 5/5 稳通");
+            float lv1AvgWall = lv1WallPctSum / lv1CasualWins;
+            Assert.GreaterOrEqual(lv1AvgWall, 0.65f, $"休闲新手通第 1 关剩余寨墙血量应充足（实测={lv1AvgWall * 100f:F0}%）");
+            Assert.AreEqual(5, lv1GoodWins, "熟练玩家 Bot(2) 第 1 关应 5/5 稳通");
+            float lv1AvgT = lv1TimeSum / lv1GoodWins;
+            Assert.LessOrEqual(lv1AvgT, 165f, $"第 1 关 5 波平均局内耗时应明显压低（实测={lv1AvgT:F1}s）");
+
+            // 2.5) 后台静默护航决策器校验（1~2 关怪压近/闲置时按 强化 → 合成 → 召唤 择优轻提示，3 关起静默不介入）
+            var bc = new Battle(88, Meta.Starters, lv1, Meta.BuildLoadout(Meta.NewSave(10000)));
+            bc.Enemies.Add(new Enemy { Id = 7001, Def = Defs.Enemy(EnemyKind.Soldier), Hp = 200f, MaxHp = 200f, Pos = new V2(0f, Layout.StopY + 1.2f) });
+            bc.Coins = 0;
+            Assert.AreEqual(Meta.BattleCoachKind.None, Meta.PickBattleCoachHint(bc, false, 1.0f, out _), "玩家刚操作过 1s 不打扰");
+            Assert.AreEqual(Meta.BattleCoachKind.Merge, Meta.PickBattleCoachHint(bc, true, 2.5f, out bool stg1));
+            Assert.IsTrue(stg1, "怪压到城墙前应识别为有压力状态");
+            bc.Coins = 200;
+            Assert.AreEqual(Meta.BattleCoachKind.Summon, Meta.PickBattleCoachHint(bc, false, 2.5f, out _), "无可合成且有空位够银两应提示召唤");
+            bc.Recruited = Defs.EnhanceUnlockSummons;
+            Assert.AreEqual(Meta.BattleCoachKind.Enhance, Meta.PickBattleCoachHint(bc, true, 2.5f, out _), "书案就绪时最高优先提示强化");
+            var bc3 = new Battle(88, Meta.Starters, lv3, Meta.BuildLoadout(Meta.NewSave(10000)));
+            bc3.Enemies.Add(new Enemy { Id = 7002, Def = Defs.Enemy(EnemyKind.Soldier), Hp = 200f, MaxHp = 200f, Pos = new V2(0f, Layout.StopY + 1.0f) });
+            bc3.Coins = 500;
+            Assert.AreEqual(Meta.BattleCoachKind.None, Meta.PickBattleCoachHint(bc3, true, 10f, out _), "第 3 关起不再弹前期护航教练");
+
+            // 3) 第 2 关（完成 4 步精简引导：首抽花荣→上阵→升2级）验证通关与节奏
+            var s1 = Meta.NewSave(10000);
+            var rw1 = Meta.BattleRewards(s1, lv1, true, lv1.Waves, 1f, 0, new Rng(101));
+            Meta.Give(s1, rw1);
+            Meta.FinishMain(s1, lv1, true, rw1, 0);
+            Assert.IsTrue(Meta.Spend(s1, Cur.Token, 1));
+            Meta.Recruit(s1, 1, new Rng(77));
+            Meta.SetLineup(s1, 1, Meta.GuideFirstHero);
+            Assert.IsTrue(Meta.LevelUp(s1, Meta.GuideFirstHero));
+            var lo1 = Meta.BuildLoadout(s1);
+            int lv2Wins = 0;
+            float lv2TimeSum = 0f;
+            for (int seed = 11; seed <= 15; seed++)
+            {
+                var b2 = new Battle(seed, lo1.Lineup, lv2, lo1);
+                var bot = new Bot(2);
+                while (b2.Phase != Phase.Victory && b2.Phase != Phase.Defeat && b2.Time < 360f)
+                {
+                    bot.Step(b2, 1f / 30f);
+                    b2.Update(1f / 30f);
+                    b2.Events.Clear();
+                }
+                if (b2.Phase == Phase.Victory) { lv2Wins++; lv2TimeSum += b2.Time; }
+            }
+            Assert.GreaterOrEqual(lv2Wins, 4, "仅完成4步精简引导（花荣2级、未强制强化/图腾）也应顺畅通过第 2 关");
+            float lv2AvgT = lv2TimeSum / lv2Wins;
+            Assert.LessOrEqual(lv2AvgT, 245f, $"第 2 关 7 波局内时长应在 245s 内（实测={lv2AvgT:F1}s，开 1.5x 后约 {lv2AvgT / 1.5f:F1}s）");
+
+            // 4) 校场演武（DailyStage）前期平滑难度与可通关性校验，修复线上 13.6% 惨淡胜率
+            var dEarly = Defs.DailyStage(3, 0);
+            Assert.AreEqual(3, dEarly.No, "前 5 关校场演武应对标当前已通关数，不再跳级 cleared+2");
+            Assert.AreEqual(10, dEarly.Waves);
+            Assert.Less(dEarly.BossMul, 1f, "前期校场首领血量倍率应低于 1.0");
+            Assert.Less(dEarly.HpMul, Defs.Level(3).HpMul, "前期校场小怪血量应低于主线同关");
+
+            var s3 = Meta.NewSave(10000);
+            for (int lv = 1; lv <= 3; lv++)
+            {
+                var st = Defs.Level(lv);
+                var rw = Meta.BattleRewards(s3, st, true, st.Waves, 1f, 0, new Rng(200 + lv));
+                Meta.Give(s3, rw);
+                Meta.FinishMain(s3, st, true, rw, 0);
+            }
+            if (Meta.Spend(s3, Cur.Token, 1)) Meta.Recruit(s3, 1, new Rng(77));
+            Meta.SetLineup(s3, 1, Meta.GuideFirstHero);
+            if (Meta.CanLevel(s3, Meta.GuideFirstHero)) Meta.LevelUp(s3, Meta.GuideFirstHero);
+            if (Meta.CanForge(s3, 0)) Meta.Forge(s3, 0);
+            int bestTotem = Meta.FindGuideTotemId(s3);
+            if (bestTotem > 0) Meta.ToggleInlayTotem(s3, bestTotem);
+            var lo3 = Meta.BuildLoadout(s3);
+            int dailyWins = 0;
+            for (int seed = 21; seed <= 25; seed++)
+            {
+                var bd = new Battle(seed, lo3.Lineup, dEarly, lo3);
+                var bot = new Bot(2);
+                while (bd.Phase != Phase.Victory && bd.Phase != Phase.Defeat && bd.Time < 500f)
+                {
+                    bot.Step(bd, 1f / 30f);
+                    bd.Update(1f / 30f);
+                    bd.Events.Clear();
+                }
+                if (bd.Phase == Phase.Victory) dailyWins++;
+            }
+            Assert.GreaterOrEqual(dailyWins, 4, $"第3关解锁的校场演武应高胜率可通关（实测={dailyWins}/5）");
+            TestContext.Out.WriteLine($"[P0 Pacing] Lv1 Casual={lv1CasualWins}/5 wall={lv1AvgWall * 100f:F0}% | Good={lv1GoodWins}/5 avg={lv1AvgT:F1}s | Lv2={lv2Wins}/5 avg={lv2AvgT:F1}s | Daily(3)={dailyWins}/5");
+
+            var dLate = Defs.DailyStage(10, 0);
+            Assert.AreEqual(10, dLate.No);
+            Assert.AreEqual(10, dLate.Waves);
+            Assert.Greater(dLate.BossMul, 1f, "中后期校场保持小幅挑战倍率");
+            Assert.Greater(dLate.HpMul, Defs.Level(10).HpMul);
         }
     }
 }

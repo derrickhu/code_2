@@ -2923,7 +2923,7 @@ namespace Liangshan
                     if (!lackIron) GetPaths(layer, null);
                     return;
                 }
-                bool guideForgeHint = S.GuideStage == Meta.GuideHeroUpDone;
+                bool guideForgeHint = S.GuideStage == Meta.GuideHeroUpDone || GuideCtrl.IsSoftGuiding(Meta.GF_ForgeTotem);
                 Save();
                 Sfx.Play(Snd.Forge, 0.9f);
                 if (Meta.Breaks(S.EquipLv[slot]) > prevBreak) Sfx.Play(Snd.Unlock, 0.8f);

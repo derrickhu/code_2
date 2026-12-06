@@ -26,9 +26,9 @@ namespace Liangshan
         RectTransform _canvasRoot, _layer;
 
         RectTransform _overlay;
+        GuideVisuals.SpotlightRig _spotRig;
         RectTransform _holeFrame, _holeGlow, _tipBox, _hand;
         Image _handRipple;
-        RectTransform[] _dims = new RectTransform[4];
         RectTransform _skipPill;
 
         string _curId;
@@ -76,6 +76,8 @@ namespace Liangshan
 
         void OnDestroy()
         {
+            _spotRig?.Dispose();
+            _spotRig = null;
             Profile.Changed -= MarkDirty;
             if (_inst == this) _inst = null;
         }
@@ -85,11 +87,15 @@ namespace Liangshan
             if (_inst != null) _inst._dirty = true;
         }
 
-        /// <summary>L2 新功能引导完成了核心操作（如开箱/穿装备/合图腾/装配机关/领外观/领任务）后调用：保留收口引导直至玩家回出征开下一局。</summary>
+        /// <summary>L2 新功能引导完成了核心操作（如开箱/穿装备/合图腾/装配机关/领外观/领任务）后立即置位收口，不再跨页签反复催回出征打扰玩家。</summary>
         public static void NotifySoftAction(int flag)
         {
             if (flag != 0 && S != null && !Meta.HasGuideFlag(S, flag))
-                _softFollowupFlag = flag;
+            {
+                Meta.SetGuideFlag(S, flag);
+                Profile.Save();
+            }
+            if (_softFollowupFlag == flag) _softFollowupFlag = 0;
             NotifyRefresh();
         }
 
@@ -121,6 +127,7 @@ namespace Liangshan
                 case Meta.GF_EscortUnlock: return "水寨·智取生辰纲";
                 case Meta.GF_DefenseUnlock: return "梁山城防机关";
                 case Meta.GF_FreeSkin: return "免费神兵幻化/华服";
+                case Meta.GF_ForgeTotem: return "神兵强化与图腾镶嵌";
                 default: return "无";
             }
         }
@@ -291,7 +298,7 @@ namespace Liangshan
                         {
                             Id = "g_tab_shop",
                             Anchor = "tab_0",
-                            Badge = "变强指引 · 1/6",
+                            Badge = "变强指引 · 1/4",
                             Text = "刚缴获了招募令！先去<color=#C94028>擂鼓招贤</color>，把猛将请上梁山！",
                             Blocking = true,
                             Pad = new Vector2(6, 6)
@@ -302,7 +309,7 @@ namespace Liangshan
                     {
                         Id = "g_recruit_1",
                         Anchor = "shop_recruit_1",
-                        Badge = "变强指引 · 1/6",
+                        Badge = "变强指引 · 1/4",
                         Text = "点<color=#C94028>擂鼓一抽</color>！首抽必出<color=#8E44AD>史诗猛将花荣</color>助阵！",
                         Blocking = true,
                         Pad = new Vector2(10, 10)
@@ -316,7 +323,7 @@ namespace Liangshan
                         {
                             Id = "g_tab_hero",
                             Anchor = "tab_1",
-                            Badge = "变强指引 · 2/6",
+                            Badge = "变强指引 · 2/4",
                             Text = "史诗猛将<color=#8E44AD>花荣</color>入伙！去<color=#C94028>好汉页</color>派他上阵！",
                             Blocking = true,
                             Pad = new Vector2(6, 6)
@@ -335,7 +342,7 @@ namespace Liangshan
                         {
                             Id = "g_swap_slot",
                             Anchor = "hero_lineup_" + targetSlot,
-                            Badge = "变强指引 · 2/6",
+                            Badge = "变强指引 · 2/4",
                             Text = "点选上方<color=#C94028>射手位</color>，换上史诗神射<color=#8E44AD>花荣</color>！",
                             Blocking = true,
                             Pad = new Vector2(12, 12)
@@ -348,7 +355,7 @@ namespace Liangshan
                         {
                             Id = "g_hero_deploy",
                             Anchor = "hero_deploy",
-                            Badge = "变强指引 · 2/6",
+                            Badge = "变强指引 · 2/4",
                             Text = "点<color=#C94028>上阵</color>替换初始射手，全队战力立刻飙升！",
                             Blocking = true,
                             ExpectedModal = "hero",
@@ -360,7 +367,7 @@ namespace Liangshan
                     {
                         Id = "g_open_first_hero",
                         Anchor = "hero_card_" + Meta.GuideFirstHero,
-                        Badge = "变强指引 · 2/6",
+                        Badge = "变强指引 · 2/4",
                         Text = "点开刚招募的<color=#8E44AD>小李广·花荣</color>，准备派他上阵！",
                         Blocking = true,
                         Pad = new Vector2(8, 8)
@@ -376,7 +383,7 @@ namespace Liangshan
                         {
                             Id = "g_tab_hero_up",
                             Anchor = "tab_1",
-                            Badge = "变强指引 · 3/6",
+                            Badge = "变强指引 · 3/4",
                             Text = "去<color=#C94028>好汉页</color>升级主力，不仅加攻，全军暴伤永久+1%！",
                             Blocking = true,
                             Pad = new Vector2(6, 6)
@@ -389,7 +396,7 @@ namespace Liangshan
                         {
                             Id = "g_hero_levelup",
                             Anchor = "hero_levelup",
-                            Badge = "变强指引 · 3/6",
+                            Badge = "变强指引 · 3/4",
                             Text = "点<color=#1E8842>升级</color>！升到<color=#C94028>5级</color>更可在局内解锁<color=#C94028>专属大招</color>！",
                             Blocking = true,
                             ExpectedModal = "hero",
@@ -402,7 +409,7 @@ namespace Liangshan
                     {
                         Id = "g_open_up_hero",
                         Anchor = luIdx >= 0 ? "hero_lineup_" + luIdx : "hero_card_" + upH.Value,
-                        Badge = "变强指引 · 3/6",
+                        Badge = "变强指引 · 3/4",
                         Text = $"点开<color=#C94028>{Defs.Hero(upH.Value).Name}</color>，用碎片和铜钱升级变强！",
                         Blocking = true,
                         Pad = new Vector2(10, 10)
@@ -507,39 +514,10 @@ namespace Liangshan
                         {
                             Id = "g_tab_battle",
                             Anchor = "tab_2",
-                            Badge = "变强指引 · 6/6",
-                            Text = "战力已大涨！回到<color=#C94028>出征</color>检验新阵容的威力吧！",
+                            Badge = "变强指引 · 4/4",
+                            Text = "花荣战力大涨！回<color=#C94028>出征</color>立刻检验新阵容的威力！",
                             Blocking = true,
                             Pad = new Vector2(6, 6)
-                        };
-                        return true;
-                    }
-                    int lv1Chest = Meta.FirstClaimableChest(S, 1);
-                    if (lv1Chest >= 0 && !Meta.HasGuideFlag(S, Meta.GF_FirstChest))
-                    {
-                        if (S.Selected != 1)
-                        {
-                            spec = new StepSpec
-                            {
-                                Id = "g_first_chest_prev",
-                                Anchor = "home_stage_prev",
-                                Badge = "通关福利",
-                                Text = "第 1 关有<color=#C94028>3只通关星级宝箱</color>待领！点左箭头切回领取！",
-                                Blocking = false,
-                                SoftFlag = Meta.GF_FirstChest,
-                                Pad = new Vector2(12, 12)
-                            };
-                            return true;
-                        }
-                        spec = new StepSpec
-                        {
-                            Id = "g_first_chest",
-                            Anchor = "home_chest_" + lv1Chest,
-                            Badge = "通关福利",
-                            Text = "点亮起的<color=#C94028>星级宝箱</color>领取首通好礼！每关都有 3 只！",
-                            Blocking = false,
-                            SoftFlag = Meta.GF_FirstChest,
-                            Pad = new Vector2(10, 10)
                         };
                         return true;
                     }
@@ -549,8 +527,8 @@ namespace Liangshan
                         {
                             Id = "g_stage_next_lv2",
                             Anchor = "home_stage_next",
-                            Badge = "变强指引 · 6/6",
-                            Text = "点右箭头切到<color=#C94028>第 2 关</color>，准备检验新阵容的威力！",
+                            Badge = "变强指引 · 4/4",
+                            Text = "点右箭头切到<color=#C94028>第 2 关</color>，新局已开放倍速！",
                             Blocking = false,
                             Pad = new Vector2(12, 12)
                         };
@@ -560,8 +538,8 @@ namespace Liangshan
                     {
                         Id = "g_start_lv2",
                         Anchor = "home_start_btn",
-                        Badge = "变强指引 · 6/6",
-                        Text = "点击<color=#C94028>开始挑战</color>！看看花荣和神兵在第 2 关有多猛！",
+                        Badge = "变强指引 · 4/4",
+                        Text = "点击<color=#C94028>开始挑战</color>！看看花荣在第 2 关有多猛！",
                         Blocking = false,
                         Pad = new Vector2(12, 10)
                     };
@@ -614,6 +592,97 @@ namespace Liangshan
                     return BackToBattleStep(Meta.GF_UltUnlock, "soft_ult", "5级突破 · 终结技觉醒",
                         "有好汉升至<color=#C94028>5级</color>！回<color=#C94028>出征</color>体验专属大招与奥义！",
                         "点击<color=#C94028>开始挑战</color>！本局点书案即可刷出<color=#C94028>专属大招/奥义</color>！", out spec);
+
+                case Meta.GF_ForgeTotem:
+                    if (_home.Tab != HomeScreen.TabForge)
+                    {
+                        spec = new StepSpec
+                        {
+                            Id = "soft_forge_tab",
+                            Anchor = "tab_3",
+                            Badge = "战力进阶 · 寨主神兵",
+                            Text = "去<color=#C94028>寨主页</color>强化神兵与镶嵌紫色图腾，全军战力暴涨！",
+                            Blocking = false,
+                            SoftFlag = Meta.GF_ForgeTotem,
+                            Pad = new Vector2(6, 6)
+                        };
+                        return true;
+                    }
+                    if (Meta.NeedsGuideForge(S))
+                    {
+                        if (topModal == "forge")
+                        {
+                            spec = new StepSpec
+                            {
+                                Id = "soft_forge_do",
+                                Anchor = "forge_do",
+                                Badge = "战力进阶 · 寨主神兵",
+                                Text = "点<color=#C94028>强化</color>！槽位等级永久保留，换新神兵<color=#1E8842>100%继承</color>！",
+                                Blocking = false,
+                                SoftFlag = Meta.GF_ForgeTotem,
+                                ExpectedModal = "forge",
+                                Pad = new Vector2(12, 12)
+                            };
+                            return true;
+                        }
+                        spec = new StepSpec
+                        {
+                            Id = "soft_forge_quick",
+                            Anchor = "forge_quick_btn",
+                            Badge = "战力进阶 · 寨主神兵",
+                            Text = "用缴获的精铁点<color=#C94028>强化</color>，立刻抬升全军攻击！",
+                            Blocking = false,
+                            SoftFlag = Meta.GF_ForgeTotem,
+                            Pad = new Vector2(10, 10)
+                        };
+                        return true;
+                    }
+                    if (Meta.NeedsGuideTotem(S))
+                    {
+                        if (_home.ForgeSubTab != 0)
+                        {
+                            spec = new StepSpec
+                            {
+                                Id = "soft_totem_sub_ft",
+                                Anchor = "forge_sub_0",
+                                Badge = "战力进阶 · 兽魂图腾",
+                                Text = "切回<color=#C94028>图腾</color>页签，把紫色兽魂图腾嵌上！",
+                                Blocking = false,
+                                SoftFlag = Meta.GF_ForgeTotem,
+                                Pad = new Vector2(8, 8)
+                            };
+                            return true;
+                        }
+                        if (topModal == "totem")
+                        {
+                            spec = new StepSpec
+                            {
+                                Id = "soft_totem_equip",
+                                Anchor = "totem_equip",
+                                Badge = "战力进阶 · 兽魂图腾",
+                                Text = "点<color=#1E8842>镶嵌</color>！激活紫色图腾强力实战词条！",
+                                Blocking = false,
+                                SoftFlag = Meta.GF_ForgeTotem,
+                                ExpectedModal = "totem",
+                                Pad = new Vector2(12, 12)
+                            };
+                            return true;
+                        }
+                        spec = new StepSpec
+                        {
+                            Id = "soft_totem_pick",
+                            Anchor = "forge_totem_best",
+                            Badge = "战力进阶 · 兽魂图腾",
+                            Text = "点开这枚<color=#8E44AD>紫色兽魂图腾</color>，嵌进神兵槽位激活词条！",
+                            Blocking = false,
+                            SoftFlag = Meta.GF_ForgeTotem,
+                            Pad = new Vector2(8, 8)
+                        };
+                        return true;
+                    }
+                    Meta.SetGuideFlag(S, Meta.GF_ForgeTotem);
+                    Profile.Save();
+                    return false;
 
                 case Meta.GF_DailyUnlock:
                     if (topModal == "seven" || topModal == "tasks")
@@ -671,11 +740,9 @@ namespace Liangshan
                     bool hasTaskClaim = Meta.TaskBadge(S) > 0;
                     if (!hasSevenClaim && !hasTaskClaim)
                     {
-                        // 两边军务均已手动领光时，不再强行引去空窗口，直接衔接回出征并顺势收口
+                        // 两边军务均已手动领光时，直接置位收口不再跨页打扰
                         NotifySoftAction(Meta.GF_DailyUnlock);
-                        return BackToBattleStep(Meta.GF_DailyUnlock, "soft_daily_go", "新功能 · 军务与扫荡",
-                            "梁山军务与扫荡已开放！回<color=#C94028>出征</color>继续冲关领更多军务礼！",
-                            "点击<color=#C94028>开始挑战</color>！过关就能持续领七日与每日军务大礼！", out spec);
+                        return false;
                     }
                     if (_home.Tab != HomeScreen.TabBattle)
                     {
@@ -1285,43 +1352,32 @@ namespace Liangshan
         void UpdateHoleGeometry(Rect r)
         {
             if (_overlay == null) return;
-            float halfW = (_canvasRoot ? _canvasRoot.rect.width : 1080f) * 0.5f + 220f;
-            float halfH = Ui.Height * 0.5f + 220f;
-            if (_curBlocking)
-            {
-                void SetDim(int idx, float x0, float y0, float x1, float y1)
-                {
-                    var rt = _dims[idx];
-                    if (rt == null) return;
-                    rt.sizeDelta = new Vector2(Mathf.Max(0f, x1 - x0), Mathf.Max(0f, y1 - y0));
-                    rt.anchoredPosition = new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f);
-                }
-                SetDim(0, -halfW, r.yMax, halfW, halfH);
-                SetDim(1, -halfW, -halfH, halfW, r.yMin);
-                SetDim(2, -halfW, r.yMin, r.xMin, r.yMax);
-                SetDim(3, r.xMax, r.yMin, halfW, r.yMax);
-            }
+            bool circular = _spotRig != null && _spotRig.Circular;
+            float cornerR = circular ? Mathf.Min(r.width, r.height) * 0.5f : Mathf.Min(28f, Mathf.Min(r.width, r.height) * 0.35f);
+            _spotRig?.UpdateRect(r, cornerR, _curBlocking ? 0.64f : 0f);
             Vector2 center = r.center, sz = r.size;
-            if (_holeGlow != null)
+            if (circular)
             {
-                _holeGlow.anchoredPosition = center;
-                _holeGlow.sizeDelta = sz + new Vector2(36f, 36f);
-            }
-            if (_holeFrame != null)
-            {
-                _holeFrame.anchoredPosition = center;
-                _holeFrame.sizeDelta = sz + new Vector2(22f, 22f);
-                float cx = sz.x * 0.5f + 1f, cy = sz.y * 0.5f + 1f;
-                Vector2[] stars = { new Vector2(-cx, cy), new Vector2(cx, cy), new Vector2(-cx, -cy), new Vector2(cx, -cy) };
-                for (int i = 0; i < stars.Length && i < _holeFrame.childCount; i++)
+                float d = Mathf.Max(sz.x, sz.y);
+                if (_holeGlow != null) { _holeGlow.anchoredPosition = center; _holeGlow.sizeDelta = Vector2.one * (d + 46f); }
+                if (_holeFrame != null) { _holeFrame.anchoredPosition = center; _holeFrame.sizeDelta = Vector2.one * (d + 28f); }
+                if (_spotRig?.ReticleRipple != null)
                 {
-                    if (_holeFrame.GetChild(i) is RectTransform st) st.anchoredPosition = stars[i];
+                    _spotRig.ReticleRipple.rectTransform.anchoredPosition = center;
+                    _spotRig.ReticleRipple.rectTransform.sizeDelta = Vector2.one * (d + 16f);
                 }
+            }
+            else
+            {
+                if (_holeGlow != null) { _holeGlow.anchoredPosition = center; _holeGlow.sizeDelta = sz + new Vector2(44f, 44f); }
+                if (_holeFrame != null) { _holeFrame.anchoredPosition = center; _holeFrame.sizeDelta = sz + new Vector2(36f, 36f); }
             }
         }
 
         void ClearOverlay()
         {
+            _spotRig?.Dispose();
+            _spotRig = null;
             if (_overlay != null) Destroy(_overlay.gameObject);
             _overlay = null;
             _holeFrame = _holeGlow = _tipBox = _hand = null;
@@ -1332,6 +1388,8 @@ namespace Liangshan
 
         void BuildOverlay(StepSpec spec, Rect r, bool popAnim)
         {
+            _spotRig?.Dispose();
+            _spotRig = null;
             if (_overlay != null) Destroy(_overlay.gameObject);
             _showing = true;
             if (popAnim) _animT = 0f;
@@ -1341,52 +1399,16 @@ namespace Liangshan
             _overlay.anchorMax = Vector2.one;
             _overlay.offsetMin = _overlay.offsetMax = Vector2.zero;
 
-            float halfW = (_canvasRoot ? _canvasRoot.rect.width : 1080f) * 0.5f + 220f;
-            float halfH = Ui.Height * 0.5f + 220f;
-            Color dimCol = spec.Blocking ? new Color(0.02f, 0.05f, 0.10f, 0.64f) : new Color(0.02f, 0.05f, 0.10f, 0f);
-
-            if (spec.Blocking)
-            {
-                void MakeDim(int idx, float x0, float y0, float x1, float y1)
-                {
-                    float w = Mathf.Max(0f, x1 - x0), h = Mathf.Max(0f, y1 - y0);
-                    var img = Ui.Box(_overlay, new Vector2(w, h), new Vector2((x0 + x1) * 0.5f, (y0 + y1) * 0.5f), dimCol, Art.White, "dim" + idx);
-                    img.raycastTarget = true;
-                    var btn = img.gameObject.AddComponent<Button>();
-                    btn.transition = Selectable.Transition.None;
-                    btn.onClick.AddListener(OnTapOutside);
-                    _dims[idx] = img.rectTransform;
-                }
-                MakeDim(0, -halfW, r.yMax, halfW, halfH);     // 上
-                MakeDim(1, -halfW, -halfH, halfW, r.yMin);    // 下
-                MakeDim(2, -halfW, r.yMin, r.xMin, r.yMax);   // 左
-                MakeDim(3, r.xMax, r.yMin, halfW, r.yMax);    // 右
-            }
-
-            Vector2 center = r.center;
-            Vector2 sz = r.size;
-
-            // 外层极柔和暖金辉光 + 内层纤细锐利白金发光框 + 四角呼吸星芒
-            var glowImg = Ui.Box(_overlay, sz + new Vector2(36f, 36f), center, Pal.Gold.A(0.32f), Art.GuideGlowFrame, "holeGlow");
-            glowImg.type = Image.Type.Sliced;
-            glowImg.raycastTarget = false;
-            _holeGlow = glowImg.rectTransform;
-
-            var frameImg = Ui.Box(_overlay, sz + new Vector2(22f, 22f), center, Pal.Hex("FFF2B0"), Art.GuideFrame, "holeFrame");
-            frameImg.type = Image.Type.Sliced;
-            frameImg.raycastTarget = false;
-            _holeFrame = frameImg.rectTransform;
-
-            float cx = sz.x * 0.5f + 1f, cy = sz.y * 0.5f + 1f;
-            Vector2[] stars = { new Vector2(-cx, cy), new Vector2(cx, cy), new Vector2(-cx, -cy), new Vector2(cx, -cy) };
-            for (int i = 0; i < stars.Length; i++)
-            {
-                var st = Ui.Box(_holeFrame, new Vector2(26f, 26f), stars[i], Pal.Hex("FFFCE0").A(0.88f), Art.Sparkle, "st" + i);
-                st.raycastTarget = false;
-            }
+            bool circular = r.width <= 136f && r.height <= 136f && Mathf.Abs(r.width - r.height) < 22f;
+            float cornerR = circular ? Mathf.Min(r.width, r.height) * 0.5f : Mathf.Min(28f, Mathf.Min(r.width, r.height) * 0.35f);
+            _spotRig = GuideVisuals.CreateSpotlight(_overlay, r, cornerR, spec.Blocking ? 0.64f : 0f, spec.Blocking, circular, OnTapOutside);
+            _holeFrame = _spotRig.Frame;
+            _holeGlow = _spotRig.Glow;
 
             BuildScrollTip(spec, r);
 
+            Vector2 center = r.center;
+            Vector2 sz = r.size;
             Vector2 handPos = center + new Vector2(Mathf.Min(36f, sz.x * 0.22f), -Mathf.Min(22f, sz.y * 0.16f));
             _handRipple = Ui.Box(_overlay, new Vector2(138f, 138f), handPos, Color.white.A(0f), Art.ThinRing, "ripple");
             _handRipple.raycastTarget = false;
@@ -1534,18 +1556,10 @@ namespace Liangshan
                 shake = Mathf.Sin(_shakeT * 55f) * 9f * (_shakeT / 0.32f);
             }
 
-            if (_holeFrame != null)
+            float shakeKick = _shakeT > 0f ? (_shakeT / 0.32f) : 0f;
+            if (_spotRig != null)
             {
-                float s = 1f + 0.03f * pulse + (_shakeT > 0f ? 0.055f * (_shakeT / 0.32f) : 0f);
-                _holeFrame.localScale = Vector3.one * s;
-                _holeFrame.anchoredPosition = _lastRect.center + new Vector2(shake, 0f);
-            }
-            if (_holeGlow != null)
-            {
-                float s = 1.01f + 0.06f * pulse;
-                _holeGlow.localScale = Vector3.one * s;
-                var img = _holeGlow.GetComponent<Image>();
-                if (img) img.color = Pal.Gold.A(0.20f + 0.28f * pulse);
+                GuideVisuals.TickRig(_spotRig, _animT, _lastRect.center, shake, shakeKick);
             }
             if (_tipBox != null && _shakeT > 0f)
             {
@@ -1612,7 +1626,7 @@ namespace Liangshan
                 _pulseRoot.anchorMax = Vector2.one;
                 _pulseRoot.offsetMin = _pulseRoot.offsetMax = Vector2.zero;
 
-                var f = Ui.Box(_pulseRoot, r.size + new Vector2(22f, 22f), r.center, Pal.Hex("FFF2A8"), Art.GuideFrame, "pFrame");
+                var f = Ui.Box(_pulseRoot, r.size + new Vector2(36f, 36f), r.center, Color.white, Art.GuideCornerFrame, "pFrame");
                 f.type = Image.Type.Sliced;
                 f.raycastTarget = false;
                 _pulseFrame = f.rectTransform;

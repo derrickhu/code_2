@@ -1532,6 +1532,8 @@ namespace Liangshan.Sim
         /// <summary>首领关（逢5/10）第 4 波出首领、第 9 波出精英；普通关（非5倍数）不出大首领，第 4 波守关主精英 + 第 9 波压轴精英双节点挑大梁！</summary>
         static readonly int[] BossStageEliteWaves = { 9 };
         static readonly int[] NormalStageEliteWaves = { 4, 9 };
+        static readonly int[] Lv1EliteWaves = { 4 };
+        static readonly int[] Lv2EliteWaves = { 4, 7 };
         public static float BossPace => Balance.Current.WaveStage.BossPace;
         static readonly Role[] BuffCycle = { Sim.Role.Mage, Sim.Role.Archer, Sim.Role.Fighter, Sim.Role.Bomber, Sim.Role.Control, Sim.Role.Archer, Sim.Role.Mage, Sim.Role.Fighter };
 
@@ -1656,13 +1658,17 @@ namespace Liangshan.Sim
                     float bossMul = c >= 5 && i == 10
                         ? Enemy(EnemyKind.GaoQiu).Hp * 0.40f / Enemy(wave4Unit).Hp
                         : (wave4Unit == oldKind ? oldMul : Enemy(oldKind).Hp * oldMul / Enemy(wave4Unit).Hp);
+                    int waves = n == 1 ? 5 : n == 2 ? 7 : 10;
+                    int rageWave = n == 1 ? 5 : n == 2 ? 6 : ws.MainRageWave;
+                    int[] eliteWaves = chBoss ? BossStageEliteWaves : n == 1 ? Lv1EliteWaves : n == 2 ? Lv2EliteWaves : NormalStageEliteWaves;
                     var d = new LevelDef
                     {
                         No = n, Chapter = c + 1, Index = i, Name = ch.Levels[i - 1], Bg = ch.Bg,
-                        Intro = chBoss ? $"首领 {Enemy(boss).Name} 亲至，守住寨墙" : n == 1 ? "击退十波官军，寨墙不能倒" : ch.Intro,
+                        Intro = chBoss ? $"首领 {Enemy(boss).Name} 亲至，守住寨墙" : n == 1 ? "击退五波官军，守住寨墙" : n == 2 ? "击退七波官军，检验新将威力" : ch.Intro,
+                        Waves = waves,
                         BossWave = chBoss ? ws.MainBossWave : 0,
-                        RageWave = ws.MainRageWave,
-                        EliteWaves = chBoss ? BossStageEliteWaves : NormalStageEliteWaves,
+                        RageWave = rageWave,
+                        EliteWaves = eliteWaves,
                         EliteKinds = elites, Troops = StageTroops(n),
                         BossKind = boss,
                         BossMul = bossMul,
@@ -1682,20 +1688,25 @@ namespace Liangshan.Sim
             return list.ToArray();
         }
 
-        /// <summary>校场演武：按当前进度出一关加强版，每天换增益。</summary>
+        /// <summary>校场演武：按当前进度出日常演武关（前 5 关平滑护航防新手劝退，中后期保持挑战），每天换增益。</summary>
         public static LevelDef DailyStage(int cleared, int day)
         {
-            int n = System.Math.Max(1, System.Math.Min(LevelCount, cleared + 2));
+            int n = System.Math.Max(1, System.Math.Min(LevelCount, cleared));
             var b = Level(n);
             var ws = Balance.Current.WaveStage;
             var eco = Balance.Current.Economy;
+            bool early = cleared <= 5;
             var d = new LevelDef
             {
                 No = n, Chapter = b.Chapter, Index = b.Index, Name = "校场演武", Bg = b.Bg, Intro = "守满十波，夺校场头名",
+                Waves = 10,
                 BossWave = ws.MainBossWave, RageWave = ws.MainRageWave,
                 EliteWaves = BossStageEliteWaves, EliteKinds = new[] { b.EliteKinds[b.EliteKinds.Length - 1] }, Troops = b.Troops,
-                BossKind = BossOrder[(day % BossOrder.Length + BossOrder.Length) % BossOrder.Length], BossMul = 1.15f,
-                HpMul = b.HpMul * 1.08f, AtkMul = b.AtkMul, CountMul = b.CountMul + 0.08f,
+                BossKind = BossOrder[(day % BossOrder.Length + BossOrder.Length) % BossOrder.Length],
+                BossMul = early ? 0.92f : 1.05f,
+                HpMul = b.HpMul * (early ? 0.95f : 1.02f),
+                AtkMul = b.AtkMul,
+                CountMul = b.CountMul + (early ? 0f : 0.04f),
                 WallHp = ws.WallBaseHp, StartCoins = eco.StartCoins,
                 BuffRole = BuffCycle[(day % BuffCycle.Length + BuffCycle.Length) % BuffCycle.Length], BuffPct = 0.6f,
                 Mode = StageMode.Daily,

@@ -1266,7 +1266,7 @@ namespace Liangshan.Sim
             {
                 if (Stage.Mode != StageMode.Escort)
                 {
-                    int wBonus = Defs.WaveClearBonus(Wave);
+                    int wBonus = Defs.WaveClearBonus(Wave) + (ScriptedTutorial ? 15 : 0);
                     if (wBonus > 0)
                     {
                         Coins += wBonus;
@@ -1353,7 +1353,7 @@ namespace Liangshan.Sim
                 _queue.Add((t0 + 0.8f, Stage.BossKind, w % 2));
                 Events.Add(new BattleEvent { Type = Ev.BossComing, Slot = (int)Stage.BossKind, Value = w });
             }
-            if (w == Stage.RageWave)
+            if (w == Stage.RageWave && !ScriptedTutorial)
             {
                 Rage = true;
                 Emit(Ev.Rage, default, -1, w);
@@ -1369,6 +1369,7 @@ namespace Liangshan.Sim
                 && Stage.Mode == StageMode.Main && Wave == Balance.Current.WaveStage.MainBossWave);
             float tough = def.Big ? 1f : Defs.Tough(Wave);
             float hp = def.Hp * Defs.HpScale(Wave) * tough * Stage.HpMul * (stageLead ? Stage.BossMul : 1f);
+            if (ScriptedTutorial) hp *= stageLead ? 0.65f : 0.78f;
             int g = gate < 0 ? _rng.Int(2) : gate;
             float gx = Layout.GateX[g];
             float rMax = Math.Max(0.8f, Layout.RoadHalfW - def.Size * 0.22f);
@@ -1394,8 +1395,8 @@ namespace Liangshan.Sim
             return e;
         }
 
-        /// <summary>这个敌人贴墙后每秒打掉多少寨墙（狂暴已算进去）。</summary>
-        public float EnemyWallDps(Enemy e) => e.Def.WallDps * e.Tough * (Rage ? Balance.Current.WaveStage.RageAtkMul : 1f) * Stage.AtkMul;
+        /// <summary>这个敌人贴墙后每秒打掉多少寨墙（狂暴与首局新手护航已算进去）。</summary>
+        public float EnemyWallDps(Enemy e) => e.Def.WallDps * e.Tough * (Rage ? Balance.Current.WaveStage.RageAtkMul : 1f) * Stage.AtkMul * (ScriptedTutorial ? 0.72f : 1f);
 
         /// <summary>本关核心怪物（控制在 3~4 种，新兵种逐关解锁，绝不一屏塞满六七种）。</summary>
         public List<EnemyKind> StageRoster()
@@ -1434,7 +1435,7 @@ namespace Liangshan.Sim
 
         void UpdateEnemies(float dt)
         {
-            float atkMul = (Rage ? Balance.Current.WaveStage.RageAtkMul : 1f) * Stage.AtkMul;
+            float atkMul = (Rage ? Balance.Current.WaveStage.RageAtkMul : 1f) * Stage.AtkMul * (ScriptedTutorial ? 0.72f : 1f);
             int n = Enemies.Count;
             for (int i = 0; i < n; i++)
             {
@@ -1786,6 +1787,7 @@ namespace Liangshan.Sim
             if (_awakened[(int)h]) m *= 1f + Defs.AwakenDmgBonus;
             if (Stage.BuffRole.HasValue && d.Kind == Stage.BuffRole.Value) m *= 1f + Stage.BuffPct;
             if (ForgeT > 0) m *= 1f + ForgeV;
+            if (ScriptedTutorial) m *= 1.12f;
             return m;
         }
 

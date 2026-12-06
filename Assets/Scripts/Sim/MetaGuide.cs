@@ -51,6 +51,7 @@ namespace Liangshan.Sim
         public const int GF_EscortUnlock = 1 << 6;   // 通第6关：水寨智取生辰纲开放
         public const int GF_DefenseUnlock = 1 << 7;  // 通第10关：梁山城防机关开放
         public const int GF_FreeSkin = 1 << 8;       // 15/20关：首个免费武器幻化或华服法相可领
+        public const int GF_ForgeTotem = 1 << 9;     // 通第2关：非阻挡软引导神兵强化与图腾镶嵌（从L1后拆出，大幅减负）
 
         public static bool HasGuideFlag(SaveData s, int flag) => (s.GuideFlags & flag) != 0;
         public static void SetGuideFlag(SaveData s, int flag) => s.GuideFlags |= flag;
@@ -102,18 +103,11 @@ namespace Liangshan.Sim
             if (s.GuideStage == GuideLineupDone)
             {
                 if (AnyHeroLeveled(s) || FindGuideUpgradeHero(s) == null)
-                    s.GuideStage = GuideHeroUpDone;
-            }
-            if (s.GuideStage == GuideHeroUpDone)
-            {
-                if (AnyEquipForged(s) || FindGuideForgeSlot(s) < 0)
-                    s.GuideStage = GuideForgeDone;
-            }
-            if (s.GuideStage == GuideForgeDone)
-            {
-                if (AnyTotemEquipped(s) || FindGuideTotemId(s) <= 0)
                     s.GuideStage = GuideTotemDone;
             }
+            // 兼容旧版停留在强化/图腾强引导阶段的在途存档：直接平滑跃迁到回出征开第 2 关，强化与图腾改由通第 2 关后的非阻挡软引导承接
+            if (s.GuideStage == GuideHeroUpDone || s.GuideStage == GuideForgeDone)
+                s.GuideStage = GuideTotemDone;
             return s.GuideStage != before;
         }
 
@@ -133,6 +127,53 @@ namespace Liangshan.Sim
         {
             foreach (var tid in s.TotemEquipped) if (tid > 0) return true;
             return false;
+        }
+
+        public static bool NeedsGuideForge(SaveData s) => !AnyEquipForged(s) && FindGuideForgeSlot(s) >= 0;
+
+        public static bool NeedsGuideTotem(SaveData s) => !AnyTotemEquipped(s) && FindGuideTotemId(s) > 0;
+
+        public enum BattleCoachKind { None = 0, Enhance = 1, Merge = 2, Summon = 3 }
+
+        /// <summary>
+        /// 前期关卡（1~2 关教学后）后台静默护航决策器：
+        /// 仅在官军压近/城墙掉血（struggling）或玩家久未操作且握有可转化战力时介入，按「书案强化 → 合成升星 → 战鼓召唤」择优轻提示。
+        /// </summary>
+        public static BattleCoachKind PickBattleCoachHint(
+            Battle b, bool hasMergePair, float idleSec, out bool struggling)
+        {
+            struggling = false;
+            if (b == null || b.Phase != Phase.Running || b.Stage.Mode != StageMode.Main || b.Stage.No > 2)
+                return BattleCoachKind.None;
+
+            bool enemyNear = false;
+            int alive = 0;
+            foreach (var e in b.Enemies)
+            {
+                if (e.Dead) continue;
+                alive++;
+                if (e.Pos.Y <= Layout.StopY + 2.8f) enemyNear = true;
+            }
+            if (alive == 0) return BattleCoachKind.None;
+
+            bool wallHurt = b.WallMax > 0f && b.Wall < b.WallMax * 0.90f;
+            struggling = enemyNear || wallHurt;
+
+            int heroes = 0;
+            foreach (var sl in b.Slots) if (sl.Unit != null) heroes++;
+
+            bool shouldNudge = (struggling && idleSec >= 2.2f)
+                || (heroes <= 3 && idleSec >= 3.8f)
+                || idleSec >= 6.2f;
+            if (!shouldNudge) return BattleCoachKind.None;
+
+            if (b.Recruited >= Defs.EnhanceUnlockSummons && b.SpendableCoins >= b.EnhanceCost && b.Choices == null)
+                return BattleCoachKind.Enhance;
+            if (hasMergePair)
+                return BattleCoachKind.Merge;
+            if (b.HasEmptySlot() && b.SpendableCoins >= b.SummonCost)
+                return BattleCoachKind.Summon;
+            return BattleCoachKind.None;
         }
 
         /// <summary>找到当前局外引导最推荐升级的好汉（优先已上阵的花荣，其次任意可升级上阵好汉，再其次任意可升级好汉）。</summary>
@@ -209,6 +250,9 @@ namespace Liangshan.Sim
             // 2) 通第 2 关：日常/七日/扫荡大开
             if (s.Cleared >= 2 && !HasGuideFlag(s, GF_DailyUnlock))
                 return GF_DailyUnlock;
+            // 2.5) 通第 2 关且仍有未强化的神兵或未镶嵌图腾：非阻挡轻引导去寨主页体验
+            if (s.Cleared >= 2 && !HasGuideFlag(s, GF_ForgeTotem) && (NeedsGuideForge(s) || NeedsGuideTotem(s)))
+                return GF_ForgeTotem;
             // 3) 通第 3 关：山寨与校场演武开放
             if (s.Cleared >= 3 && !HasGuideFlag(s, GF_FortUnlock))
                 return GF_FortUnlock;
