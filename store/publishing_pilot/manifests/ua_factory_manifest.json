@@ -1,0 +1,115 @@
+{
+  "game_key": "biehuang",
+  "batch_tag": "p1",
+  "base_dir": "/Users/huyi/dk_proj/code_2",
+  "out_dir": "/Users/huyi/dk_proj/code_2/store/publishing_pilot/ua_videos",
+  "width": 720,
+  "height": 1280,
+  "fps": 30,
+  "xfade_sec": 0.18,
+  "theme": {
+    "bg_top": "#5d140a",
+    "bg_mid": "#9c2a12",
+    "bg_bot": "#220806",
+    "pill_bg": "rgba(180, 24, 12, 0.94)",
+    "pill_border": "#ffe07d",
+    "stroke_color": "#3c0f04"
+  },
+  "hooks": [
+    {
+      "id": "hk_fail",
+      "hook_type": "fail_bait",
+      "angle": "宋江告急！90%的人第3波就顶不住？",
+      "duration_sec": 2.4,
+      "card": {
+        "bg_image": "Assets/Resources/Art/home_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "⚔ 梁山告急 · 紧急支援",
+        "headline": ["宋江顶不住了！", "你能撑过第3波？"],
+        "subline": "两秒学会二合一升星，换你来守城！",
+        "hero_image": "Assets/Resources/Art/lord_songjiang.png",
+        "footer": "◆ 全程游戏真机30fps实录 ◆"
+      }
+    },
+    {
+      "id": "hk_clear",
+      "hook_type": "satisfying_clear",
+      "angle": "下班解压！32位Q萌好汉满屏神兵割草",
+      "duration_sec": 2.4,
+      "card": {
+        "bg_image": "Assets/Resources/Art/recruit_stage_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "★ 极致解压 · 爽快割草 ★",
+        "headline": ["满屏神兵弹幕", "一秒清屏太爽了"],
+        "subline": "单手3分钟一局 · 摸鱼解压神器",
+        "hero_image": "Assets/Resources/Art/hero_huarong.png",
+        "footer": "◆ 微信即点即玩 · 无需下载 ◆"
+      }
+    },
+    {
+      "id": "hk_hero",
+      "hook_type": "zero_to_hero",
+      "angle": "开局1星小卒→二合觉醒天罡神将！",
+      "duration_sec": 2.4,
+      "card": {
+        "bg_image": "Assets/Resources/Art/home_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "🔥 逆袭蜕变 · 觉醒奥义",
+        "headline": ["1星小卒二合", "秒变满星神将！"],
+        "subline": "林冲武松鲁智深齐聚 · 战力翻倍",
+        "hero_image": "Assets/Resources/Art/hero_linchong.png",
+        "footer": "◆ 32位Q萌水浒好汉任你搭 ◆"
+      }
+    }
+  ],
+  "mids": [
+    {
+      "id": "mid_merge",
+      "badge": "● 真机实录",
+      "banner_title": "拖拽二合升星 · 神兵弹幕齐发",
+      "banner_sub": "伤害翻倍 觉醒奥义",
+      "clips": [
+        { "frame_pattern": "/tmp/c2_promo_frames/c2_merge_%04d.jpg", "source_fps": 30, "max_frames": 135 },
+        { "frame_pattern": "/tmp/c2_promo_frames/c1_autumn_%04d.jpg", "source_fps": 30, "max_frames": 135 }
+      ],
+      "sfx": [
+        { "file": "Assets/Resources/Sfx/awaken.mp3", "delay_ms": 2800, "volume": 0.95 },
+        { "file": "Assets/Resources/Sfx/cannon_boom.mp3", "delay_ms": 5400, "volume": 0.90 }
+      ]
+    },
+    {
+      "id": "mid_crowd",
+      "badge": "● 狂暴夜战",
+      "banner_title": "官军压境 · 满屏暴击爽快割草",
+      "banner_sub": "十连擂鼓 天罡降世",
+      "clips": [
+        { "frame_pattern": "/tmp/c2_promo_frames/c3_night_%04d.jpg", "source_fps": 30, "max_frames": 140 },
+        { "frame_pattern": "/tmp/c2_promo_frames/c4_recruit_%04d.jpg", "source_fps": 30, "max_frames": 115, "top_zoom": 1.09 }
+      ],
+      "sfx": [
+        { "file": "Assets/Resources/Sfx/blade_swing.mp3", "delay_ms": 3600, "volume": 0.95 },
+        { "file": "Assets/Resources/Sfx/awaken.mp3", "delay_ms": 7600, "volume": 0.98 }
+      ]
+    }
+  ],
+  "ctas": [
+    {
+      "id": "cta_play",
+      "duration_sec": 2.2,
+      "card": {
+        "bg_image": "Assets/Resources/Art/recruit_stage_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "headline": ["合成好汉", "爽快割草"],
+        "hero_image": "Assets/Resources/Art/hero_wusong.png",
+        "cta_button": "微信即点即玩 ▶",
+        "footer": "搜「宋江别慌张」免下载单手畅玩"
+      }
+    }
+  ],
+  "audio": {
+    "bgm": { "file": "Assets/StreamingAssets/Music/battle.mp3", "volume": 0.60 },
+    "sfx": [
+      { "file": "Assets/Resources/Sfx/victory.mp3", "delay_ms": -2100, "volume": 0.78 }
+    ]
+  }
+}

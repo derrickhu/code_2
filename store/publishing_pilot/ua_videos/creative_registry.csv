@@ -1,0 +1,7 @@
+﻿creative_id,game_key,hook_type,hook_id,mid_id,cta_id,angle,format,duration_sec,voice_type,creator_id,status,file,size_mb
+biehuang_hk_fail_mid_merge_cta_play_p1,biehuang,fail_bait,hk_fail,mid_merge,cta_play,宋江告急！90%的人第3波就顶不住？,720x1280_video,13.1,bgm_sfx_only,,draft,biehuang_hk_fail_mid_merge_cta_play_p1.mp4,4.66
+biehuang_hk_fail_mid_crowd_cta_play_p1,biehuang,fail_bait,hk_fail,mid_crowd,cta_play,宋江告急！90%的人第3波就顶不住？,720x1280_video,12.6,bgm_sfx_only,,draft,biehuang_hk_fail_mid_crowd_cta_play_p1.mp4,4.52
+biehuang_hk_clear_mid_merge_cta_play_p1,biehuang,satisfying_clear,hk_clear,mid_merge,cta_play,下班解压！32位Q萌好汉满屏神兵割草,720x1280_video,13.1,bgm_sfx_only,,draft,biehuang_hk_clear_mid_merge_cta_play_p1.mp4,4.61
+biehuang_hk_clear_mid_crowd_cta_play_p1,biehuang,satisfying_clear,hk_clear,mid_crowd,cta_play,下班解压！32位Q萌好汉满屏神兵割草,720x1280_video,12.6,bgm_sfx_only,,draft,biehuang_hk_clear_mid_crowd_cta_play_p1.mp4,4.56
+biehuang_hk_hero_mid_merge_cta_play_p1,biehuang,zero_to_hero,hk_hero,mid_merge,cta_play,开局1星小卒→二合觉醒天罡神将！,720x1280_video,13.1,bgm_sfx_only,,draft,biehuang_hk_hero_mid_merge_cta_play_p1.mp4,4.56
+biehuang_hk_hero_mid_crowd_cta_play_p1,biehuang,zero_to_hero,hk_hero,mid_crowd,cta_play,开局1星小卒→二合觉醒天罡神将！,720x1280_video,12.6,bgm_sfx_only,,draft,biehuang_hk_hero_mid_crowd_cta_play_p1.mp4,4.54

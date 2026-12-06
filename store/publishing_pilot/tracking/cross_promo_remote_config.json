@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0.0",
+  "target_game": "biehuang",
+  "slots": [
+    {
+      "source_game_key": "songjiang",
+      "slot_id": "lobby_float",
+      "target_game_key": "biehuang",
+      "target_game_name": "宋江别慌张",
+      "target_wechat_appid": "wxde332003e4d0ef23",
+      "creative_id": "biehuang_matrix_songjiang_float_v1",
+      "path": "?utm_source=studio_matrix&utm_medium=lobby_float&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_songjiang_float_v1&from_game=songjiang",
+      "badge": "水浒新作",
+      "cta": "二合割草▶",
+      "enabled": true
+    },
+    {
+      "source_game_key": "petTower",
+      "slot_id": "settle_card",
+      "target_game_key": "biehuang",
+      "target_game_name": "宋江别慌张",
+      "target_wechat_appid": "wxde332003e4d0ef23",
+      "creative_id": "biehuang_matrix_pettower_settle_v1",
+      "path": "?utm_source=studio_matrix&utm_medium=settle_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_pettower_settle_v1&from_game=petTower",
+      "badge": "同厂解压",
+      "cta": "去救宋江▶",
+      "enabled": true
+    },
+    {
+      "source_game_key": "huahua",
+      "slot_id": "welfare_wall",
+      "target_game_key": "biehuang",
+      "target_game_name": "宋江别慌张",
+      "target_wechat_appid": "wxde332003e4d0ef23",
+      "creative_id": "biehuang_matrix_huahua_wall_v1",
+      "path": "?utm_source=studio_matrix&utm_medium=welfare_wall&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_huahua_wall_v1&from_game=huahua",
+      "badge": "试玩领礼",
+      "cta": "免下载玩▶",
+      "enabled": true
+    },
+    {
+      "source_game_key": "hotpot",
+      "slot_id": "lobby_float",
+      "target_game_key": "biehuang",
+      "target_game_name": "宋江别慌张",
+      "target_wechat_appid": "wxde332003e4d0ef23",
+      "creative_id": "biehuang_matrix_hotpot_float_v1",
+      "path": "?utm_source=studio_matrix&utm_medium=lobby_float&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_hotpot_float_v1&from_game=hotpot",
+      "badge": "爽快塔防",
+      "cta": "马上体验▶",
+      "enabled": true
+    }
+  ]
+}

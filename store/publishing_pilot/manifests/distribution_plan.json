@@ -1,0 +1,107 @@
+{
+  "game_key": "biehuang",
+  "game_name": "宋江别慌张",
+  "wechat_app_id": "wxde332003e4d0ef23",
+  "campaign": "202612_pilot_v1",
+  "studio_matrix": [
+    {
+      "from_game": "songjiang",
+      "from_game_name": "营救宋江",
+      "slot": "lobby_float",
+      "creative_id": "biehuang_matrix_songjiang_float_v1",
+      "badge": "水浒新作",
+      "cta": "二合割草▶"
+    },
+    {
+      "from_game": "petTower",
+      "from_game_name": "灵宠消消塔",
+      "slot": "settle_card",
+      "creative_id": "biehuang_matrix_pettower_settle_v1",
+      "badge": "同厂解压",
+      "cta": "去救宋江▶"
+    },
+    {
+      "from_game": "huahua",
+      "from_game_name": "花花妙屋",
+      "slot": "welfare_wall",
+      "creative_id": "biehuang_matrix_huahua_wall_v1",
+      "badge": "试玩领礼",
+      "cta": "免下载玩▶"
+    },
+    {
+      "from_game": "hotpot",
+      "from_game_name": "别捞水果",
+      "slot": "lobby_float",
+      "creative_id": "biehuang_matrix_hotpot_float_v1",
+      "badge": "爽快塔防",
+      "cta": "马上体验▶"
+    }
+  ],
+  "cps_partners": [
+    {
+      "cps_id": "wx_cps_pool",
+      "name": "微信官方CPS推荐库",
+      "medium": "cps_component",
+      "creative_id": "biehuang_cps_wxpool_v1"
+    },
+    {
+      "cps_id": "alliance_casual_01",
+      "name": "非竞品休闲联盟1:1换量",
+      "medium": "alliance_swap",
+      "creative_id": "biehuang_swap_casual01_v1"
+    }
+  ],
+  "content_links": [
+    {
+      "id": "wxc_official_video",
+      "channel_group": "creator_content",
+      "utm_source": "wx_channels",
+      "utm_medium": "short_video",
+      "creative_id": "biehuang_hk_fail_mid_merge_cta_play_p1",
+      "creator_id": "official_wxc",
+      "label": "官方视频号挂链短视频"
+    },
+    {
+      "id": "wxc_live_cps",
+      "channel_group": "creator_content",
+      "utm_source": "wx_channels_live",
+      "utm_medium": "live_cps",
+      "creative_id": "biehuang_hk_clear_mid_crowd_cta_play_p1",
+      "creator_id": "live_cps_pool",
+      "label": "视频号直播CPS达人挂载"
+    },
+    {
+      "id": "wx_oa_guide",
+      "channel_group": "creator_content",
+      "utm_source": "wx_oa",
+      "utm_medium": "article_card",
+      "creative_id": "biehuang_hk_hero_mid_merge_cta_play_p1",
+      "label": "公众号攻略文搜一搜SEO导流"
+    },
+    {
+      "id": "official_site_qr",
+      "channel_group": "official_pool",
+      "utm_source": "official_site",
+      "utm_medium": "qr_code",
+      "creative_id": "biehuang_site_hero_v1",
+      "label": "工作室官网专题页小程序码"
+    }
+  ],
+  "social_shares": [
+    {
+      "share_scene": "revive_help",
+      "creative_id": "biehuang_share_revive_v1",
+      "label": "战败求助救宋江（借粮草/援军）"
+    },
+    {
+      "share_scene": "boss_brag",
+      "creative_id": "biehuang_share_clear_v1",
+      "label": "满屏割草通关炫耀"
+    },
+    {
+      "share_scene": "gacha_lucky",
+      "creative_id": "biehuang_share_legend_v1",
+      "label": "天罡传说好汉欧气炫耀"
+    }
+  ]
+}

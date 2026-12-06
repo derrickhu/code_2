@@ -1,0 +1,123 @@
+{
+  "game_key": "biehuang",
+  "wechat_app_id": "wxde332003e4d0ef23",
+  "links": [
+    {
+      "id": "matrix_songjiang_lobby_float",
+      "channel_group": "studio_matrix",
+      "provider": "studio_matrix",
+      "label": "工作室矩阵互推: 营救宋江 (lobby_float)",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=studio_matrix&utm_medium=lobby_float&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_songjiang_float_v1&from_game=songjiang",
+      "query": "utm_source=studio_matrix&utm_medium=lobby_float&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_songjiang_float_v1&from_game=songjiang"
+    },
+    {
+      "id": "matrix_petTower_settle_card",
+      "channel_group": "studio_matrix",
+      "provider": "studio_matrix",
+      "label": "工作室矩阵互推: 灵宠消消塔 (settle_card)",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=studio_matrix&utm_medium=settle_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_pettower_settle_v1&from_game=petTower",
+      "query": "utm_source=studio_matrix&utm_medium=settle_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_pettower_settle_v1&from_game=petTower"
+    },
+    {
+      "id": "matrix_huahua_welfare_wall",
+      "channel_group": "studio_matrix",
+      "provider": "studio_matrix",
+      "label": "工作室矩阵互推: 花花妙屋 (welfare_wall)",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=studio_matrix&utm_medium=welfare_wall&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_huahua_wall_v1&from_game=huahua",
+      "query": "utm_source=studio_matrix&utm_medium=welfare_wall&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_huahua_wall_v1&from_game=huahua"
+    },
+    {
+      "id": "matrix_hotpot_lobby_float",
+      "channel_group": "studio_matrix",
+      "provider": "studio_matrix",
+      "label": "工作室矩阵互推: 别捞水果 (lobby_float)",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=studio_matrix&utm_medium=lobby_float&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_hotpot_float_v1&from_game=hotpot",
+      "query": "utm_source=studio_matrix&utm_medium=lobby_float&utm_campaign=202612_pilot_v1&utm_content=biehuang_matrix_hotpot_float_v1&from_game=hotpot"
+    },
+    {
+      "id": "cps_wx_cps_pool",
+      "channel_group": "cps_partner",
+      "provider": "cps",
+      "label": "CPS/联运合作: 微信官方CPS推荐库",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=cps&utm_medium=cps_component&utm_campaign=202612_pilot_v1&utm_content=biehuang_cps_wxpool_v1&cps_id=wx_cps_pool",
+      "query": "utm_source=cps&utm_medium=cps_component&utm_campaign=202612_pilot_v1&utm_content=biehuang_cps_wxpool_v1&cps_id=wx_cps_pool"
+    },
+    {
+      "id": "cps_alliance_casual_01",
+      "channel_group": "cps_partner",
+      "provider": "cps",
+      "label": "CPS/联运合作: 非竞品休闲联盟1:1换量",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=cps&utm_medium=alliance_swap&utm_campaign=202612_pilot_v1&utm_content=biehuang_swap_casual01_v1&cps_id=alliance_casual_01",
+      "query": "utm_source=cps&utm_medium=alliance_swap&utm_campaign=202612_pilot_v1&utm_content=biehuang_swap_casual01_v1&cps_id=alliance_casual_01"
+    },
+    {
+      "id": "wxc_official_video",
+      "channel_group": "creator_content",
+      "provider": "wx_channels",
+      "label": "官方视频号挂链短视频",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=wx_channels&utm_medium=short_video&utm_campaign=202612_pilot_v1&utm_content=biehuang_hk_fail_mid_merge_cta_play_p1&creator_id=official_wxc",
+      "query": "utm_source=wx_channels&utm_medium=short_video&utm_campaign=202612_pilot_v1&utm_content=biehuang_hk_fail_mid_merge_cta_play_p1&creator_id=official_wxc"
+    },
+    {
+      "id": "wxc_live_cps",
+      "channel_group": "creator_content",
+      "provider": "wx_channels_live",
+      "label": "视频号直播CPS达人挂载",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=wx_channels_live&utm_medium=live_cps&utm_campaign=202612_pilot_v1&utm_content=biehuang_hk_clear_mid_crowd_cta_play_p1&creator_id=live_cps_pool",
+      "query": "utm_source=wx_channels_live&utm_medium=live_cps&utm_campaign=202612_pilot_v1&utm_content=biehuang_hk_clear_mid_crowd_cta_play_p1&creator_id=live_cps_pool"
+    },
+    {
+      "id": "wx_oa_guide",
+      "channel_group": "creator_content",
+      "provider": "wx_oa",
+      "label": "公众号攻略文搜一搜SEO导流",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=wx_oa&utm_medium=article_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_hk_hero_mid_merge_cta_play_p1",
+      "query": "utm_source=wx_oa&utm_medium=article_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_hk_hero_mid_merge_cta_play_p1"
+    },
+    {
+      "id": "official_site_qr",
+      "channel_group": "official_pool",
+      "provider": "official_site",
+      "label": "工作室官网专题页小程序码",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=official_site&utm_medium=qr_code&utm_campaign=202612_pilot_v1&utm_content=biehuang_site_hero_v1",
+      "query": "utm_source=official_site&utm_medium=qr_code&utm_campaign=202612_pilot_v1&utm_content=biehuang_site_hero_v1"
+    },
+    {
+      "id": "share_revive_help",
+      "channel_group": "social_viral",
+      "provider": "share",
+      "label": "社交分享卡片: 战败求助救宋江（借粮草/援军）",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=share&utm_medium=share_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_share_revive_v1&share_scene=revive_help&inviter_id=%7BUSER_OPENID%7D",
+      "query": "utm_source=share&utm_medium=share_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_share_revive_v1&share_scene=revive_help&inviter_id=%7BUSER_OPENID%7D"
+    },
+    {
+      "id": "share_boss_brag",
+      "channel_group": "social_viral",
+      "provider": "share",
+      "label": "社交分享卡片: 满屏割草通关炫耀",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=share&utm_medium=share_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_share_clear_v1&share_scene=boss_brag&inviter_id=%7BUSER_OPENID%7D",
+      "query": "utm_source=share&utm_medium=share_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_share_clear_v1&share_scene=boss_brag&inviter_id=%7BUSER_OPENID%7D"
+    },
+    {
+      "id": "share_gacha_lucky",
+      "channel_group": "social_viral",
+      "provider": "share",
+      "label": "社交分享卡片: 天罡传说好汉欧气炫耀",
+      "wechat_app_id": "wxde332003e4d0ef23",
+      "path": "?utm_source=share&utm_medium=share_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_share_legend_v1&share_scene=gacha_lucky&inviter_id=%7BUSER_OPENID%7D",
+      "query": "utm_source=share&utm_medium=share_card&utm_campaign=202612_pilot_v1&utm_content=biehuang_share_legend_v1&share_scene=gacha_lucky&inviter_id=%7BUSER_OPENID%7D"
+    }
+  ]
+}
