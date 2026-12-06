@@ -322,6 +322,73 @@ namespace Liangshan.Sim
             return r;
         }
 
+        // ---------------- 每日观影豪礼（1 / 3 / 6 / 10 次里程碑宝箱） ----------------
+
+        public static readonly int[] AdBoxNeed = { 1, 3, 6, 10 };
+
+        static readonly string[] AdBoxTierNames = { "招募令箱", "神兵宝箱", "锻造豪礼", "传说天书" };
+
+        /// <summary>今日已完整观看的激励视频总次数（复用每日 Act.Ad 计数，零点随 RollDay 清零）。</summary>
+        public static int AdWatchToday(SaveData s) =>
+            s != null && s.Task != null && (int)Act.Ad < s.Task.Length ? s.Task[(int)Act.Ad] : 0;
+
+        public static Item[] AdBoxReward(int k)
+        {
+            switch (k)
+            {
+                case 0: return new[] { Tk(1), Cp(1000) };
+                case 1: return new[] { new Item(Cur.GearBox, 1), new Item(Cur.Ingot, 80) };
+                case 2: return new[] { Tk(2), new Item(Cur.ForgeStone, 4), new Item(Cur.Ingot, 120) };
+                default: return new[] { new Item(Cur.Tome, 1), new Item(Cur.Meteor, 10), new Item(Cur.Ingot, 200) };
+            }
+        }
+
+        public static bool CanAdBox(SaveData s, int k) =>
+            s != null && k >= 0 && k < AdBoxNeed.Length
+            && (s.AdBox & (1 << k)) == 0
+            && AdWatchToday(s) >= AdBoxNeed[k];
+
+        public static Item[] OpenAdBox(SaveData s, int k)
+        {
+            if (!CanAdBox(s, k)) return null;
+            s.AdBox |= 1 << k;
+            var r = AdBoxReward(k);
+            foreach (var it in r) Give(s, it);
+            return r;
+        }
+
+        /// <summary>今日可立即开启的观影豪礼宝箱数（仅真有奖可领时才点亮红点，克制不骚扰）。</summary>
+        public static int AdBoxBadge(SaveData s)
+        {
+            if (s == null) return 0;
+            int n = 0;
+            for (int k = 0; k < AdBoxNeed.Length; k++) if (CanAdBox(s, k)) n++;
+            return n;
+        }
+
+        /// <summary>福利入口总红点数：免费每日福利 + 已达档可领的观影豪礼宝箱。</summary>
+        public static int WelfareTotalBadge(SaveData s, int today) =>
+            (CanWelfare(s, today) ? 1 : 0) + AdBoxBadge(s);
+
+        /// <summary>温和、体面的观影豪礼进度文案（复用在福利页与极速确认卡底部）。</summary>
+        public static string AdBoxProgressHint(SaveData s)
+        {
+            if (s == null) return "";
+            int claimable = AdBoxBadge(s);
+            if (claimable > 0)
+                return $"今日已有 {claimable} 个观影豪礼宝箱可开启！";
+            int cur = AdWatchToday(s);
+            for (int k = 0; k < AdBoxNeed.Length; k++)
+            {
+                if ((s.AdBox & (1 << k)) != 0) continue;
+                int need = AdBoxNeed[k];
+                int left = Math.Max(1, need - cur);
+                string tierName = k < AdBoxTierNames.Length ? AdBoxTierNames[k] : "豪礼宝箱";
+                return $"观影豪礼 {cur}/{need} · 再看 {left} 次领{tierName}";
+            }
+            return "今日观影豪礼已全部圆满领取";
+        }
+
         // ---------------- 微信游戏圈（入圈领奖 + 累计链式解锁 + 今日互动日常，全部对齐 wx.getGameClubData 官方可查字段） ----------------
 
         public enum ClubMetric { Join, TotalLikes, TotalComments, DayLikes, DayComments, DayPosts }

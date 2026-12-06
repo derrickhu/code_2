@@ -1016,6 +1016,7 @@ namespace Liangshan
             public float T, Dur, Delay;
             public Action Done;
             public UnityEngine.Object Owner;
+            public string OwnerName;
         }
 
         static Tween _i;
@@ -1025,7 +1026,18 @@ namespace Liangshan
         public static void Init(GameObject host) { if (_i == null) _i = host.AddComponent<Tween>(); }
 
         public static void Run(UnityEngine.Object owner, float dur, Action<float> step, Action done = null, float delay = 0)
-            => _i._add.Add(new Job { Owner = owner, Dur = Mathf.Max(0.0001f, dur), Delay = delay, Done = done, Step = step });
+        {
+            if (_i == null || owner == null || step == null) return;
+            _i._add.Add(new Job
+            {
+                Owner = owner,
+                OwnerName = owner.name,
+                Dur = Mathf.Max(0.0001f, dur),
+                Delay = delay,
+                Done = done,
+                Step = step
+            });
+        }
 
         void Update()
         {
@@ -1045,13 +1057,13 @@ namespace Liangshan
                 catch (Exception e)
                 {
                     _jobs.RemoveAt(i);
-                    Debug.LogException(e);
+                    Analytics.ReportCaughtException("Tween.Step:" + j.OwnerName, e);
                     continue;
                 }
                 if (k < 1f) continue;
                 _jobs.RemoveAt(i);
                 try { j.Done?.Invoke(); }
-                catch (Exception e) { Debug.LogException(e); }
+                catch (Exception e) { Analytics.ReportCaughtException("Tween.Done:" + j.OwnerName, e); }
             }
         }
 
@@ -1062,9 +1074,10 @@ namespace Liangshan
 
         public static void Pop(Transform t, float dur = 0.3f, float delay = 0)
         {
+            if (t == null) return;
             var target = t.localScale == Vector3.zero ? Vector3.one : t.localScale;
             t.localScale = Vector3.zero;
-            Run(t, dur, k => t.localScale = target * OutBack(k), null, delay);
+            Run(t, dur, k => { if (t) t.localScale = target * OutBack(k); }, null, delay);
         }
 
         static readonly HashSet<Transform> Punching = new HashSet<Transform>();
@@ -1076,7 +1089,7 @@ namespace Liangshan
         {
             if (t == null || !Punching.Add(t)) return;
             var baseScale = t.localScale;
-            Run(t, dur, k => t.localScale = baseScale * (1f + Mathf.Sin(k * Mathf.PI) * amount), () =>
+            Run(t, dur, k => { if (t) t.localScale = baseScale * (1f + Mathf.Sin(k * Mathf.PI) * amount); }, () =>
             {
                 Punching.Remove(t);
                 if (t) t.localScale = baseScale;
@@ -1085,8 +1098,9 @@ namespace Liangshan
 
         public static void Fade(CanvasGroup g, float from, float to, float dur, Action done = null, float delay = 0)
         {
+            if (g == null) return;
             g.alpha = from;
-            Run(g, dur, k => g.alpha = Mathf.Lerp(from, to, k), done, delay);
+            Run(g, dur, k => { if (g) g.alpha = Mathf.Lerp(from, to, k); }, done, delay);
         }
     }
 

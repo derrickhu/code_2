@@ -146,7 +146,8 @@ namespace Liangshan
 
         /// <summary>复刻参考图 1 顶部木栓暖米黄积分挂板：左侧大积分徽章 + 等间距一字排开的奖励箱（绝不再按非线性比例挤成一团！）。</summary>
         static void BoxBar(Transform p, float y, float w, int points, int[] need, Func<int, bool> opened, Func<int, bool> can,
-            Action<int> open, string[] icons, Func<int, IList<Item>> preview, Transform tipLayer, string boxAnchor = null)
+            Action<int> open, string[] icons, Func<int, IList<Item>> preview, Transform tipLayer, string boxAnchor = null,
+            string badgeIcon = "ic_active", string unitSuffix = "", string previewFmt = "积分达到 {0} 即可开启领取")
         {
             const float trayH = 186f;
             var tray = Ui.Rect(p, "boxTray");
@@ -185,15 +186,15 @@ namespace Liangshan
             // 贯穿各节点的清爽胶囊进度连接轨道
             Bar(tray, new Vector2(trackStart + trackW * 0.5f, 4f), new Vector2(trackW, 20f), segProg, Claim);
 
-            // 左侧当前总活跃/总积分花瓣圆章（压在轨道起点之上）
+            // 左侧当前总活跃/总积分/观影次数花瓣圆章（压在轨道起点之上）
             var badge = Ui.Rect(tray, "curPts");
             badge.anchoredPosition = new Vector2(leftBadgeX, 6f);
             badge.sizeDelta = new Vector2(112, 128);
             Slot(badge, "slot_orange", 96f, new Vector2(0, 10f));
-            Ui.Icon(badge, "ic_active", 72f, new Vector2(0, 12f));
-            Ui.Outlined(badge, points.ToString(), 28, Color.white, new Vector2(0, -48f), new Vector2(110, 36), Pal.Hex("4A2E14"), 2.2f);
+            Ui.Icon(badge, string.IsNullOrEmpty(badgeIcon) ? "ic_active" : badgeIcon, 70f, new Vector2(0, 12f));
+            Ui.Outlined(badge, points + unitSuffix, 26, Color.white, new Vector2(0, -48f), new Vector2(110, 36), Pal.Hex("4A2E14"), 2.2f);
 
-            // 等间距排布 5 个阶段宝箱（彻底消除 50 与 100 贴脸拥挤！）
+            // 等间距排布阶段宝箱
             bool boundBox = false;
             for (int k = 0; k < count; k++)
             {
@@ -213,14 +214,13 @@ namespace Liangshan
                 {
                     var glow = Ui.Box(c, new Vector2(138, 138), new Vector2(0, 8f), Pal.Gold.A(0.48f), Art.SoftDot);
                     glow.transform.SetAsFirstSibling();
-                    Tween.Run(glow, 999f, t => glow.color = Pal.Gold.A(0.28f + 0.22f * Mathf.Sin(t * 999f * 5f)));
+                    Tween.Run(glow, 999f, t => { if (glow) glow.color = Pal.Gold.A(0.28f + 0.22f * Mathf.Sin(t * 999f * 5f)); });
                 }
 
                 string closedIc = icons[Mathf.Min(k, icons.Length - 1)];
                 var ic = Ui.Icon(c, o ? ChestOpenArt(closedIc) : closedIc, 74f, new Vector2(0, 10f));
                 if (o) ic.color = new Color(0.9f, 0.9f, 0.9f, 0.72f);
 
-                // 箱底清晰门槛数字（暖深棕粗体，如同参考图 20 / 50 / 80 / 100）
                 if (o)
                 {
                     Check(c, new Vector2(28f, -18f), 30f);
@@ -228,7 +228,7 @@ namespace Liangshan
                 }
                 else
                 {
-                    Ui.Label(c, need[k].ToString(), 24, ok ? Pal.Hex("B85C08") : WarmTitle,
+                    Ui.Label(c, need[k] + unitSuffix, 24, ok ? Pal.Hex("B85C08") : WarmTitle,
                         new Vector2(0, -52f), new Vector2(96, 30), TextAnchor.MiddleCenter, Fonts.Heavy);
                 }
 
@@ -236,7 +236,7 @@ namespace Liangshan
                 {
                     Dot(c, new Vector2(36f, 44f));
                     var t0 = ic.transform;
-                    Tween.Run(ic, 999f, t => t0.localRotation = Quaternion.Euler(0, 0, 6.5f * Mathf.Sin(t * 999f * 8.5f)));
+                    Tween.Run(ic, 999f, t => { if (t0) t0.localRotation = Quaternion.Euler(0, 0, 6.5f * Mathf.Sin(t * 999f * 8.5f)); });
                 }
 
                 var hit = Ui.Box(c, new Vector2(104, 124), Vector2.zero, new Color(0, 0, 0, 0), Art.White, "hit");
@@ -244,7 +244,7 @@ namespace Liangshan
                 {
                     if (can(kk)) open(kk);
                     else if (opened(kk)) Ui.Toast("已经领过了", 200);
-                    else BoxPreview(tipLayer, preview(kk), $"积分达到 {need[kk]} 即可开启领取");
+                    else BoxPreview(tipLayer, preview(kk), string.Format(previewFmt, need[kk]));
                 }, c);
             }
         }
@@ -535,24 +535,35 @@ namespace Liangshan
             }
         }
 
-        // ---------------- 每日福利 ----------------
+        static readonly string[] AdChestIcons = { "ic_chest_wood", "ic_chest_silver", "ic_chest_gold", "ic_chest" };
+
+        // ---------------- 每日福利（含每日观影豪礼 1/3/6/10 次宝箱） ----------------
 
         public static void Welfare(Transform layer)
         {
             int today = Profile.Today;
-            Modal(layer, "welfare", "每日福利", new Vector2(880, 880), out var p, Pal.Gold, 24f);
-            WelfareBottomTabs(p, layer, 440f, 0);
-            Ui.Skin(p, "quest_tray", new Vector2(796, 260), new Vector2(0, 210), 1f);
-            Ui.Box(p, new Vector2(260, 220), new Vector2(0, 218), Pal.Gold.A(0.32f), Art.SoftDot);
-            Ui.Icon(p, "tab_welfare", 206, new Vector2(0, 222));
+            Meta.RollDay(S, today);
+            const float ph = 1010f;
+            float top = ph * 0.5f;
+            Modal(layer, "welfare", "每日福利", new Vector2(940f, ph), out var p, Pal.Gold, 24f);
+            WelfareBottomTabs(p, layer, top, 0);
+
             bool can = Meta.CanWelfare(S, today);
             bool canAd = Meta.CanAdWelfare(S, today);
-            Ui.Label(p, canAd ? "今日免费份已领 · 看视频可额外再领一份军需" : "梁山军需每日犒赏 · 零点准时刷新", 26, WarmTitle, new Vector2(0, 108), new Vector2(740, 38), TextAnchor.MiddleCenter, Fonts.Heavy);
 
-            ItemRow(p, new List<Item>(Meta.WelfareReward(S)), new Vector2(0, -48), 136);
+            // 1. 上半区：梁山每日军需犒赏（左钱袋徽章 + 右标题与 3 格军需奖励，整洁大气）
+            Ui.Skin(p, "quest_tray", new Vector2(856f, 298f), new Vector2(0f, 272f), 1f, null, "dailyTray");
+            Ui.Box(p, new Vector2(210f, 192f), new Vector2(-288f, 272f), Pal.Gold.A(0.30f), Art.SoftDot);
+            Ui.Icon(p, "tab_welfare", 170f, new Vector2(-288f, 276f));
+
+            Ui.Label(p, "梁山每日军需犒赏", 32, WarmTitle, new Vector2(96f, 368f), new Vector2(540f, 42f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(p, canAd ? "今日免费份已领 · 看视频可再领一份" : can ? "每日零点准时刷新 · 免费立领军需" : "今日军需已全部领取 · 明日再来",
+                23, canAd ? Pal.Hex("B85C08") : WarmSub, new Vector2(96f, 328f), new Vector2(540f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            ItemRow(p, new List<Item>(Meta.WelfareReward(S)), new Vector2(72f, 218f), 108f);
+
             string btnTxt = can ? "免费领取" : canAd ? "再领一份" : "明日再来";
             Color btnCol = can ? Claim : canAd ? Pal.Green : Pal.Slate;
-            var btn = Ui.Btn(p, btnTxt, new Vector2(340, 108), new Vector2(0, -286), btnCol, () =>
+            var btn = Ui.Btn(p, btnTxt, new Vector2(360f, 94f), new Vector2(0f, 52f), btnCol, () =>
             {
                 if (can)
                 {
@@ -569,11 +580,51 @@ namespace Liangshan
                     var got = Meta.ClaimAdWelfare(S, today);
                     if (got == null) return;
                     Save();
-                    Welfare(layer);
-                    ShowRewards(layer, "福利加赠", new List<Item>(got));
+                    if (layer != null)
+                    {
+                        Welfare(layer);
+                        ShowRewards(layer, "福利加赠", new List<Item>(got));
+                    }
                 });
-            }, canAd ? 36 : 40, canAd ? "ic_ad" : null);
-            if (can) Dot(btn, new Vector2(154, 42));
+            }, canAd ? 35 : 38, canAd ? "ic_ad" : null);
+            if (can) Dot(btn, new Vector2(162f, 36f));
+
+            // 雅致鎏金细分割线
+            var div = Ui.Box(p, new Vector2(820f, 3f), new Vector2(0f, -24f), Pal.Hex("DFCFA8"), Art.White, "divider");
+            div.raycastTarget = false;
+
+            // 2. 下半区：每日观影豪礼（1 / 3 / 6 / 10 次里程碑宝箱，复刻任务宝箱同款国风手绘挂板）
+            int adCnt = Meta.AdWatchToday(S);
+            int adClaimable = Meta.AdBoxBadge(S);
+            Ui.Label(p, "每日观影豪礼", 34, WarmTitle, new Vector2(-196f, -72f), new Vector2(440f, 44f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            var cntPill = Ui.Box(p, new Vector2(246f, 44f), new Vector2(298f, -72f), Pal.Hex("F3E1B8"), Art.Pill, "adCntPill");
+            cntPill.raycastTarget = false;
+            Ui.Label(cntPill.transform, $"今日观影 {adCnt} 次", 23, Pal.Hex("8A4208"), Vector2.zero, new Vector2(236f, 38f), TextAnchor.MiddleCenter, Fonts.Heavy);
+
+            Ui.Label(p, Meta.AdBoxProgressHint(S), 24, adClaimable > 0 ? Pal.Hex("B85C08") : WarmSub,
+                new Vector2(0f, -118f), new Vector2(830f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+
+            BoxBar(p, -254f, 856f, adCnt, Meta.AdBoxNeed,
+                k => (S.AdBox & (1 << k)) != 0,
+                k => Meta.CanAdBox(S, k),
+                k =>
+                {
+                    var got = Meta.OpenAdBox(S, k);
+                    if (got == null) return;
+                    Save();
+                    Welfare(layer);
+                    ShowRewards(layer, $"观影豪礼 · {Meta.AdBoxNeed[k]} 次宝箱", new List<Item>(got));
+                },
+                AdChestIcons,
+                Meta.AdBoxReward,
+                layer,
+                "welfare_ad_box",
+                "ic_ad",
+                "次",
+                "今日观影满 {0} 次即可开启领取");
+
+            Ui.Label(p, "游戏内任意观影均可累计进度 · 达档点箱即领 · 零点刷新", 22, WarmSub,
+                new Vector2(0f, -402f), new Vector2(830f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
         }
     }
 }

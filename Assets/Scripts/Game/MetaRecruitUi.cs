@@ -453,6 +453,36 @@ namespace Liangshan
                 {
                     Ui.Btn(btns, "查看十连战果", new Vector2(440, 122), Vector2.zero, Pal.Gold, CloseStage, 38);
                 }
+                else if (Meta.InCoreGuide(S) && pl.Hero == Meta.GuideFirstHero && S.GuideStage <= Meta.GuideRecruitDone)
+                {
+                    // v1.0.8 极简 4 步核心闭环：首抽必出史诗花荣后提供「一键上阵升级」直达出征第 2 关，告别 8 步繁琐菜单切换！
+                    var quickBtn = Ui.Btn(btns, "一键上阵升级", new Vector2(520, 124), new Vector2(0, 14), Pal.Gold, () =>
+                    {
+                        if (closed) return;
+                        closed = true;
+                        float beforePw = Meta.TeamPower(S);
+                        Meta.QuickDeployAndUpgradeGuideHero(S, out _, out bool leveled);
+                        Profile.Save();
+                        MetaFx.Dismiss(root);
+                        Sfx.Play(Snd.Unlock, 0.9f);
+                        var home = Game.I != null ? Game.I.Home : null;
+                        if (home != null)
+                        {
+                            home.SetTab(HomeScreen.TabBattle);
+                            if (home.Layer != null)
+                                MetaFx.StatUp(home.Layer, "战力", beforePw, Meta.TeamPower(S));
+                        }
+                        Ui.Toast(leveled
+                            ? "花荣已自动上阵并升至 2 级！即刻出征第 2 关！"
+                            : "花荣已自动上阵！即刻出征第 2 关检验威力！", 230);
+                        GuideCtrl.NotifyRefresh();
+                    }, 40, null, Pal.Hex("542F06"));
+                    Dot(quickBtn, new Vector2(244, 48));
+                    var laterLbl = Ui.Outlined(btns, "稍后自行编队", 24, Pal.Hex("D8E4F0"),
+                        new Vector2(0, -76), new Vector2(260, 42), Pal.Ink, 1.5f);
+                    laterLbl.raycastTarget = true;
+                    Ui.Tap(laterLbl, CloseStage, null, false);
+                }
                 else
                 {
                     Ui.Btn(btns, "收入麾下", new Vector2(316, 120), new Vector2(-182, 0), Pal.Azure, CloseStage, 38);

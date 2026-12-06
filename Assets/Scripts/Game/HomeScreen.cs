@@ -391,15 +391,15 @@ namespace Liangshan
                 int leftCnt = showSocial ? 5 : 4;
                 SideDock(-468, colY, colStepL, leftCnt);
                 int lIdx = 0;
-                SideBtn(-468, colY + colStepL * lIdx++, "tab_welfare", "福利", Meta.CanWelfare(S, day), () => MetaUi.Welfare(Layer));
+                SideBtn(-468, colY + colStepL * lIdx++, "tab_welfare", "福利", Meta.WelfareTotalBadge(S, day) > 0, () => MetaUi.Welfare(Layer));
                 if (showSocial) SideBtn(-468, colY + colStepL * lIdx++, "tab_club", "游戏圈", Meta.ClubBadge(S, day), () => MetaUi.GameClub(Layer));
                 SideBtn(-468, colY + colStepL * lIdx++, "tab_gift", "签到", Meta.CanSign(S, day), () => MetaUi.SignIn(Layer));
                 SideBtn(-468, colY + colStepL * lIdx++, "ic_feast", "聚义宴", MealBadge(), () => MetaUi.Meals(Layer));
                 var starBtn = SideBtn(-468, colY + colStepL * lIdx, "ic_chest_gold", $"★{stars}/30", chapDot, () => MetaUi.ChapterChests(Layer, chap));
-                if (chapDot)
+                if (chapDot && starBtn != null && starBtn.childCount > 2)
                 {
                     var chestIc = starBtn.GetChild(2);
-                    Tween.Run(chestIc, 999f, kk => chestIc.localRotation = Quaternion.Euler(0f, 0f, 6f * Mathf.Sin(kk * 999f * 7f)));
+                    Tween.Run(chestIc, 999f, kk => { if (chestIc) chestIc.localRotation = Quaternion.Euler(0f, 0f, 6f * Mathf.Sin(kk * 999f * 7f)); });
                 }
 
                 int rightCount = (Meta.SevenFinished(S) ? 2 : 3) + (showSocial ? 1 : 0);

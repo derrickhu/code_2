@@ -961,6 +961,100 @@ namespace Liangshan
             CloseModals();
         }
 
+        /// <summary>v1.0.8 核心 Feature 视觉验收快拍：覆盖福利观影豪礼、花荣一键上阵、第2关倍速轻引导、极速确认卡与通L2清爽主城。</summary>
+        IEnumerator FeatureQaShots()
+        {
+            _autoSkill = -1;
+
+            // 1) 每日福利（与旧版 15f_welfare 1:1 对照：0 次观影、免费份可领态）
+            var s0 = Meta.ExpectedSave(12);
+            s0.Cleared = 11;
+            s0.Selected = 12;
+            s0.Day = Profile.Today;
+            s0.WelfareDay = 0;
+            s0.AdWelfareDay = 0;
+            s0.Task[(int)Act.Ad] = 0;
+            s0.AdBox = 0;
+            Profile.Use(s0);
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(1.0f);
+            yield return ModalShot(() => MetaUi.Welfare(_home.Layer), "qa_01_welfare_fresh");
+
+            // 2) 每日福利（活跃态：今日免费份已领、已看 3 次视频、1 次箱已领、3 次神兵宝箱发光可领！）
+            s0.WelfareDay = Profile.Today + 1;
+            s0.Task[(int)Act.Ad] = 3;
+            s0.AdBox = 1 << 0;
+            Profile.Use(s0);
+            yield return ModalShot(() => MetaUi.Welfare(_home.Layer), "qa_02_welfare_claimable");
+            CloseModals();
+
+            // 3) 新手 L1 通关首抽史诗花荣：新版「一键上阵升级」高质感揭晓屏（10 步压到 4 步）
+            var sGuide = Meta.NewSave(Profile.Now);
+            sGuide.Day = Profile.Today;
+            sGuide.Cleared = 1;
+            sGuide.Selected = 1;
+            sGuide.Tokens = 3;
+            sGuide.Copper = 5000;
+            sGuide.GuideStage = Meta.GuideBattleDone;
+            sGuide.TutorialDone = 1;
+            Profile.Use(sGuide);
+            ShowHome(HomeScreen.TabShop);
+            yield return WaitReal(0.6f);
+            var pulls = Meta.Recruit(sGuide, 1, new Rng(77));
+            Meta.SyncGuideProgress(sGuide);
+            Profile.Save();
+            MetaUi.RecruitResult(_home.Layer, pulls);
+            yield return WaitReal(2.2f);
+            yield return Snap("qa_03_l1_quick_deploy");
+            CloseModals();
+
+            // 4) 通第 2 关回主城：仅柔和提示 1 个七日/日常软引导，零 13 步海啸轰炸
+            var sL2 = Meta.ExpectedSave(2);
+            sL2.Day = Profile.Today;
+            sL2.Cleared = 2;
+            sL2.Selected = 3;
+            sL2.GuideStage = Meta.GuideLoopDone;
+            sL2.TutorialDone = 1;
+            sL2.GuideFlags = 0;
+            sL2.GearBoxes = 1;
+            Profile.Use(sL2);
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(1.0f);
+            yield return Snap("qa_04_home_after_l2_clean");
+
+            // 5) 第 2 关实机战斗：非阻挡零暗幕「极速清场」轻引导 + 升级版「极速战斗」确认卡（含底部观影豪礼进度条）
+            var sBat = Meta.ExpectedSave(2);
+            sBat.Day = Profile.Today;
+            sBat.Cleared = 1;
+            sBat.Selected = 2;
+            sBat.GuideStage = Meta.GuideLoopDone;
+            sBat.TutorialDone = 1;
+            sBat.Task[(int)Act.Ad] = 1;
+            sBat.AdBox = 1 << 0;
+            sBat.AdSpeedDayCount = 0;
+            sBat.Speed2Day = 0;
+            sBat.SpeedBoostUntil = 0;
+            Profile.Use(sBat);
+            _autoSkill = -1;
+            Play(Defs.Level(2));
+            while (_battle == null) yield return null;
+            _battle.B.Coins += 260;
+            for (int i = 0; i < 4; i++)
+            {
+                _battle.Hud.PressSummon();
+                yield return WaitReal(0.18f);
+            }
+            yield return WaitReal(2.2f);
+            yield return Snap("qa_05a_l2_battle_clean");
+            _battle.Hud.ShowSpeedAdCoachForQa();
+            yield return WaitReal(0.45f);
+            yield return Snap("qa_05b_l2_speed_coach");
+            _battle.Hud.OpenSpeedModalForQa();
+            yield return WaitReal(0.55f);
+            yield return Snap("qa_06_speed_unlock_modal");
+            yield return WaitReal(0.2f);
+        }
+
         /// <summary>后期关卡：按标准养成让机器人打一局，看新敌人、新首领和章节战场。</summary>
         IEnumerator AutoBattle(int level, string prefix)
         {
@@ -1642,6 +1736,14 @@ namespace Liangshan
                     yield return FxBurst(new[] { HeroId.LinChong, HeroId.GuanSheng, HeroId.ZhuWu, HeroId.GongSun }, "fxb");
                 }
                 yield return FxBurst(new[] { HeroId.ShiXiu, HeroId.GuanSheng, HeroId.LiKui, HeroId.WuSong }, "fxc", true);
+                Application.Quit(0);
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-featureqa") >= 0)
+            {
+                Sfx.On = false;
+                Sfx.Music = false;
+                yield return FeatureQaShots();
                 Application.Quit(0);
                 yield break;
             }

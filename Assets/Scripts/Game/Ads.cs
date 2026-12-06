@@ -454,8 +454,13 @@ namespace Liangshan
         static void GrantAdTask()
         {
             if (Profile.S == null) return;
+            Meta.RollDay(Profile.S, Profile.Today);
+            int beforeBadge = Meta.AdBoxBadge(Profile.S);
             Meta.Progress(Profile.S, Act.Ad);
+            int afterBadge = Meta.AdBoxBadge(Profile.S);
             Profile.Save();
+            if (afterBadge > beforeBadge)
+                Ui.Toast("已解锁今日观影豪礼宝箱！可前往「福利」领取", 230);
         }
 
 #if LIANGSHAN_WX_AD

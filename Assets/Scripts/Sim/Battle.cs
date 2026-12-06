@@ -294,7 +294,11 @@ namespace Liangshan.Sim
         public int SummonCost => Defs.SummonCost(Summons);
         public int EnhanceCost => Defs.EnhanceCost(Enhances);
         public int SummonsToNextSlot => Slots.Count >= Layout.MaxSlots ? 0 : Defs.SummonsPerSlot - Recruited % Defs.SummonsPerSlot;
-        public float WaveProgress => Wave == 0 ? 0 : M.Clamp01(WaveAge / Defs.WaveTime);
+        /// <summary>第 1 关采用轻快 5 波节奏（单波压缩至约 17.3 秒），目标把真实中位首通压在 85~95 秒爽快闭环；第 2 关起保持标准波次时长。</summary>
+        float StageWaveTime => (Stage.Mode == StageMode.Main && Stage.No == 1) ? Defs.WaveTime * 0.72f : Defs.WaveTime;
+        float StageWaveMinTime => (Stage.Mode == StageMode.Main && Stage.No == 1) ? Defs.WaveMinTime * 0.70f : Defs.WaveMinTime;
+
+        public float WaveProgress => Wave == 0 ? 0 : M.Clamp01(WaveAge / StageWaveTime);
         public bool AllSpawned => Wave >= Stage.Waves && _queue.Count == 0;
         /// <summary>这一波开始的时刻。清场后下一波会提前来，所以不能用 波次 × WaveTime 推算。</summary>
         public float WaveStartT;
@@ -307,8 +311,8 @@ namespace Liangshan.Sim
             get
             {
                 if (Wave >= Stage.Waves) return -1f;
-                float due = WaveStartT + Defs.WaveTime;
-                if (Lull) due = Math.Min(due, Math.Max(WaveStartT + Defs.WaveMinTime, Time + Defs.ClearBreath - _clearT));
+                float due = WaveStartT + StageWaveTime;
+                if (Lull) due = Math.Min(due, Math.Max(WaveStartT + StageWaveMinTime, Time + Defs.ClearBreath - _clearT));
                 return Math.Max(0f, due - Time);
             }
         }
@@ -1261,7 +1265,7 @@ namespace Liangshan.Sim
                 _clearT += dt;
             }
             else _clearT = 0f;
-            bool due = WaveAge >= Defs.WaveTime || Lull && _clearT >= Defs.ClearBreath && WaveAge >= Defs.WaveMinTime;
+            bool due = WaveAge >= StageWaveTime || Lull && _clearT >= Defs.ClearBreath && WaveAge >= StageWaveMinTime;
             if (due && Wave < Stage.Waves)
             {
                 if (Stage.Mode != StageMode.Escort)
@@ -1326,7 +1330,7 @@ namespace Liangshan.Sim
             // 整波怪散着持续往下走（尤其前几波均匀散开铺满石板路，杜绝一波出完后中间空一大截断档）。
             int total = troops.Count;
             float startOff = 0.35f;
-            float endOff = Math.Max(startOff + 2f, Defs.WaveTime - 1.6f);
+            float endOff = Math.Max(startOff + 2f, StageWaveTime - 1.6f);
             float step = total <= 1 ? 0f : (endOff - startOff) / (total - 1f);
             float jitter = Math.Min(0.65f, step * 0.36f);
             for (int i = 0; i < total; i++)

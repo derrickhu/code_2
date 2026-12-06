@@ -905,6 +905,7 @@ namespace Liangshan
                     sheen.rectTransform.sizeDelta = new Vector2(150f, 150f);
                     Tween.Run(claimBtn, 9999f, _ =>
                     {
+                        if (sheen == null) return;
                         float cyc = Time.unscaledTime % 3.2f;
                         if (cyc < 0.85f)
                         {

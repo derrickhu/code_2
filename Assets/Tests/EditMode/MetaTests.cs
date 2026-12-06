@@ -1767,15 +1767,19 @@ namespace Liangshan.Tests
             Meta.SyncGuideProgress(legacy);
             Assert.AreEqual(Meta.GuideTotemDone, legacy.GuideStage, "旧版在途强引导存档应自动平滑跃迁，不卡死");
 
-            // 5) 通第 2 关且领完日常软引导后，若尚未强化神兵/镶嵌图腾，应触发非阻挡 GF_ForgeTotem 软引导；操作完即收口
+            // 5) 通第 2 关仅推日常/七日软引导（杜绝 L2→L3 软引导海啸）；通第 3 关再错峰推送非阻挡 GF_ForgeTotem 软引导
             var st2 = Defs.Level(2);
             var rw2 = Meta.BattleRewards(s, st2, true, st2.Waves, 1f, 0, new Rng(2027));
             Meta.Give(s, rw2);
             Meta.FinishMain(s, st2, true, rw2, 0);
             Meta.SyncGuideProgress(s);
             Assert.AreEqual(Meta.GuideLoopDone, s.GuideStage);
+            Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s), "通第 2 关先只推日常/七日软引导");
             Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
-            Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s), "通第 2 关后应弹出非阻挡神兵/图腾软引导");
+            Assert.AreEqual(0, Meta.PendingSoftGuide(s), "通第 2 关领完日常后不得连环轰炸神兵/图腾软引导");
+
+            s.Cleared = 3;
+            Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s), "通第 3 关后错峰弹出非阻挡神兵/图腾软引导");
 
             Assert.IsTrue(Meta.CanForge(s, 0), "前两关精铁应足够直接强化龙泉剑");
             Assert.IsTrue(Meta.Forge(s, 0));
@@ -1809,12 +1813,15 @@ namespace Liangshan.Tests
             Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s));
             Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
 
-            // 通第2关后若还没强化/镶嵌图腾，先推非阻挡 GF_ForgeTotem
-            Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s));
-            Meta.SetGuideFlag(s, Meta.GF_ForgeTotem);
+            // 通第2关领完日常后不再同帧连环推神兵/图腾，错峰到第3关
+            Assert.AreEqual(0, Meta.PendingSoftGuide(s));
 
             s.Cleared = 3;
             Assert.IsTrue(Meta.GuideShowFortTab(s), "通第3关应开放底部山寨页签");
+            Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s));
+            Meta.SetGuideFlag(s, Meta.GF_ForgeTotem);
+
+            s.Cleared = 4;
             Assert.AreEqual(Meta.GF_FortUnlock, Meta.PendingSoftGuide(s));
             Meta.SetGuideFlag(s, Meta.GF_FortUnlock);
 

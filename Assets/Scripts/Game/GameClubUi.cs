@@ -25,7 +25,7 @@ namespace Liangshan
         public static void WelfareBottomTabs(Transform p, Transform layer, float panelHalfH, int activeTab)
         {
             int today = Profile.Today;
-            int welBadge = (Meta.CanWelfare(S, today) ? 1 : 0) + (Meta.CanAdWelfare(S, today) ? 1 : 0);
+            int welBadge = Meta.WelfareTotalBadge(S, today);
             int clubBadge = Meta.ClubClaimableCount(S, today) + (S.ClubJoined == 0 && S.ClubSeen == 0 ? 1 : 0);
 
             string[] names = { "每日福利", "游戏圈" };

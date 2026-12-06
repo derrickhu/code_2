@@ -133,6 +133,39 @@ namespace Liangshan.Sim
 
         public static bool NeedsGuideTotem(SaveData s) => !AnyTotemEquipped(s) && FindGuideTotemId(s) > 0;
 
+        /// <summary>
+        /// v1.0.8 新手极简变强闭环：首抽拿到史诗花荣后「一键上阵并升级」，
+        /// 自动将花荣编入主力射手位（槽位 1）、用首抽附赠碎片升至 2 级、推进引导至出征第 2 关并选中第 2 关，
+        /// 将原 L1→L2 10 步强引导大幅精简至 4 步，直击 L1→L2 33% 流失痛点。
+        /// </summary>
+        public static bool QuickDeployAndUpgradeGuideHero(SaveData s, out bool deployed, out bool leveled)
+        {
+            deployed = false;
+            leveled = false;
+            if (s == null || s.HeroLv[(int)GuideFirstHero] <= 0) return false;
+
+            if (Array.IndexOf(s.Lineup, (int)GuideFirstHero) < 0)
+            {
+                int slot = 1;
+                if (s.Lineup != null && s.Lineup.Length > 0)
+                {
+                    for (int i = 0; i < s.Lineup.Length; i++)
+                    {
+                        if (Defs.Hero((HeroId)s.Lineup[i]).Kind == Role.Archer) { slot = i; break; }
+                    }
+                    SetLineup(s, slot, GuideFirstHero);
+                    deployed = true;
+                }
+            }
+            if (CanLevel(s, GuideFirstHero) && LevelUp(s, GuideFirstHero))
+                leveled = true;
+
+            if (s.Cleared >= 1 && s.Selected < 2)
+                s.Selected = Math.Min(Defs.LevelCount, 2);
+            SyncGuideProgress(s);
+            return deployed || leveled;
+        }
+
         public enum BattleCoachKind { None = 0, Enhance = 1, Merge = 2, Summon = 3 }
 
         /// <summary>
@@ -236,39 +269,46 @@ namespace Liangshan.Sim
         public static bool ShouldAutoStartFirstBattle(SaveData s) =>
             s.Cleared == 0 && s.Battles == 0 && s.GuideStage == GuideNone && s.TutorialDone == 0;
 
-        /// <summary>检测当前是否满足某个中后期 L2 软引导触发条件，返回最高优先级的 Flag（0 表示无）。</summary>
+        /// <summary>
+        /// 检测当前是否满足某个中后期 L2 软引导触发条件，返回最高优先级的 Flag（0 表示无）。
+        /// v1.0.8 错峰节流（消除通 L2 后 13~16 步软引导连环轰炸）：
+        /// - 通第 2 关：仅开放日常/七日（GF_DailyUnlock）；
+        /// - 通第 3 关：开放神兵强化与图腾镶嵌（GF_ForgeTotem）；
+        /// - 通第 4 关起：依次错峰开放山寨/校场（GF_FortUnlock）、装备箱（GF_GearBox）、图腾合成（GF_TotemMerge）；
+        /// 配合 GuideCtrl「单次战后最多 1 个软引导」硬闸门，确保每场战斗间隙清爽不打扰。
+        /// </summary>
         public static int PendingSoftGuide(SaveData s)
         {
             if (InCoreGuide(s)) return 0;
 
-            // 1) 首次有好汉达 5 级：提示大招/奥义已进局内强化池
-            if (!HasGuideFlag(s, GF_UltUnlock))
+            // 1) 通第 2 关：日常/七日/扫荡大开（第 2 关战后只推这一项，杜绝 L2→L3 断崖）
+            if (s.Cleared >= 2 && !HasGuideFlag(s, GF_DailyUnlock))
+                return GF_DailyUnlock;
+            // 2) 首次有好汉达 5 级：提示大招/奥义已进局内强化池（至少通 3 关后推，避免跟 L2 撞车）
+            if (s.Cleared >= 3 && !HasGuideFlag(s, GF_UltUnlock))
             {
                 foreach (var lv in s.HeroLv)
                     if (lv >= UltLv) return GF_UltUnlock;
             }
-            // 2) 通第 2 关：日常/七日/扫荡大开
-            if (s.Cleared >= 2 && !HasGuideFlag(s, GF_DailyUnlock))
-                return GF_DailyUnlock;
-            // 2.5) 通第 2 关且仍有未强化的神兵或未镶嵌图腾：非阻挡轻引导去寨主页体验
-            if (s.Cleared >= 2 && !HasGuideFlag(s, GF_ForgeTotem) && (NeedsGuideForge(s) || NeedsGuideTotem(s)))
+            // 3) 通第 3 关且仍有未强化的神兵或未镶嵌图腾：非阻挡轻引导去寨主页体验
+            if (s.Cleared >= 3 && !HasGuideFlag(s, GF_ForgeTotem) && (NeedsGuideForge(s) || NeedsGuideTotem(s)))
                 return GF_ForgeTotem;
-            // 3) 通第 3 关：山寨与校场演武开放
-            if (s.Cleared >= 3 && !HasGuideFlag(s, GF_FortUnlock))
+            // 4) 通第 4 关：山寨与校场演武开放（底栏页签仍在通 3 关可见，引导延至通 4 关错峰不撞车）
+            if (s.Cleared >= 4 && !HasGuideFlag(s, GF_FortUnlock))
                 return GF_FortUnlock;
-            // 4) 首次拿到神兵装备箱或背包首次有更强神兵（通常第 5 关前/首领掉落）
-            if ((s.GearBoxes > 0 || HasAnyBetterEquip(s)) && !HasGuideFlag(s, GF_GearBox))
+            // 5) 通第 4 关起首次拿到神兵装备箱或背包首次有更强神兵
+            if (s.Cleared >= 4 && (s.GearBoxes > 0 || HasAnyBetterEquip(s)) && !HasGuideFlag(s, GF_GearBox))
                 return GF_GearBox;
-            // 5) 首次可图腾三合一合成
-            if (CanMergeAnyTotem(s) && !HasGuideFlag(s, GF_TotemMerge))
+            // 6) 通第 4 关起首次可图腾三合一合成
+            if (s.Cleared >= 4 && CanMergeAnyTotem(s) && !HasGuideFlag(s, GF_TotemMerge))
                 return GF_TotemMerge;
-            // 6) 通第 6 关：水寨智取生辰纲开放
+            // 7) 通第 6 关：水寨智取生辰纲开放
             if (s.Cleared >= 6 && !HasGuideFlag(s, GF_EscortUnlock))
                 return GF_EscortUnlock;
-            // 7) 通第 10 关：梁山城防机关开放
+            // 8) 通第 10 关：梁山城防机关开放
             if (s.Cleared >= MechSlotUnlockCleared[0] && !HasGuideFlag(s, GF_DefenseUnlock))
                 return GF_DefenseUnlock;
-            // 8) 15/20 关首次可免费领武器幻化或华服法相
+            // 9) 15/20 关首次可免费领武器幻化或华服法相
             if (!HasGuideFlag(s, GF_FreeSkin) && (HasFreeWeaponSkin(s) || HasFreeLordSkin(s)))
                 return GF_FreeSkin;
 

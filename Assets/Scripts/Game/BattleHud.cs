@@ -59,13 +59,14 @@ namespace Liangshan
         RectTransform _speedRoot;
         GameObject _speedAdMark;
         bool _hadSpeedBoost;
-        // 局内倍速轻引导（第1关教学结束后指明左侧 ×1 可切 1.5 倍速，非阻挡）
+        // 局内倍速轻引导（第1关教学结束后指明左侧 ×1 可切 1.5 倍速；第2~3关开场温和提醒 ×2.0 极速特权，均非阻挡）
         RectTransform _speedGuide, _speedGuideHand;
         Image _speedGuideRipple;
         GuideVisuals.SpotlightRig _speedSpotRig;
         Vector2 _speedSpotCenter;
         float _speedGuideT;
         bool _speedGuideShown;
+        bool _speedAdCoachShown;
         // 前期关卡（1~2关）后台静默动态护航教练（压境/掉血/闲置可操作时轻指引召唤/合成/强化）
         RectTransform _coachRoot, _coachHand;
         Image _coachRipple;
@@ -615,6 +616,9 @@ namespace Liangshan
             }
         }
 
+        public void OpenSpeedModalForQa() => OpenSpeedUnlockModal();
+        public void ShowSpeedAdCoachForQa() => ShowSpeedAdCoach(true);
+
         void OpenSpeedUnlockModal()
         {
             if (Blocking) return;
@@ -627,14 +631,14 @@ namespace Liangshan
             var dimImg = _modal.Find("dim")?.GetComponent<Image>();
             if (dimImg != null) Ui.Tap(dimImg, () => CloseModal(), null, false);
 
-            var card = Ui.Panel(c, new Vector2(820, 680), new Vector2(0, 20));
-            Ui.Ribbon(card, "极速战斗", new Vector2(0, 344), 440, Pal.Hex("D68C1E"));
-            var x = Ui.Icon(card, "ui/close", 88, new Vector2(362, 294), "close");
+            var card = Ui.Panel(c, new Vector2(820, 748), new Vector2(0, 16));
+            Ui.Ribbon(card, "极速战斗", new Vector2(0, 378), 440, Pal.Hex("D68C1E"));
+            var x = Ui.Icon(card, "ui/close", 88, new Vector2(362, 328), "close");
             Ui.Tap(x, () => CloseModal(), null, false);
 
             // 顶部核心卖点卡（大字 ×2.0 徽标 + 清晰自由切档承诺）
-            var heroBox = Ui.Box(card, new Vector2(720, 208), new Vector2(0, 128), Pal.Hex("FFF6DC"), Art.Rounded);
-            Ui.Box(heroBox.transform, new Vector2(712, 200), Vector2.zero, Pal.Hex("FDF2D2"), Art.Rounded);
+            var heroBox = Ui.Box(card, new Vector2(720, 206), new Vector2(0, 164), Pal.Hex("FFF6DC"), Art.Rounded);
+            Ui.Box(heroBox.transform, new Vector2(712, 198), Vector2.zero, Pal.Hex("FDF2D2"), Art.Rounded);
             var hexRim = Ui.Box(heroBox.transform, new Vector2(142, 142), new Vector2(-236, 0), Pal.Hex("7C3608"), Art.Hex6);
             Ui.Box(hexRim.transform, new Vector2(130, 130), Vector2.zero, Pal.Hex("D64A22"), Art.Hex6);
             Ui.Outlined(hexRim.transform, "×2.0", 42, Pal.Hex("FFF8C4"), new Vector2(0, 8), new Vector2(128, 54), Pal.Hex("4E1806"), 2.4f);
@@ -648,7 +652,7 @@ namespace Liangshan
                 25, Pal.Hex("64707C"), new Vector2(96, -48), new Vector2(468, 38), TextAnchor.MiddleLeft);
 
             // 当日阶梯进度（第 1 次 15 分钟 → 第 2 次升今日全天）
-            var progBg = Ui.Box(card, new Vector2(720, 108), new Vector2(0, -52), Pal.Hex("EFE6D2"), Art.RoundedSmall);
+            var progBg = Ui.Box(card, new Vector2(720, 106), new Vector2(0, -14), Pal.Hex("EFE6D2"), Art.RoundedSmall);
             Ui.Label(progBg.transform, $"今日极速进度  {watched}/{Meta.SpeedAdDailyCap}",
                 26, Pal.Hex("5B4A34"), new Vector2(-206, 26), new Vector2(260, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
             Ui.Label(progBg.transform, nextFullDay ? "本次看完直接升级全天！" : "看满 2 次今日全天免再看",
@@ -664,7 +668,7 @@ namespace Liangshan
             StepPill(174, "第 2 次 · 今日全天 ×2.0", watched >= 2, watched == 1);
 
             // 主行动金钮（带广告图标）
-            var cta = Ui.Btn(card, nextFullDay ? "升级今日全天极速" : "开启 15 分钟极速", new Vector2(540, 114), new Vector2(0, -190), Pal.Gold, () =>
+            var cta = Ui.Btn(card, nextFullDay ? "升级今日全天极速" : "开启 15 分钟极速", new Vector2(540, 110), new Vector2(0, -148), Pal.Gold, () =>
             {
                 FakeAd("speed2", () =>
                 {
@@ -682,7 +686,17 @@ namespace Liangshan
             }, 40, "ic_ad", Pal.Hex("542F06"));
             Tween.Pop(cta, 0.24f, 0.08f);
 
-            var cancelLbl = Ui.Label(card, "暂不需要，保持 1×", 27, Pal.Hex("74808C"), new Vector2(0, -284), new Vector2(360, 46), TextAnchor.MiddleCenter);
+            // 雅致联动条：居中徽标+文字，温和提示本次观影同样计入「每日观影豪礼」，提升完播预期而不显推销
+            string bonusHint = Meta.AdBoxProgressHint(s);
+            var bonusBar = Ui.Box(card, new Vector2(704, 52), new Vector2(0, -242), Pal.Hex("F6EBD0"), Art.Pill, "adBonusStrip");
+            bonusBar.raycastTarget = false;
+            float estTextW = Mathf.Clamp(bonusHint.Length * 22f, 240f, 560f);
+            float iconX = -estTextW * 0.5f - 18f;
+            Ui.Icon(bonusBar.transform, "ic_chest_gold", 36, new Vector2(iconX, 1)).raycastTarget = false;
+            Ui.Label(bonusBar.transform, bonusHint, 24, Pal.Hex("8A4A10"),
+                new Vector2(20f, 0), new Vector2(620, 40), TextAnchor.MiddleCenter, Fonts.Heavy).raycastTarget = false;
+
+            var cancelLbl = Ui.Label(card, "暂不需要，保持 1×", 27, Pal.Hex("74808C"), new Vector2(0, -314), new Vector2(360, 46), TextAnchor.MiddleCenter);
             cancelLbl.raycastTarget = true;
             Ui.Tap(cancelLbl, () => CloseModal(), null, false);
             Tween.Pop(card, 0.24f);
@@ -805,6 +819,7 @@ namespace Liangshan
             UpdatePhase(dt);
             UpdateGuide();
             UpdateSpeedGuide(dt);
+            MaybeShowSpeedAdCoach();
             UpdateSilentCoach(dt);
             UpdateWinGuide(dt);
             if (_gm)
@@ -3338,6 +3353,68 @@ namespace Liangshan
             cg.alpha = 0f;
             Tween.Fade(cg, 0f, 1f, 0.24f);
             Analytics.GuideStep("battle_g6_speed_shown", Profile.S.GuideStage);
+        }
+
+        /// <summary>
+        /// v1.0.8 第 2~3 关开场温和提醒 ×2.0 极速特权：
+        /// 零暗幕、零阻挡、每日最多提醒 1 次、8 秒自动淡出；把已验证 100% 完播率的极速入口优雅亮给刚从 L1 试玩切回 1× 的玩家。
+        /// </summary>
+        void MaybeShowSpeedAdCoach()
+        {
+            if (_speedAdCoachShown || _speedGuide != null || _v == null || B == null) return;
+            if (_v.Tutorial || _v.Auto != null || Blocking || InfoOpen || B.Phase != Phase.Running) return;
+            if (B.Stage.Mode != StageMode.Main || B.Stage.No < 2 || B.Stage.No > 3) return;
+            if (B.Time < 5.5f || _v.Speed > 1.15f) return;
+            if (Meta.HasSpeedBoost(Profile.S, Profile.Today, Profile.Now)) return;
+            if (PlayerPrefs.GetInt("speed2_coach_day", 0) == Profile.Today) { _speedAdCoachShown = true; return; }
+
+            PlayerPrefs.SetInt("speed2_coach_day", Profile.Today);
+            ShowSpeedAdCoach(false);
+        }
+
+        void ShowSpeedAdCoach(bool qaMode)
+        {
+            ClearSpeedGuide();
+            if (_speedRoot == null) return;
+            _speedAdCoachShown = true;
+            _speedGuideT = 0f;
+
+            Canvas.ForceUpdateCanvases();
+            var speedRect = GuideVisuals.LocalRectOf(_speedRoot, _root, new Vector2(10f, 10f));
+            if (speedRect.width < 60f || speedRect.height < 60f)
+                speedRect = new Rect(speedRect.center.x - 58f, speedRect.center.y - 58f, 116f, 116f);
+            _speedSpotCenter = speedRect.center;
+
+            _speedGuide = Ui.Rect(_root, "speedGuide");
+            _speedGuide.anchorMin = Vector2.zero;
+            _speedGuide.anchorMax = Vector2.one;
+            _speedGuide.offsetMin = _speedGuide.offsetMax = Vector2.zero;
+            _speedGuide.SetAsLastSibling();
+
+            // 零暗幕（dimAlpha = 0f）+ 鎏金星盘准星，只轻柔吸引视线，绝不打断或遮挡战斗操作
+            _speedSpotRig = GuideVisuals.CreateSpotlight(_speedGuide, speedRect, speedRect.width * 0.5f, 0f, false, true);
+
+            Vector2 tapPt = speedRect.center + new Vector2(12f, -10f);
+            _speedGuideRipple = Ui.Box(_speedGuide, new Vector2(138f, 138f), tapPt, Color.white.A(0f), Art.ThinRing, "spRipple");
+            _speedGuideRipple.raycastTarget = false;
+            var hImg = Ui.Icon(_speedGuide, "ic_hand", 118f, tapPt, "spHand");
+            hImg.raycastTarget = false;
+            _speedGuideHand = hImg.rectTransform;
+            _speedGuideHand.pivot = new Vector2(0.13f, 0.93f);
+
+            float tipY = Mathf.Clamp(speedRect.yMin - 134f, -Ui.Height * 0.5f + 260f, Ui.Height * 0.5f - _st - 340f);
+            BuildGuideScrollCard(_speedGuide, "极速清场 · 畅快推图",
+                "习惯加速节奏了吗？点左侧 <color=#C94028>×1</color> 开启 <color=#C94028>×2.0 极速</color>，当日两次升级全天！",
+                new Vector2(24f, tipY), true, true, ClearSpeedGuide, true);
+
+            var cg = _speedGuide.gameObject.AddComponent<CanvasGroup>();
+            if (qaMode) cg.alpha = 1f;
+            else
+            {
+                cg.alpha = 0f;
+                Tween.Fade(cg, 0f, 1f, 0.24f);
+                Analytics.GuideStep("battle_l2_speed2_coach", Profile.S.GuideStage);
+            }
         }
 
         void ClearSpeedGuide()

@@ -87,6 +87,9 @@ namespace Liangshan
             if (_inst != null) _inst._dirty = true;
         }
 
+        /// <summary>单次战后返城期间已完成的软引导数量（硬上限 1 个，进下一局主线战斗时清零，杜绝软引导连环轰炸）。</summary>
+        static int _softShownSinceBattle;
+
         /// <summary>L2 新功能引导完成了核心操作（如开箱/穿装备/合图腾/装配机关/领外观/领任务）后立即置位收口，不再跨页签反复催回出征打扰玩家。</summary>
         public static void NotifySoftAction(int flag)
         {
@@ -94,6 +97,7 @@ namespace Liangshan
             {
                 Meta.SetGuideFlag(S, flag);
                 Profile.Save();
+                _softShownSinceBattle++;
             }
             if (_softFollowupFlag == flag) _softFollowupFlag = 0;
             NotifyRefresh();
@@ -132,9 +136,10 @@ namespace Liangshan
             }
         }
 
-        /// <summary>进入主线战斗时收口：将已完成操作并回流开局的 L2 引导标记置位，完成局外→局内闭环。</summary>
+        /// <summary>进入主线战斗时收口：将已完成操作并回流开局的 L2 引导标记置位，并重置单次返城软引导配额。</summary>
         public static void OnEnterMainBattle(SaveData s)
         {
+            _softShownSinceBattle = 0;
             if (s == null) return;
             if (_softFollowupFlag != 0)
             {
@@ -523,16 +528,9 @@ namespace Liangshan
                     }
                     if (S.Cleared >= 1 && S.Selected < 2)
                     {
-                        spec = new StepSpec
-                        {
-                            Id = "g_stage_next_lv2",
-                            Anchor = "home_stage_next",
-                            Badge = "变强指引 · 4/4",
-                            Text = "点右箭头切到<color=#C94028>第 2 关</color>，检验花荣的箭雨威力！",
-                            Blocking = false,
-                            Pad = new Vector2(12, 12)
-                        };
-                        return true;
+                        // v1.0.8 自动切到第 2 关并刷新，省去冗余的手动点右箭头步骤，直达开战
+                        S.Selected = Mathf.Min(Defs.LevelCount, 2);
+                        Profile.Save();
                     }
                     spec = new StepSpec
                     {
@@ -582,6 +580,9 @@ namespace Liangshan
             spec = default;
             if (_softFollowupFlag != 0 && Meta.HasGuideFlag(S, _softFollowupFlag))
                 _softFollowupFlag = 0;
+
+            // 单次返城硬上限 1 个软引导：若本趟回主城已消化过 1 个软引导，绝不紧接着弹出第 2 个，等下一局战后再优雅推进
+            if (_softFollowupFlag == 0 && _softShownSinceBattle >= 1) return false;
 
             int soft = _softFollowupFlag != 0 ? _softFollowupFlag : Meta.PendingSoftGuide(S);
             if (soft == 0) return false;
@@ -1282,6 +1283,19 @@ namespace Liangshan
 
         void LateUpdate()
         {
+            try
+            {
+                LateUpdateSafe();
+            }
+            catch (Exception e)
+            {
+                Analytics.ReportCaughtException("GuideCtrl.LateUpdate:" + (_curId ?? "none"), e);
+                ClearOverlay();
+            }
+        }
+
+        void LateUpdateSafe()
+        {
             if (_layer != null) _layer.SetAsLastSibling();
             TickPulse();
 
@@ -1435,19 +1449,22 @@ namespace Liangshan
             bool putAbove = r.center.y < 140f;
             float ty = putAbove
                 ? r.yMax + boxH * 0.5f + 54f
-                : r.yMin - boxH * 0.5f - 54f;
+                : r.yMin - boxH * 0.5f - 72f;
             ty = Mathf.Clamp(ty, safeMinY, safeMaxY);
             if (Mathf.Abs(ty - r.center.y) < (boxH + r.height) * 0.45f)
             {
-                ty = Mathf.Clamp(putAbove ? r.yMin - boxH * 0.5f - 48f : r.yMax + boxH * 0.5f + 48f, safeMinY, safeMaxY);
+                ty = Mathf.Clamp(putAbove ? r.yMin - boxH * 0.5f - 64f : r.yMax + boxH * 0.5f + 54f, safeMinY, safeMaxY);
             }
+
+            // 锚点位于左右边栏时，对话卷轴向屏幕中心偏离边栏，杜绝指向手势遮挡右上角「知道了」按钮
+            float tipX = r.center.x > 280f ? -74f : (r.center.x < -280f ? 74f : 0f);
 
             bool portraitRight = r.center.x < -120f;
             float side = portraitRight ? 1f : -1f;
 
             _tipBox = Ui.Rect(_overlay, "tipBox");
             _tipBox.sizeDelta = new Vector2(boxW, boxH);
-            _tipBox.anchoredPosition = new Vector2(0f, ty);
+            _tipBox.anchoredPosition = new Vector2(tipX, ty);
 
             var sh = Ui.Box(_tipBox, new Vector2(boxW + 10f, boxH + 12f), new Vector2(0f, -7f), new Color(0.02f, 0.05f, 0.10f, 0.45f), Art.Rounded);
             sh.raycastTarget = false;
@@ -1509,6 +1526,7 @@ namespace Liangshan
             {
                 Meta.SetGuideFlag(S, softFlag);
                 if (_softFollowupFlag == softFlag) _softFollowupFlag = 0;
+                _softShownSinceBattle++;
                 Profile.Save();
             }
             else if ((id == "g_start_lv2" || id == "g_stage_next_lv2") && S.GuideStage < Meta.GuideLoopDone)

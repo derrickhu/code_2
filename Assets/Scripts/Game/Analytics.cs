@@ -185,6 +185,17 @@ namespace Liangshan
             PublishSdk.Analytics.TrackShare(scene);
         }
 
+        /// <summary>上报被防呆守卫捕获的异常并附带可读模块上下文，彻底告别 WASM 匿名函数栈盲猜。</summary>
+        public static void ReportCaughtException(string context, Exception e)
+        {
+            if (e == null) return;
+            string tag = string.IsNullOrEmpty(context) ? "guard" : context;
+            string msg = $"[{tag}] {e.GetType().Name}: {e.Message}";
+            Debug.LogWarning("[Analytics] " + msg);
+            if (Silent || !_ready) return;
+            PublishSdk.Analytics.TrackAppError(msg, "caught_guard", e.StackTrace ?? "");
+        }
+
         public static void OnHide(string reason)
         {
             if (Silent || !_ready || !_sessionStarted) return;

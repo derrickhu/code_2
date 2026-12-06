@@ -16,7 +16,7 @@ namespace Liangshan
         static readonly Vector3[] ViewCorners = new Vector3[4];
 
         public string Key { get; private set; }
-        public RectTransform Rt => (RectTransform)transform;
+        public RectTransform Rt => transform as RectTransform;
 
         public static GuideAnchor Bind(Transform t, string key)
         {
@@ -88,7 +88,10 @@ namespace Liangshan
             if (string.IsNullOrEmpty(key)) return false;
             if (!Reg.TryGetValue(key, out var list) || list.Count == 0) return false;
             for (int i = list.Count - 1; i >= 0; i--)
-                if (list[i] != null && list[i].gameObject.activeInHierarchy) return true;
+            {
+                if (list[i] == null) { list.RemoveAt(i); continue; }
+                if (list[i].gameObject.activeInHierarchy) return true;
+            }
             return false;
         }
 
@@ -103,7 +106,8 @@ namespace Liangshan
             for (int i = list.Count - 1; i >= 0; i--)
             {
                 var a = list[i];
-                if (a == null || !a.gameObject.activeInHierarchy) continue;
+                if (a == null) { list.RemoveAt(i); continue; }
+                if (!a.gameObject.activeInHierarchy) continue;
                 var rt = a.Rt;
                 if (rt == null) continue;
                 // 弹窗/卡片 Tween.Pop 起手缩放极小时等待 2~3 帧展开到位，避免首帧闪出微小方框

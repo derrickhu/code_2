@@ -461,6 +461,7 @@ namespace Liangshan
                         if (curSelCnt < 3) { Sfx.Play(Snd.Deny); Ui.Toast("一次选择至少 3 件装备即可开启双倍熔炼！", 200f); return; }
                         Ads.Show("gear_melt2", () =>
                         {
+                            if (_meltPicked == null || _meltPicked.Count == 0) return;
                             int cnt = Meta.MeltEquips(S, new List<int>(_meltPicked), true, out int fs, out int ir);
                             if (cnt > 0)
                             {
@@ -468,7 +469,7 @@ namespace Liangshan
                                 Sfx.Play(Snd.Jackpot, 0.8f);
                                 _meltPicked.Clear();
                                 Ui.Toast($"烈火双倍熔炼 {cnt} 件：炼器石 +{fs}，精铁 +{ir}！", 230f);
-                                MeltModal(layer, changed, false);
+                                if (layer != null) MeltModal(layer, changed, false);
                                 changed?.Invoke();
                             }
                         });

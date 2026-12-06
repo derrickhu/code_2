@@ -106,6 +106,8 @@ namespace Liangshan.Sim
         public int[] Life = new int[0];
         /// <summary>今日已开的活跃宝箱位。</summary>
         public int ActBox;
+        /// <summary>今日已开的每日观影豪礼里程碑宝箱位（1/3/6/10次）。</summary>
+        public int AdBox;
         /// <summary>七日目标：已领的目标位、已开的积分宝箱位。</summary>
         public long SevenGot;
         public int SevenBox;
@@ -351,6 +353,7 @@ namespace Liangshan.Sim
             for (int i = 0; i < s.Task.Length; i++) s.Task[i] = 0;
             s.TaskClaimed = 0;
             s.ActBox = 0;
+            s.AdBox = 0;
             s.AdIngots = s.AdStamina = s.AdRecruit = s.AdIdle = s.DailyTries = s.EscortTries = s.ShopStamina = s.Meals = 0;
             s.FreeRetreats = s.AdStart2Star = s.AdTakeAll = s.RankLikes = 0;
             s.AdTotem = s.AdGearBox = s.AdDailyTries = s.AdEscortTries = s.AdInterstitial = 0;
