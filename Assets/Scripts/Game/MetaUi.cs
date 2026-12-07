@@ -1447,8 +1447,8 @@ namespace Liangshan
         public static void Settings(Transform layer)
         {
             WxProfile.Hide();
-            var modal = Modal(layer, "settings", "设置", new Vector2(900, 1040), out var p, Pal.Hex("3A6E98"));
-            var card = Ui.Skin(p, "modal_well", new Vector2(820, 250), new Vector2(0, 360), 1f);
+            var modal = Modal(layer, "settings", "设置", new Vector2(900, 1210), out var p, Pal.Hex("3A6E98"));
+            var card = Ui.Skin(p, "modal_well", new Vector2(820, 240), new Vector2(0, 444), 1f);
 
             var av = Ui.Rect(card.transform, "av");
             av.sizeDelta = new Vector2(148, 148);
@@ -1511,12 +1511,12 @@ namespace Liangshan
             }, 30);
 
             var stage = Defs.Level(S.Selected);
-            StatCol(p, -270, "关卡进度", $"第{stage.No}关", stage.Name);
-            StatCol(p, 0, "战力", Ui.Num(Meta.TeamPower(S)), $"通关 {S.Cleared}");
-            StatCol(p, 270, "胜场", S.Wins.ToString(), $"共战 {S.Battles}");
+            StatCol(p, -270, "关卡进度", $"第{stage.No}关", stage.Name, 198f);
+            StatCol(p, 0, "战力", Ui.Num(Meta.TeamPower(S)), $"通关 {S.Cleared}", 198f);
+            StatCol(p, 270, "胜场", S.Wins.ToString(), $"共战 {S.Battles}", 198f);
 
-            Ui.Label(p, "声音", 32, WarmTitle, new Vector2(-360, -90), new Vector2(140, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
-            SoundRow(p, "音乐", S.Music == 1, -185, () =>
+            Ui.Label(p, "声音", 30, WarmTitle, new Vector2(-360, 56), new Vector2(160, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
+            SoundRow(p, "音乐", S.Music == 1, -24, () =>
             {
                 bool on = S.Music == 0;
                 S.Music = on ? 1 : 0;
@@ -1525,7 +1525,7 @@ namespace Liangshan
                 Sfx.PlayMusic(on ? Bgm.Menu : Bgm.None);
                 Settings(layer);
             });
-            SoundRow(p, "音效", S.Sound == 1, -300, () =>
+            SoundRow(p, "音效", S.Sound == 1, -134, () =>
             {
                 bool on = S.Sound == 0;
                 S.Sound = on ? 1 : 0;
@@ -1534,9 +1534,27 @@ namespace Liangshan
                 Settings(layer);
             });
 
-            _versionLabel = Ui.Label(p, AppVersionInfo.FormatFooter("宋江别慌张", GameManage.PlayerCode), 24, WarmSub, new Vector2(0, -420), new Vector2(780, 44));
+            Ui.Label(p, "福利与分享", 30, WarmTitle, new Vector2(-300, -234), new Vector2(280, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Btn(p, "口令兑换", new Vector2(376, 94), new Vector2(-202, -326), Pal.Gold, () =>
+            {
+                GiftCode(layer, () => { if (layer) Settings(layer); });
+            }, 36, null, Pal.Hex("543008"));
+
+            bool canInviteReward = Meta.CanClaimShareBragReward(S, Profile.Today);
+            var invBtn = Ui.Btn(p, "邀请好友", new Vector2(376, 94), new Vector2(202, -326), Pal.Teal, () =>
+            {
+                TriggerSettingsInvite(layer);
+            }, 36);
+            if (canInviteReward)
+            {
+                var pill = Ui.Box(invBtn, new Vector2(142, 34), new Vector2(118, 46), Pal.Red, Art.Pill, "invRewardPill");
+                pill.raycastTarget = false;
+                Ui.Outlined(pill.transform, $"+{Meta.ShareBragIngots}元宝", 20, Color.white, Vector2.zero, new Vector2(138, 32), Pal.RedDeep, 1.5f).raycastTarget = false;
+            }
+
+            _versionLabel = Ui.Label(p, AppVersionInfo.FormatFooter("宋江别慌张", GameManage.PlayerCode), 24, WarmSub, new Vector2(0, -488), new Vector2(780, 44));
             VersionTapTrigger.Reset();
-            var verHit = Ui.Box(p, new Vector2(780, 72), new Vector2(0, -420), new Color(1f, 1f, 1f, 0f), null, "verHit");
+            var verHit = Ui.Box(p, new Vector2(780, 72), new Vector2(0, -488), new Color(1f, 1f, 1f, 0f), null, "verHit");
             Ui.Tap(verHit, () => OnVersionTap(layer), null, false);
         }
 
@@ -1691,9 +1709,9 @@ namespace Liangshan
             return "";
         }
 
-        static void StatCol(Transform p, float x, string cap, string value, string sub)
+        static void StatCol(Transform p, float x, string cap, string value, string sub, float y = 80f)
         {
-            var col = Ui.Skin(p, "modal_well", new Vector2(250, 176), new Vector2(x, 80), 1f);
+            var col = Ui.Skin(p, "modal_well", new Vector2(250, 176), new Vector2(x, y), 1f);
             Ui.Label(col.transform, cap, 26, WarmSub, new Vector2(0, 48), new Vector2(230, 40));
             Ui.Label(col.transform, value, 34, WarmTitle, new Vector2(0, 2), new Vector2(230, 48), TextAnchor.MiddleCenter, Fonts.Heavy);
             Ui.Label(col.transform, sub, 24, WarmSub, new Vector2(0, -46), new Vector2(230, 36));

@@ -3,6 +3,7 @@
 #endif
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using Liangshan.Sim;
 using UnityEngine;
@@ -52,6 +53,13 @@ namespace Liangshan
         static bool _shareInstalled;
         static bool _launchSceneHooked;
         static Action _pendingShareReward;
+        static bool _shareReturnHooked;
+        static Action<bool> _shareReturnCb;
+        static float _shareStartedAt;
+        static string _sharePendingScene = "";
+
+        public static string ShareBragImageUrl => CloudConfig.AssetCdn + "/StreamingAssets/share/share_brag.jpg";
+        public static string ShareReviveImageUrl => CloudConfig.AssetCdn + "/StreamingAssets/share/share_revive.jpg";
 
         /// <summary>当前会话识别到的微信启动/切前台场景值（如 1089 聊天下拉、1104 我的小程序、1023 桌面图标）。</summary>
         public static int LaunchScene { get; private set; }
@@ -63,14 +71,20 @@ namespace Liangshan
         public static bool IsFromRevisitShortcut =>
             Meta.IsRevisitLaunchScene(QaForceRevisitScene >= 0 ? QaForceRevisitScene : LaunchScene);
 
-        /// <summary>构造携带邀请人归因参数的分享 Query（与 publish_sdk 的 inviter_id / share_scene 归因解析严格对齐）。</summary>
-        public static string BuildShareQuery(string scene)
+        static string CurrentInviterId()
         {
-            string uid = !string.IsNullOrEmpty(Backend.UserId) ? Backend.UserId : "";
-            string sc = string.IsNullOrEmpty(scene) ? "wx_menu" : scene;
-            return string.IsNullOrEmpty(uid)
-                ? $"share_scene={Uri.EscapeDataString(sc)}"
-                : $"inviter_id={Uri.EscapeDataString(uid)}&share_scene={Uri.EscapeDataString(sc)}";
+            if (!string.IsNullOrEmpty(Backend.UserId)) return Backend.UserId;
+            if (!string.IsNullOrEmpty(GameManage.OpenId)) return GameManage.OpenId;
+            if (!string.IsNullOrEmpty(GameManage.PlayerCode)) return GameManage.PlayerCode;
+            return "";
+        }
+
+        /// <summary>构造携带邀请人归因参数的分享 Query（与 publish_sdk 及 GameOS Track-B 规范严格对齐）。</summary>
+        public static string BuildShareQuery(string scene, string creativeId = null)
+        {
+            string sc = string.IsNullOrEmpty(scene) ? "menu_share" : scene;
+            string cid = string.IsNullOrEmpty(creativeId) ? Meta.ShareBragCreativeId : creativeId;
+            return Meta.BuildShareQuery(CurrentInviterId(), sc, cid);
         }
 
         /// <summary>读取微信冷启动场景并挂接切前台场景刷新（确保玩家中途从下拉进入时实时点亮复访礼）。</summary>
@@ -101,6 +115,7 @@ namespace Liangshan
                         _pendingShareReward = null;
                         cb();
                     }
+                    FinishShareReturn();
                 });
             }
             catch (Exception e)
@@ -117,12 +132,33 @@ namespace Liangshan
             "四位好汉守寨门，你的战力能上全服榜吗？",
         };
 
-        /// <summary>启动时注册微信右上角转发菜单与默认转发卡片（统一携带 inviter_id 裂变归因参数）。</summary>
+        static void EnsureShareReturnHook()
+        {
+            EnsureLaunchScene();
+            if (_shareReturnHooked) return;
+            _shareReturnHooked = true;
+            Backend.HookShow(FinishShareReturn);
+        }
+
+        /// <summary>从微信转发界面返回后按停留时长判定是否完成分享（遵循微信小游戏合规无强制回调规范）。</summary>
+        public static void FinishShareReturn()
+        {
+            if (_shareReturnCb == null) return;
+            var cb = _shareReturnCb;
+            _shareReturnCb = null;
+            float elapsed = Time.realtimeSinceStartup - _shareStartedAt;
+            bool ok = elapsed >= 0.8f;
+            Debug.Log($"[WxShare] return scene={_sharePendingScene} elapsed={elapsed:F2}s ok={ok}");
+            cb.Invoke(ok);
+        }
+
+        /// <summary>启动时注册微信右上角转发菜单与默认转发卡片（携带 Track-B 社交裂变归因 query + 5:4 专用图）。</summary>
         public static void InstallShare()
         {
             EnsureLaunchScene();
             if (_shareInstalled) return;
             _shareInstalled = true;
+            EnsureShareReturnHook();
 #if LIANGSHAN_WX
             try
             {
@@ -131,19 +167,25 @@ namespace Liangshan
                     menus = new[] { "shareAppMessage", "shareTimeline" },
                 });
                 string Pick() => DefaultShareTitles[UnityEngine.Random.Range(0, DefaultShareTitles.Length)];
+                string Query() => Meta.BuildShareQuery(CurrentInviterId(), "menu_share", Meta.ShareBragCreativeId);
                 WX.OnShareAppMessage(new WXShareAppMessageParam
                 {
                     title = Pick(),
-                    imageUrl = "images/background.jpg",
-                    query = BuildShareQuery("wx_menu"),
+                    imageUrl = ShareBragImageUrl,
+                    query = Query(),
                 }, done =>
                 {
-                    Analytics.Share("wx_menu");
+                    Analytics.Share("menu_share", new Dictionary<string, object>
+                    {
+                        ["creative_id"] = Meta.ShareBragCreativeId,
+                        ["campaign_id"] = Meta.ShareCampaignId,
+                    });
+                    Analytics.Flush();
                     done(new WXShareAppMessageParam
                     {
                         title = Pick(),
-                        imageUrl = "images/background.jpg",
-                        query = BuildShareQuery("wx_menu"),
+                        imageUrl = ShareBragImageUrl,
+                        query = Query(),
                     });
                 });
             }
@@ -160,7 +202,12 @@ namespace Liangshan
             EnsureLaunchScene();
             string sc = string.IsNullOrEmpty(scene) ? "invite" : scene;
             string msg = string.IsNullOrEmpty(title) ? DefaultShareTitles[0] : title;
-            Analytics.Share(sc);
+            Analytics.Share(sc, new Dictionary<string, object>
+            {
+                ["creative_id"] = Meta.ShareBragCreativeId,
+                ["campaign_id"] = Meta.ShareCampaignId,
+            });
+            Analytics.Flush();
 #if LIANGSHAN_WX
             try
             {
@@ -170,7 +217,7 @@ namespace Liangshan
                     title = msg,
                     query = BuildShareQuery(sc),
                 };
-                if (!captureScreen) opt.imageUrl = "images/background.jpg";
+                if (!captureScreen) opt.imageUrl = ShareBragImageUrl;
                 WX.ShareAppMessage(opt);
             }
             catch (Exception e)
@@ -185,18 +232,24 @@ namespace Liangshan
 #endif
         }
 
-        /// <summary>主动拉起微信分享（不传 imageUrl 时微信自动截取当前排行榜实时画面作为 5:4 战绩图）。</summary>
+        /// <summary>主动拉起微信分享（不传 imageUrl 时微信自动截取当前排行榜实时画面作为 5:4 战绩图，补齐标准归因 query）。</summary>
         public static void ShareRank(string title)
         {
             string msg = string.IsNullOrEmpty(title) ? DefaultShareTitles[0] : title;
+            string query = Meta.BuildShareQuery(CurrentInviterId(), "rank_brag", Meta.ShareBragCreativeId);
+            Analytics.Share("rank_brag", new Dictionary<string, object>
+            {
+                ["creative_id"] = Meta.ShareBragCreativeId,
+                ["campaign_id"] = Meta.ShareCampaignId,
+            });
+            Analytics.Flush();
 #if LIANGSHAN_WX
             try
             {
-                Analytics.Share("rank");
                 WX.ShareAppMessage(new ShareAppMessageOption
                 {
                     title = msg,
-                    query = BuildShareQuery("rank"),
+                    query = query,
                 });
             }
             catch (Exception e)
@@ -207,6 +260,136 @@ namespace Liangshan
 #else
             GUIUtility.systemCopyBuffer = msg;
             Ui.Toast("已复制战绩分享文案（手机微信可直接转发截图）", 220f);
+#endif
+        }
+
+        /// <summary>
+        /// 统一主动社交裂变分享入口（战败求助 / 通关炫耀 / 设置页邀友）：
+        /// 自动拼接 inviter_id + utm_source=social_viral + share_scene + utm_content，使用对应 5:4 高 CTR 卡片并上报 share 事件。
+        /// </summary>
+        public static void SharePromo(string scene, string customTitle, string creativeId, bool useReviveCard, Action<bool> onReturn = null)
+        {
+            EnsureShareReturnHook();
+            string sc = string.IsNullOrEmpty(scene) ? "stage_brag" : scene;
+            string cid = string.IsNullOrEmpty(creativeId)
+                ? (useReviveCard ? Meta.ShareReviveCreativeId : Meta.ShareBragCreativeId)
+                : creativeId;
+            string msg = string.IsNullOrEmpty(customTitle) ? DefaultShareTitles[0] : customTitle;
+            string img = useReviveCard ? ShareReviveImageUrl : ShareBragImageUrl;
+            string query = Meta.BuildShareQuery(CurrentInviterId(), sc, cid);
+
+            Analytics.Share(sc, new Dictionary<string, object>
+            {
+                ["creative_id"] = cid,
+                ["campaign_id"] = Meta.ShareCampaignId,
+            });
+            Analytics.Flush();
+
+#if LIANGSHAN_WX
+            _sharePendingScene = sc;
+            _shareStartedAt = Time.realtimeSinceStartup;
+            _shareReturnCb = onReturn;
+            try
+            {
+                WX.ShareAppMessage(new ShareAppMessageOption
+                {
+                    title = msg,
+                    imageUrl = img,
+                    query = query,
+                });
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[WxShare] sharePromo failed: " + e.Message);
+                _shareReturnCb = null;
+                Ui.Toast("拉起微信分享失败，请稍后重试", 220f);
+                onReturn?.Invoke(false);
+            }
+#else
+            GUIUtility.systemCopyBuffer = msg;
+            onReturn?.Invoke(true);
+#endif
+        }
+
+        /// <summary>读取系统剪贴板（口令兑换页一键粘贴使用）。</summary>
+        public static void ReadClipboard(Action<string> done)
+        {
+#if LIANGSHAN_WX
+            try
+            {
+                WX.GetClipboardData(new GetClipboardDataOption
+                {
+                    success = r => done?.Invoke(r != null ? (r.data ?? "") : ""),
+                    fail = _ => done?.Invoke(""),
+                });
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Wx] getClipboardData " + e.Message);
+                done?.Invoke("");
+            }
+#else
+            done?.Invoke(GUIUtility.systemCopyBuffer ?? "");
+#endif
+        }
+
+#if LIANGSHAN_WX
+        static Action<OnKeyboardInputListenerResult> _kbInputCb;
+        static Action<OnKeyboardInputListenerResult> _kbConfirmCb;
+        static Action<OnKeyboardInputListenerResult> _kbCompleteCb;
+#endif
+
+        /// <summary>微信端拉起原生软键盘编辑口令码，实时回填输入框并支持一键完成。</summary>
+        public static void OpenWxKeyboard(string current, int maxLen, Action<string> onChanged, Action<string> onConfirm)
+        {
+#if LIANGSHAN_WX
+            CloseWxKeyboard();
+            _kbInputCb = r => onChanged?.Invoke(r != null ? (r.value ?? "") : "");
+            _kbConfirmCb = r =>
+            {
+                string v = r != null ? (r.value ?? "") : "";
+                onChanged?.Invoke(v);
+                CloseWxKeyboard();
+                onConfirm?.Invoke(v);
+            };
+            _kbCompleteCb = r =>
+            {
+                if (r != null && r.value != null) onChanged?.Invoke(r.value);
+                CloseWxKeyboard();
+            };
+            try
+            {
+                WX.OnKeyboardInput(_kbInputCb);
+                WX.OnKeyboardConfirm(_kbConfirmCb);
+                WX.OnKeyboardComplete(_kbCompleteCb);
+                WX.ShowKeyboard(new ShowKeyboardOption
+                {
+                    defaultValue = current ?? "",
+                    maxLength = Mathf.Max(4, maxLen),
+                    multiple = false,
+                    confirmHold = false,
+                    confirmType = "done",
+                });
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[WxKeyboard] show failed: " + e.Message);
+                CloseWxKeyboard();
+            }
+#endif
+        }
+
+        public static void CloseWxKeyboard()
+        {
+#if LIANGSHAN_WX
+            try
+            {
+                if (_kbInputCb != null) { WX.OffKeyboardInput(_kbInputCb); _kbInputCb = null; }
+                if (_kbConfirmCb != null) { WX.OffKeyboardConfirm(_kbConfirmCb); _kbConfirmCb = null; }
+                if (_kbCompleteCb != null) { WX.OffKeyboardComplete(_kbCompleteCb); _kbCompleteCb = null; }
+                WX.HideKeyboard(new HideKeyboardOption());
+            }
+            catch (Exception) { }
 #endif
         }
 

@@ -1126,6 +1126,67 @@ namespace Liangshan
             yield return WaitReal(0.2f);
         }
 
+        /// <summary>Phase-1 发行裂变与口令兑换视觉验收快拍：覆盖设置页、胜利结算、战败结算（双分辨率）。</summary>
+        IEnumerator PubPhase1QaShots()
+        {
+            _autoSkill = -1;
+            var s = Meta.ExpectedSave(2);
+            s.Day = Profile.Today;
+            s.Cleared = 1;
+            s.Selected = 2;
+            s.GuideStage = Meta.GuideLoopDone;
+            s.TutorialDone = 1;
+            Profile.Use(s);
+
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(0.8f);
+            yield return ModalShot(() => MetaUi.Settings(_home.Layer), "pub_01_settings");
+            yield return ModalShot(() => MetaUi.GiftCode(_home.Layer, null, "BILI04"), "pub_04_gift_code");
+            CloseModals();
+            var sampleRes = Meta.TryRedeemGiftCode(Profile.S, "BILI04");
+            if (sampleRes.Ok)
+            {
+                MetaUi.ShowRewards(_home.Layer, sampleRes.Title, sampleRes.Rewards.Items);
+                yield return WaitReal(1.35f);
+                yield return Snap("pub_05_gift_redeemed");
+            }
+            CloseModals();
+
+            // 胜利结算（第2关常规通关，非新手第1关引导态）
+            Play(Defs.Level(2));
+            while (_battle == null) yield return null;
+            yield return WaitReal(0.4f);
+            var bw = _battle.B;
+            for (int i = 0; i < bw.Lineup.Length; i++)
+                bw.DamageBy[(int)bw.Lineup[i]] = new[] { 9840f, 5420f, 3680f, 1920f }[i % 4];
+            bw.LordDamage = 2150f;
+            bw.ForceWin();
+            while (_battle.Hud.ModalKind != "victory") yield return null;
+            yield return WaitReal(1.2f);
+            yield return Snap("pub_02_victory");
+
+            // 战败结算（第2关寨墙失守）
+            var sLose = Meta.ExpectedSave(2);
+            sLose.Day = Profile.Today;
+            sLose.Cleared = 1;
+            sLose.Selected = 2;
+            sLose.GuideStage = Meta.GuideLoopDone;
+            sLose.TutorialDone = 1;
+            Profile.Use(sLose);
+            Play(Defs.Level(2));
+            while (_battle == null) yield return null;
+            yield return WaitReal(0.4f);
+            var bl = _battle.B;
+            for (int i = 0; i < bl.Lineup.Length; i++)
+                bl.DamageBy[(int)bl.Lineup[i]] = new[] { 6240f, 3910f, 2450f, 1180f }[i % 4];
+            bl.LordDamage = 1320f;
+            bl.ForceLose();
+            while (_battle.Hud.ModalKind != "defeat") yield return null;
+            yield return WaitReal(1.2f);
+            yield return Snap("pub_03_defeat");
+            yield return WaitReal(0.2f);
+        }
+
         /// <summary>后期关卡：按标准养成让机器人打一局，看新敌人、新首领和章节战场。</summary>
         IEnumerator AutoBattle(int level, string prefix)
         {
@@ -1815,6 +1876,14 @@ namespace Liangshan
                 Sfx.On = false;
                 Sfx.Music = false;
                 yield return FeatureQaShots();
+                Application.Quit(0);
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-pubqashot") >= 0)
+            {
+                Sfx.On = false;
+                Sfx.Music = false;
+                yield return PubPhase1QaShots();
                 Application.Quit(0);
                 yield break;
             }

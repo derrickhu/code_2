@@ -2724,7 +2724,10 @@ namespace Liangshan
                 bool doubled = false;
                 RectTransform dbl = null;
                 float btnY = (tallRewards ? -628f : -540f) - dropExtra;
-                dbl = Ui.Btn(c, r.First ? "双倍军饷" : "双倍领取", new Vector2(340, 124), new Vector2(-190, btnY), Pal.Teal, () =>
+                bool guideWinLoop = B.Stage.Mode == StageMode.Main && B.Stage.No == 1 && Profile.S.GuideStage < Meta.GuideLoopDone;
+                dbl = Ui.Btn(c, r.First ? "双倍军饷" : "双倍领取",
+                    new Vector2(guideWinLoop ? 340 : 326, 124),
+                    new Vector2(guideWinLoop ? -190 : -332, btnY), Pal.Teal, () =>
                 {
                     if (doubled) return;
                     FakeAd("double", () =>
@@ -2735,9 +2738,45 @@ namespace Liangshan
                         Ui.Toast(r.First ? "铜钱精铁碎片已双倍入库" : "奖励已翻倍", 200);
                         Sfx.Play(Snd.Jackpot, 0.6f);
                     });
-                }, 40, "ic_ad");
-                bool guideWinLoop = B.Stage.Mode == StageMode.Main && B.Stage.No == 1 && Profile.S.GuideStage < Meta.GuideLoopDone;
-                var backBtn = Ui.Btn(c, guideWinLoop ? "回山寨变强" : "返回", new Vector2(340, 124), new Vector2(190, btnY),
+                }, guideWinLoop ? 40 : 36, "ic_ad");
+
+                if (!guideWinLoop)
+                {
+                    bool canBragReward = Meta.CanClaimShareBragReward(Profile.S, Profile.Today);
+                    RectTransform shareBtn = null;
+                    Image bragPill = null;
+                    shareBtn = Ui.Btn(c, "炫耀战绩", new Vector2(296, 124), new Vector2(0, btnY), Pal.Gold, () =>
+                    {
+                        string title = $"我在《宋江别慌张》通关了第{B.Stage.No}关「{B.Stage.Name}」，敢来比比吗？";
+                        WxProfile.SharePromo("stage_brag", title, Meta.ShareBragCreativeId, false, ok =>
+                        {
+                            if (!ok) { Ui.Toast("分享战绩给好友即可领每日好礼", 200); return; }
+                            var srw = Meta.ClaimShareBragReward(Profile.S, Profile.Today);
+                            if (srw != null)
+                            {
+                                Profile.Save();
+                                Sfx.Play(Snd.Jackpot, 0.6f);
+                                if (bragPill) bragPill.gameObject.SetActive(false);
+                                Ui.SetBtnText(shareBtn, "已分享");
+                                Ui.Toast($"战绩已分享，获赠 {Meta.ShareBragIngots} 元宝！", 210);
+                            }
+                            else
+                            {
+                                Ui.Toast("战绩已分享给好友！", 200);
+                            }
+                        });
+                    }, 38, null, Pal.Hex("542F06"));
+                    if (canBragReward)
+                    {
+                        bragPill = Ui.Box(shareBtn, new Vector2(146, 36), new Vector2(88, 58), Pal.Red, Art.Pill, "winSharePill");
+                        bragPill.raycastTarget = false;
+                        Ui.Outlined(bragPill.transform, $"+{Meta.ShareBragIngots}元宝", 20, Color.white, Vector2.zero, new Vector2(142, 34), Pal.RedDeep, 1.5f).raycastTarget = false;
+                    }
+                }
+
+                var backBtn = Ui.Btn(c, guideWinLoop ? "回山寨变强" : "返回",
+                    new Vector2(guideWinLoop ? 340 : 280, 124),
+                    new Vector2(guideWinLoop ? 190 : 326, btnY),
                     guideWinLoop ? Pal.Gold : Pal.Slate, () =>
                 {
                     if (guideWinLoop && Profile.S.GuideStage < Meta.GuideBattleDone)
@@ -2749,7 +2788,7 @@ namespace Liangshan
                     CloseModal();
                     Game.I.ShowHome();
                     if (!doubled && !guideWinLoop) Ads.TryInterstitial("win_return");
-                }, guideWinLoop ? 42 : 46, null, guideWinLoop ? Pal.Hex("542F06") : (Color?)null);
+                }, guideWinLoop ? 42 : 44, null, guideWinLoop ? Pal.Hex("542F06") : (Color?)null);
                 if (guideWinLoop && _v.Auto == null)
                 {
                     Tween.Run(c, 0.62f, _ => { }, () =>
@@ -2883,6 +2922,41 @@ namespace Liangshan
                 bool threeBtns = !B.RevivedOnce || canGearTrial || canLoseDouble;
                 Ui.Btn(c, "去养成", new Vector2(280, 124), new Vector2(threeBtns ? 0 : -170, -640), Pal.Hex("F2B632"), () => Leave(1), 44);
                 Ui.Btn(c, "返回", new Vector2(260, 124), new Vector2(threeBtns ? 330 : 170, -640), Pal.Slate, () => Leave(2), 44);
+
+                // 战败情绪高峰主动社交裂变入口：喊兄弟来救宋江（每日首次送 10 体力，零强制、绝不挤压主按钮）
+                bool canAssistReward = Meta.CanClaimShareReviveReward(Profile.S, Profile.Today);
+                RectTransform assistBtn = null;
+                Image assistPill = null;
+                string assistLabel = canAssistReward
+                    ? $"喊兄弟救宋江 · 分享领 {Meta.ShareReviveStamina} 体力"
+                    : "喊兄弟来助阵 · 邀好友一起破阵";
+                assistBtn = Ui.Btn(c, assistLabel, new Vector2(760, 86), new Vector2(0, -772), Pal.Orange, () =>
+                {
+                    string shareTitle = $"宋江在第{B.Stage.No}关被高俅堵在梁山了！快来帮兄弟借一波援军！";
+                    WxProfile.SharePromo("revive_help", shareTitle, Meta.ShareReviveCreativeId, true, ok =>
+                    {
+                        if (!ok) { Ui.Toast("发给微信好友即可领取援军体力", 210); return; }
+                        var arw = Meta.ClaimShareReviveReward(Profile.S, Profile.Today);
+                        if (arw != null)
+                        {
+                            Profile.Save();
+                            Sfx.Play(Snd.Jackpot, 0.6f);
+                            if (assistPill) assistPill.gameObject.SetActive(false);
+                            Ui.SetBtnText(assistBtn, "援军已集结 · 体力已入库");
+                            Ui.Toast($"好友援军已召唤，获赠 {Meta.ShareReviveStamina} 点体力！", 220);
+                        }
+                        else
+                        {
+                            Ui.Toast("求助帖已发出，邀好友一起来破阵！", 200);
+                        }
+                    });
+                }, 31);
+                if (canAssistReward)
+                {
+                    assistPill = Ui.Box(assistBtn, new Vector2(124, 32), new Vector2(316, 40), Pal.Red, Art.Pill, "defeatSharePill");
+                    assistPill.raycastTarget = false;
+                    Ui.Outlined(assistPill.transform, "每日1次", 19, Color.white, Vector2.zero, new Vector2(120, 30), Pal.RedDeep, 1.4f).raycastTarget = false;
+                }
                 if (_v.Auto != null) Tween.Run(c, 3f, k => { }, () => { Game.I.Settle(B, false); Game.I.OnAutoDone(false); });
             }
             Tween.Pop(band, 0.3f);

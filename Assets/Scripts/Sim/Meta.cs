@@ -170,6 +170,9 @@ namespace Liangshan.Sim
         public int GuideFlags;
         /// <summary>v1.0.9 用户增长与留存：微信下拉复访礼（最近领奖日+1、累计领奖次数）、今日好友助阵分享领体力次数、好汉炫耀分享日+1、明日登录预告日+1。</summary>
         public int RevisitDay, RevisitCount, ShareStamina, ShareHeroDay, TomorrowPreviewDay;
+        /// <summary>Phase-1 发行口令码已兑换记录与每日社交分享奖励状态（跨天清零）。</summary>
+        public List<string> RedeemedCodes = new List<string>();
+        public int ShareRewardDay, ShareBragRewarded, ShareReviveRewarded;
     }
 
     public enum Cur { Ingot, Copper, Iron, Token, Stamina, Shard, Page, Tome, Silk, Meteor, GearBox, AnyShard, Refine, Hammer, ForgeStone }
@@ -301,6 +304,7 @@ namespace Liangshan.Sim
             s.FlagAffix = Fit(s.FlagAffix, FlagSlotsMax);
             s.EquipQ = Fit(s.EquipQ, Equips.Length);
             if (s.Totems == null) s.Totems = new List<TotemData>();
+            if (s.RedeemedCodes == null) s.RedeemedCodes = new List<string>();
             // 老存档 6×4=24 格图腾槽无损迁移到 6×5=30 格（第 5 孔由「多宝孔」神兵开启）
             if (s.TotemEquipped != null && s.TotemEquipped.Length == Equips.Length * 4)
             {
@@ -365,6 +369,9 @@ namespace Liangshan.Sim
             s.AdSpeedDayCount = 0;
             s.SpeedBoostUntil = 0;
             s.ShareStamina = 0;
+            s.ShareRewardDay = day;
+            s.ShareBragRewarded = 0;
+            s.ShareReviveRewarded = 0;
             EnsureClubDay(s, day);
             Progress(s, Act.Login);
         }

@@ -193,10 +193,22 @@ namespace Liangshan
             PublishSdk.Analytics.TrackCurrencyChange(currency, delta, balanceAfter, reason);
         }
 
-        public static void Share(string scene = "default")
+        public static void Share(string scene = "default", Dictionary<string, object> extra = null)
         {
             if (Silent || !_sessionStarted) return;
-            PublishSdk.Analytics.TrackShare(scene);
+            PublishSdk.Analytics.TrackShare(string.IsNullOrEmpty(scene) ? "default" : scene, extra);
+        }
+
+        /// <summary>口令码反向染色打点（轨 D）：上报 redeem_attribution 并立即刷新，驱动 GameOS 7 天窗口自动归因。</summary>
+        public static void RedeemAttributionCode(string code, string rewardSummary = "", string channelHint = "")
+        {
+            if (Silent || string.IsNullOrEmpty(code)) return;
+            Ensure();
+            var extra = string.IsNullOrEmpty(channelHint)
+                ? null
+                : new Dictionary<string, object> { ["channel_hint"] = channelHint };
+            PublishSdk.Analytics.TrackAttributionCodeRedeem(code, rewardSummary ?? "", extra);
+            Flush();
         }
 
         /// <summary>上报被防呆守卫捕获的异常并附带可读模块上下文，彻底告别 WASM 匿名函数栈盲猜。</summary>
