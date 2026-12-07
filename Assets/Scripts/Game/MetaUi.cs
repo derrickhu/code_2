@@ -468,18 +468,19 @@ namespace Liangshan
 
         public static void StaminaShop(Transform layer)
         {
-            Modal(layer, "stamina", "补充体力", new Vector2(880, 790), out var p, Pal.Hex("3A8A5A"));
-            Ui.Skin(p, "quest_tray", new Vector2(796, 260), new Vector2(0, 200), 1f);
-            Ui.Icon(p, "ic_wine", 136, new Vector2(-280, 202));
+            Meta.RollDay(S, Profile.Today);
+            Modal(layer, "stamina", "补充体力", new Vector2(880, 890), out var p, Pal.Hex("3A8A5A"));
+            Ui.Skin(p, "quest_tray", new Vector2(796, 248), new Vector2(0, 244), 1f);
+            Ui.Icon(p, "ic_wine", 134, new Vector2(-280, 246));
             Ui.Label(p, $"当前体力  <color=#C85A14>{S.Stamina}</color>/{Meta.StaminaMax}", 36, WarmTitle,
-                new Vector2(66, 232), new Vector2(480, 50), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Bar(p, new Vector2(56, 184), new Vector2(450, 26), S.Stamina / (float)Meta.StaminaMax, Pal.Green, $"{S.Stamina}/{Meta.StaminaMax}");
+                new Vector2(66, 276), new Vector2(480, 50), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Bar(p, new Vector2(56, 228), new Vector2(450, 26), S.Stamina / (float)Meta.StaminaMax, Pal.Green, $"{S.Stamina}/{Meta.StaminaMax}");
             int wait = Meta.StaminaWait(S, Profile.Now);
             Ui.Label(p, S.Stamina >= Meta.StaminaMax ? "体力已充沛，随时可出征" : $"每5分钟回1点（下次 {wait / 60}:{wait % 60:00}）· 出征耗 {Meta.BattleStamina}",
-                22, WarmSub, new Vector2(66, 134), new Vector2(480, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
+                22, WarmSub, new Vector2(66, 178), new Vector2(480, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
 
             int adLeft = Meta.AdStaminaMax - S.AdStamina;
-            Row(p, -46, "ic_ad", "看广告领体力", $"体力 +30 · 今日剩余 {adLeft} 次", adLeft > 0 ? "免费领" : "已用完", adLeft > 0 ? Pal.Green : Pal.Slate, () =>
+            Row(p, 30, "ic_ad", "看视频领体力", $"体力 +30 · 今日剩余 {adLeft} 次", adLeft > 0 ? "看视频领" : "已用完", adLeft > 0 ? Pal.Green : Pal.Slate, () =>
             {
                 if (S.AdStamina >= Meta.AdStaminaMax) return;
                 Ads.Show("stamina", () =>
@@ -491,8 +492,23 @@ namespace Liangshan
                     Ui.Toast("体力 +30", 200);
                 });
             }, 796);
+
+            int shareLeft = Meta.ShareStaminaLeft(S);
+            Row(p, -118, "ic_flag", "邀好友助阵", $"免费体力 +{Meta.ShareStaminaGrant} · 今日剩余 {shareLeft} 次", shareLeft > 0 ? "分享领" : "已用完", shareLeft > 0 ? Pal.Teal : Pal.Slate, () =>
+            {
+                if (!Meta.CanShareStamina(S)) { Ui.Toast("今日好友助阵体力已领完", 200); return; }
+                WxProfile.ShareWithReward("stamina_help",
+                    $"我在《宋江别慌张》已闯到第 {Mathf.Max(1, S.Cleared + 1)} 关！快来助我守梁山！", () =>
+                    {
+                        if (!Meta.ClaimShareStamina(S)) return;
+                        Save();
+                        if (layer != null) StaminaShop(layer);
+                        Ui.Toast($"好友助阵成功！免费体力 +{Meta.ShareStaminaGrant}", 220);
+                    });
+            }, 796);
+
             int buyLeft = Meta.ShopStaminaMax - S.ShopStamina;
-            Row(p, -196, "ic_ingot", "元宝换体力", $"体力 +60 · 消耗 80 元宝（剩 {buyLeft} 次）", buyLeft > 0 ? "兑换" : "已用完", buyLeft > 0 ? Pal.Gold : Pal.Slate, () =>
+            Row(p, -266, "ic_ingot", "元宝换体力", $"体力 +60 · 消耗 80 元宝（剩 {buyLeft} 次）", buyLeft > 0 ? "兑换" : "已用完", buyLeft > 0 ? Pal.Gold : Pal.Slate, () =>
             {
                 if (S.ShopStamina >= Meta.ShopStaminaMax) return;
                 if (!Meta.Spend(S, Cur.Ingot, 80)) { Ui.Toast("元宝不足", 200); Sfx.Play(Snd.Deny); return; }
@@ -502,6 +518,9 @@ namespace Liangshan
                 StaminaShop(layer);
                 Ui.Toast("体力 +60", 200);
             }, 796);
+
+            Ui.Label(p, "分享好友可免费补体力 · 每日零点刷新次数", 22, WarmSub,
+                new Vector2(0, -378), new Vector2(760, 34), TextAnchor.MiddleCenter, Fonts.Heavy);
         }
 
         /// <summary>弹窗标准动作横条：品质框图标 + 双行暖棕清晰文案 + 右侧立体圆角钮。</summary>
@@ -510,16 +529,16 @@ namespace Liangshan
             var r = Ui.Rect(p, "row");
             r.anchoredPosition = new Vector2(0, y);
             r.sizeDelta = new Vector2(w, 132);
-            bool goldHighlight = face == Pal.Gold || face == Pal.Green;
-            Ui.Skin(r, goldHighlight ? "row" : "row_done", new Vector2(w, 132), Vector2.zero, 1f);
-            string sSkin = icon == "ic_ingot" || icon == "ic_chest_gold" ? "slot_orange" : icon == "prop_drum" ? "slot_purple" : icon == "ic_ad" ? "slot_blue" : "slot_wood";
+            bool activeHighlight = face == Pal.Gold || face == Pal.Green || face == Pal.Teal;
+            Ui.Skin(r, activeHighlight ? "row" : "row_done", new Vector2(w, 132), Vector2.zero, 1f);
+            string sSkin = icon == "ic_ingot" || icon == "ic_chest_gold" || icon == "ic_flag" ? "slot_orange" : icon == "prop_drum" ? "slot_purple" : icon == "ic_ad" ? "slot_blue" : "slot_wood";
             Slot(r, sSkin, 98, new Vector2(-w * 0.5f + 68, 1));
             Ui.Icon(r, icon, 78, new Vector2(-w * 0.5f + 68, 3));
             float textLeft = -w * 0.5f + 132f;
             float textW = w - 356f;
             Ui.Label(r, title, 31, WarmTitle, new Vector2(textLeft + textW * 0.5f, 22), new Vector2(textW, 44), TextAnchor.MiddleLeft, Fonts.Heavy);
             Ui.Label(r, sub, 23, WarmSub, new Vector2(textLeft + textW * 0.5f, -22), new Vector2(textW, 38), TextAnchor.MiddleLeft, Fonts.Heavy);
-            if (btn != null) Ui.Btn(r, btn, new Vector2(182, 82), new Vector2(w * 0.5f - 112, 1), face, act, 32);
+            if (btn != null) Ui.Btn(r, btn, new Vector2(182, 82), new Vector2(w * 0.5f - 112, 1), face, act, btn.Length >= 4 ? 27 : 32);
             return r;
         }
 

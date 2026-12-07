@@ -50,6 +50,65 @@ namespace Liangshan
         static Action<bool> _privacyWait;
         static int _privacySeq;
         static bool _shareInstalled;
+        static bool _launchSceneHooked;
+        static Action _pendingShareReward;
+
+        /// <summary>当前会话识别到的微信启动/切前台场景值（如 1089 聊天下拉、1104 我的小程序、1023 桌面图标）。</summary>
+        public static int LaunchScene { get; private set; }
+
+        /// <summary>QA 视觉验收与自动化单测专用场景覆盖（-1 表示使用真实场景值）。</summary>
+        public static int QaForceRevisitScene = -1;
+
+        /// <summary>当前玩家是否由微信下拉 / 我的小程序 / 桌面快捷图标等复访入口进入。</summary>
+        public static bool IsFromRevisitShortcut =>
+            Meta.IsRevisitLaunchScene(QaForceRevisitScene >= 0 ? QaForceRevisitScene : LaunchScene);
+
+        /// <summary>构造携带邀请人归因参数的分享 Query（与 publish_sdk 的 inviter_id / share_scene 归因解析严格对齐）。</summary>
+        public static string BuildShareQuery(string scene)
+        {
+            string uid = !string.IsNullOrEmpty(Backend.UserId) ? Backend.UserId : "";
+            string sc = string.IsNullOrEmpty(scene) ? "wx_menu" : scene;
+            return string.IsNullOrEmpty(uid)
+                ? $"share_scene={Uri.EscapeDataString(sc)}"
+                : $"inviter_id={Uri.EscapeDataString(uid)}&share_scene={Uri.EscapeDataString(sc)}";
+        }
+
+        /// <summary>读取微信冷启动场景并挂接切前台场景刷新（确保玩家中途从下拉进入时实时点亮复访礼）。</summary>
+        public static void EnsureLaunchScene()
+        {
+            if (_launchSceneHooked) return;
+            _launchSceneHooked = true;
+#if LIANGSHAN_WX
+            try
+            {
+                var opt = WX.GetLaunchOptionsSync();
+                if (opt != null && opt.scene > 0)
+                    LaunchScene = Convert.ToInt32(opt.scene);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[WxLaunch] getLaunchOptionsSync failed: " + e.Message);
+            }
+            try
+            {
+                WX.OnShow(res =>
+                {
+                    if (res != null && res.scene > 0)
+                        LaunchScene = Convert.ToInt32(res.scene);
+                    if (_pendingShareReward != null)
+                    {
+                        var cb = _pendingShareReward;
+                        _pendingShareReward = null;
+                        cb();
+                    }
+                });
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[WxLaunch] onShow hook failed: " + e.Message);
+            }
+#endif
+        }
 
         static readonly string[] DefaultShareTitles =
         {
@@ -58,9 +117,10 @@ namespace Liangshan
             "四位好汉守寨门，你的战力能上全服榜吗？",
         };
 
-        /// <summary>启动时注册微信右上角转发菜单与默认转发卡片。</summary>
+        /// <summary>启动时注册微信右上角转发菜单与默认转发卡片（统一携带 inviter_id 裂变归因参数）。</summary>
         public static void InstallShare()
         {
+            EnsureLaunchScene();
             if (_shareInstalled) return;
             _shareInstalled = true;
 #if LIANGSHAN_WX
@@ -75,6 +135,7 @@ namespace Liangshan
                 {
                     title = Pick(),
                     imageUrl = "images/background.jpg",
+                    query = BuildShareQuery("wx_menu"),
                 }, done =>
                 {
                     Analytics.Share("wx_menu");
@@ -82,6 +143,7 @@ namespace Liangshan
                     {
                         title = Pick(),
                         imageUrl = "images/background.jpg",
+                        query = BuildShareQuery("wx_menu"),
                     });
                 });
             }
@@ -89,6 +151,37 @@ namespace Liangshan
             {
                 Debug.LogWarning("[WxShare] install failed: " + e.Message);
             }
+#endif
+        }
+
+        /// <summary>拉起携带裂变归因参数的微信好友分享，并在玩家切回游戏时兑现体面奖励（合规零“假失败”拦截）。</summary>
+        public static void ShareWithReward(string scene, string title, Action onShared, bool captureScreen = false)
+        {
+            EnsureLaunchScene();
+            string sc = string.IsNullOrEmpty(scene) ? "invite" : scene;
+            string msg = string.IsNullOrEmpty(title) ? DefaultShareTitles[0] : title;
+            Analytics.Share(sc);
+#if LIANGSHAN_WX
+            try
+            {
+                _pendingShareReward = onShared;
+                var opt = new ShareAppMessageOption
+                {
+                    title = msg,
+                    query = BuildShareQuery(sc),
+                };
+                if (!captureScreen) opt.imageUrl = "images/background.jpg";
+                WX.ShareAppMessage(opt);
+            }
+            catch (Exception e)
+            {
+                _pendingShareReward = null;
+                Debug.LogWarning("[WxShare] shareWithReward failed: " + e.Message);
+                Ui.Toast("拉起微信分享失败，请稍后再试", 220f);
+            }
+#else
+            GUIUtility.systemCopyBuffer = msg;
+            onShared?.Invoke();
 #endif
         }
 
@@ -103,6 +196,7 @@ namespace Liangshan
                 WX.ShareAppMessage(new ShareAppMessageOption
                 {
                     title = msg,
+                    query = BuildShareQuery("rank"),
                 });
             }
             catch (Exception e)

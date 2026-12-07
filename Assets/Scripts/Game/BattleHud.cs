@@ -501,8 +501,11 @@ namespace Liangshan
             if (_guideStep == 0 || _guideStep == 1) NextGuide();
         }
 
+        /// <summary>本局解锁书案强化所需的召唤次数：第1关降为3次（消除首次强化前的早退断崖），第2关起维持标准5次。</summary>
+        int EnhanceUnlockNeed => (B != null && B.Stage != null && B.Stage.Mode == StageMode.Main && B.Stage.No == 1) ? 3 : Defs.EnhanceUnlockSummons;
+
         /// <summary>本局已经召唤的次数。合成会把场上人数吃掉，强化只看召唤了几次。</summary>
-        bool SummonedEnough() => B.Recruited >= Defs.EnhanceUnlockSummons;
+        bool SummonedEnough() => B.Recruited >= EnhanceUnlockNeed;
 
         void TryEnhance()
         {
@@ -534,7 +537,7 @@ namespace Liangshan
         /// <summary>召唤次数不够时，提示贴在强化书正上方，点下去就能看见。</summary>
         void ShowEnhanceNeed()
         {
-            string s = $"召唤{Defs.EnhanceUnlockSummons}次，才能强化";
+            string s = $"召唤{EnhanceUnlockNeed}次，才能强化";
             if (_enhNeedTip) Destroy(_enhNeedTip.gameObject);
             const float w = 456f, h = 72f;
             // 强化点击区顶边离底 288。提示底边再抬 12，和按钮同一列，略往右让左边不裁出屏幕。
@@ -3125,7 +3128,7 @@ namespace Liangshan
             else if (_guideStep == 3)
             {
                 int need = Mathf.Max(1, B.SummonCost);
-                int left = Mathf.Max(1, Defs.EnhanceUnlockSummons - B.Recruited);
+                int left = Mathf.Max(1, EnhanceUnlockNeed - B.Recruited);
                 badge = "指引 4/5";
                 msg = $"攒银两 <color=#FFE47A>{coins}/{need}</color> · 再召 <color=#FFE47A>{left}</color> 次解锁书案强化";
                 ratio = Mathf.Clamp01((float)coins / need);
@@ -3245,13 +3248,13 @@ namespace Liangshan
                     : _guideStep == 1 ? "战场指引 · 2/5"
                     : _guideStep == 3 ? "战场指引 · 4/5"
                     : "战场指引 · 5/5";
-                int need = Mathf.Max(1, Defs.EnhanceUnlockSummons - B.Recruited);
+                int need = Mathf.Max(1, EnhanceUnlockNeed - B.Recruited);
                 string text = _guideStep == 0
                     ? "先擂<color=#C94028>战鼓</color>，召唤好汉登墙迎敌！"
                     : _guideStep == 1
                         ? "银两够了！再点<color=#C94028>战鼓</color>召唤增援！"
                         : _guideStep == 3
-                            ? $"再点<color=#C94028>战鼓</color>召唤 <color=#C94028>{need} 次</color>（{B.Recruited}/{Defs.EnhanceUnlockSummons}），解锁左侧书案强化！"
+                            ? $"再点<color=#C94028>战鼓</color>召唤 <color=#C94028>{need} 次</color>（{B.Recruited}/{EnhanceUnlockNeed}），解锁左侧书案强化！"
                             : "书案已解锁！点<color=#C94028>书案</color>选强力兵法，让好汉火力暴涨！";
                 GuideText(badge, text, new Vector2(sum ? 30 : -30, prop.y + 340), !sum, fadeIn);
             }

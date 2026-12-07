@@ -366,9 +366,80 @@ namespace Liangshan.Sim
             return n;
         }
 
-        /// <summary>福利入口总红点数：免费每日福利 + 已达档可领的观影豪礼宝箱。</summary>
-        public static int WelfareTotalBadge(SaveData s, int today) =>
-            (CanWelfare(s, today) ? 1 : 0) + AdBoxBadge(s);
+        /// <summary>福利入口总红点数：免费每日福利 + 已达档可领的观影豪礼宝箱 + 下拉复访当前可领礼。</summary>
+        public static int WelfareTotalBadge(SaveData s, int today, bool fromShortcut = false) =>
+            (CanWelfare(s, today) ? 1 : 0) + AdBoxBadge(s) + (CanClaimRevisit(s, today, fromShortcut) ? 1 : 0);
+
+        // ---------------- 微信下拉 / 我的小程序复访特权礼（V9-1） ----------------
+
+        /// <summary>微信官方复访固定入口场景值：1089 聊天下拉最近使用、1104 我的小程序收藏、1023 桌面快捷图标、1001 发现栏最近使用。</summary>
+        public static bool IsRevisitLaunchScene(int scene) =>
+            scene == 1089 || scene == 1104 || scene == 1023 || scene == 1001;
+
+        /// <summary>下拉复访礼档位：首次破冰送 100元宝+2招募令+20体力，后续每日稳定送 60元宝+20体力。</summary>
+        public static Item[] RevisitReward(SaveData s) =>
+            (s == null || s.RevisitCount <= 0)
+                ? new[] { Ig(100), Tk(2), new Item(Cur.Stamina, 20) }
+                : new[] { Ig(60), new Item(Cur.Stamina, 20) };
+
+        public static bool RevisitClaimedToday(SaveData s, int today) =>
+            s != null && s.RevisitDay == today + 1;
+
+        public static bool CanClaimRevisit(SaveData s, int today, bool fromShortcut) =>
+            s != null && fromShortcut && !RevisitClaimedToday(s, today);
+
+        public static Item[] ClaimRevisit(SaveData s, int today, bool fromShortcut)
+        {
+            if (!CanClaimRevisit(s, today, fromShortcut)) return null;
+            var r = RevisitReward(s);
+            s.RevisitDay = today + 1;
+            s.RevisitCount++;
+            foreach (var it in r) Give(s, it);
+            return r;
+        }
+
+        // ---------------- 带归因好友助阵 & 好汉炫耀分享（V9-2） ----------------
+
+        public static int ShareStaminaLeft(SaveData s) =>
+            s == null ? 0 : Math.Max(0, ShareStaminaMax - s.ShareStamina);
+
+        public static bool CanShareStamina(SaveData s) => ShareStaminaLeft(s) > 0;
+
+        public static bool ClaimShareStamina(SaveData s)
+        {
+            if (!CanShareStamina(s)) return false;
+            s.ShareStamina++;
+            Give(s, new Item(Cur.Stamina, ShareStaminaGrant));
+            return true;
+        }
+
+        public static bool CanShareHeroBrag(SaveData s, int today) =>
+            s != null && s.ShareHeroDay != today + 1;
+
+        public static bool ClaimShareHeroBrag(SaveData s, int today)
+        {
+            if (!CanShareHeroBrag(s, today)) return false;
+            s.ShareHeroDay = today + 1;
+            Give(s, Ig(ShareHeroBragIngots));
+            return true;
+        }
+
+        // ---------------- 明日登录大奖预告卡（V9-3，D0 通第3关回城轻弹一次） ----------------
+
+        /// <summary>次日登录保底可领总览（次日签到2令 + 每日福利1令20体 + 微信下拉复访100元宝20体）。</summary>
+        public static Item[] TomorrowPreviewRewards() => new[]
+        {
+            Tk(3), Ig(100), new Item(Cur.Stamina, 40),
+        };
+
+        /// <summary>仅首日（Day 1）通关第 3 关回城且未弹出过时展示一次，为次日留存植入高价值记忆锚点。</summary>
+        public static bool ShouldShowTomorrowPreview(SaveData s, int today) =>
+            s != null && s.Cleared >= 3 && s.TomorrowPreviewDay == 0 && DayNo(s, today) == 1;
+
+        public static void MarkTomorrowPreviewShown(SaveData s, int today)
+        {
+            if (s != null) s.TomorrowPreviewDay = Math.Max(1, today + 1);
+        }
 
         /// <summary>温和、体面的观影豪礼进度文案（复用在福利页与极速确认卡底部）。</summary>
         public static string AdBoxProgressHint(SaveData s)

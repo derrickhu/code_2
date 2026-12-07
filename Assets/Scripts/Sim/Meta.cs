@@ -168,6 +168,8 @@ namespace Liangshan.Sim
         /// <summary>新手指引状态机（0=未开始, 10=首战完, 20=首抽完, 30=上阵完, 40=升级完, 50=强化完, 60=图腾完, 100=闭环完）与中后期软引导位掩码。</summary>
         public int GuideStage;
         public int GuideFlags;
+        /// <summary>v1.0.9 用户增长与留存：微信下拉复访礼（最近领奖日+1、累计领奖次数）、今日好友助阵分享领体力次数、好汉炫耀分享日+1、明日登录预告日+1。</summary>
+        public int RevisitDay, RevisitCount, ShareStamina, ShareHeroDay, TomorrowPreviewDay;
     }
 
     public enum Cur { Ingot, Copper, Iron, Token, Stamina, Shard, Page, Tome, Silk, Meteor, GearBox, AnyShard, Refine, Hammer, ForgeStone }
@@ -243,6 +245,7 @@ namespace Liangshan.Sim
         public const int BattleStamina = 5;
         public const int AdIngotsMax = 5, AdStaminaMax = 3, AdRecruitMax = 3, AdIdleMax = 3, DailyTriesMax = 2, EscortTriesMax = 2, ShopStaminaMax = 2;
         public const int AdTotemMax = 2, AdGearBoxMax = 2, AdDailyTriesMax = 2, AdEscortTriesMax = 2, InterstitialDailyMax = 6;
+        public const int ShareStaminaMax = 2, ShareStaminaGrant = 15, ShareHeroBragIngots = 50;
         /// <summary>主线扫荡每日配额（对标《永远的蔚蓝星球》）：免费 3 次 + 看激励视频 7 次（每次 +1 次）= 全天最多 10 次，扫荡固定 1 倍常规军饷，双倍留给亲自手打结算。</summary>
         public const int SweepFreeMax = 3, AdSweepMax = 7, AdSweepGrant = 1;
         public const int TalentStep = 5;
@@ -361,6 +364,7 @@ namespace Liangshan.Sim
             s.AdTemper = s.AdMeltDouble = s.AdSmithWash = s.AdSmithCraft = s.AdGearTrial = 0;
             s.AdSpeedDayCount = 0;
             s.SpeedBoostUntil = 0;
+            s.ShareStamina = 0;
             EnsureClubDay(s, day);
             Progress(s, Act.Login);
         }

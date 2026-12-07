@@ -589,17 +589,17 @@ namespace Liangshan
             }, canAd ? 35 : 38, canAd ? "ic_ad" : null);
             if (can) Dot(btn, new Vector2(162f, 36f));
 
-            // 雅致鎏金细分割线
-            var div = Ui.Box(p, new Vector2(820f, 3f), new Vector2(0f, -24f), Pal.Hex("DFCFA8"), Art.White, "divider");
+            // 雅致手绘国风鎏金分割线（与极速特权/图鉴同一工艺，零生硬横条）
+            var div = Ui.Box(p, new Vector2(780f, 22f), new Vector2(0f, -24f), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
             div.raycastTarget = false;
 
             // 2. 下半区：每日观影豪礼（1 / 3 / 6 / 10 次里程碑宝箱，复刻任务宝箱同款国风手绘挂板）
             int adCnt = Meta.AdWatchToday(S);
             int adClaimable = Meta.AdBoxBadge(S);
             Ui.Label(p, "每日观影豪礼", 34, WarmTitle, new Vector2(-196f, -72f), new Vector2(440f, 44f), TextAnchor.MiddleLeft, Fonts.Heavy);
-            var cntPill = Ui.Box(p, new Vector2(246f, 44f), new Vector2(298f, -72f), Pal.Hex("F3E1B8"), Art.Pill, "adCntPill");
-            cntPill.raycastTarget = false;
-            Ui.Label(cntPill.transform, $"今日观影 {adCnt} 次", 23, Pal.Hex("8A4208"), Vector2.zero, new Vector2(236f, 38f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            var cntCap = Ui.Skin(p, "h_capsule", new Vector2(248f, 46f), new Vector2(298f, -72f), -1f, null, "adCntCap");
+            cntCap.raycastTarget = false;
+            Ui.Outlined(cntCap.transform, $"今日观影 {adCnt} 次", 23, Pal.Hex("FFE9A6"), Vector2.zero, new Vector2(236f, 38f), Pal.Hex("1A2636"), 1.6f);
 
             Ui.Label(p, Meta.AdBoxProgressHint(S), 24, adClaimable > 0 ? Pal.Hex("B85C08") : WarmSub,
                 new Vector2(0f, -118f), new Vector2(830f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
@@ -625,6 +625,163 @@ namespace Liangshan
 
             Ui.Label(p, "游戏内任意观影均可累计进度 · 达档点箱即领 · 零点刷新", 22, WarmSub,
                 new Vector2(0f, -402f), new Vector2(830f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+        }
+
+        // ---------------- 微信下拉 / 我的小程序复访特权礼（V9-1，全手绘九宫格旗舰级工艺） ----------------
+
+        public static void RevisitGift(Transform layer)
+        {
+            int today = Profile.Today;
+            Meta.RollDay(S, today);
+            bool fromShortcut = WxProfile.IsFromRevisitShortcut;
+            bool claimed = Meta.RevisitClaimedToday(S, today);
+            bool canClaim = Meta.CanClaimRevisit(S, today, fromShortcut);
+            bool firstTime = S.RevisitCount <= 0;
+
+            const float ph = 1010f;
+            float top = ph * 0.5f;
+            var m = Modal(layer, "revisit", "下拉复访礼", new Vector2(940f, ph), out var p, Pal.Gold, 24f);
+            WelfareBottomTabs(p, layer, top, 2);
+
+            // 1. 顶部宋风鎏金深蓝展示台（100% 手绘 gacha_dock_gold + 精绘 3D 荣誉勋章 ic_medal + 金属状态胶囊 h_capsule）
+            var stage = Ui.Rect(p, "revisitStage");
+            stage.sizeDelta = new Vector2(856f, 232f);
+            stage.anchoredPosition = new Vector2(0f, 300f);
+            Ui.Skin(stage, "gacha_dock_gold", new Vector2(856f, 232f), Vector2.zero, 0.85f, null, "stageBg").raycastTarget = false;
+
+            var halo = Ui.Icon(stage, "ui/fx_halo_ring", 204f, new Vector2(-296f, 0f), "halo");
+            halo.color = Pal.Gold.A(canClaim ? 0.62f : 0.42f);
+            halo.raycastTarget = false;
+            var medal = Ui.Icon(stage, "ic_medal", 148f, new Vector2(-296f, 2f), "medal");
+            medal.raycastTarget = false;
+            if (canClaim)
+                Tween.Run(medal, 999f, t => { if (medal) medal.rectTransform.anchoredPosition = new Vector2(-296f, 2f + 4f * Mathf.Sin(t * 999f * 3.6f)); });
+
+            Ui.Outlined(stage, firstTime ? "微信下拉 · 首日豪礼" : "微信下拉 · 每日军需",
+                39, Pal.Hex("FFE99C"), new Vector2(92f, 54f), new Vector2(548f, 52f), Pal.Hex("241206"), 2.2f, TextAnchor.MiddleLeft);
+            Ui.Label(stage, firstTime
+                    ? "首次下拉即领 · 100元宝 + 2招募令 + 20体力"
+                    : "每日下拉重返 · 立领 60元宝 + 20体力",
+                23, Pal.Hex("D2E2F2"), new Vector2(92f, 2f), new Vector2(548f, 36f), TextAnchor.MiddleLeft, Fonts.Heavy).raycastTarget = false;
+
+            var statusCap = Ui.Skin(stage, "h_capsule", new Vector2(448f, 44f), new Vector2(42f, -56f), -1f, null, "statusCap");
+            statusCap.raycastTarget = false;
+            string statusText = claimed
+                ? "今日复访礼已领 · 明日下拉继续领"
+                : fromShortcut
+                    ? "已识别微信下拉入口 · 立即领奖"
+                    : "当前非下拉进入 · 按下方两步操作";
+            Color statusCol = claimed ? Pal.Hex("B8C8D8") : fromShortcut ? Pal.Hex("98FFB4") : Pal.Hex("FFE699");
+            Ui.Outlined(statusCap.transform, statusText, 22, statusCol, new Vector2(0f, 1f), new Vector2(432f, 38f), Pal.Hex("121E2C"), 1.5f);
+
+            // 2. 中段两张手绘羊皮纸步骤横条（复用全游统一 row 九宫格皮肤 + 篆风壹/贰玉印方格）
+            BuildRevisitStepCard(p, 108f, "slot_orange", "壹",
+                "点右上角「···」→ 添加到「我的小程序」",
+                "常驻微信顶部收藏栏，告别翻找，次日一点秒回梁山");
+            BuildRevisitStepCard(p, -18f, "slot_blue", "贰",
+                "微信聊天界面下拉 → 点《宋江别慌张》进入",
+                "系统自动识别下拉复访身份，回到本页即可一键免费领奖");
+
+            // 3. 手绘国风分割线 + 今日复访奖励阵列
+            var div = Ui.Box(p, new Vector2(740f, 22f), new Vector2(0f, -96f), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
+            div.raycastTarget = false;
+
+            Ui.Label(p, firstTime ? "首次复访专属礼" : "今日复访军需礼", 25, Pal.Hex("8A4E16"),
+                new Vector2(0f, -128f), new Vector2(480f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            ItemRow(p, new List<Item>(Meta.RevisitReward(S)), new Vector2(0f, -214f), 104f, true);
+
+            // 4. 唯一全宽主焦行动钮（可领态鎏金高亮 + 红点 / 非入口态青瓷温润 / 已领态沉稳灰）
+            string ctaText = canClaim ? "立即领取复访礼" : claimed ? "今日已领 · 明日再来" : "知道了 · 稍后下拉进入";
+            Color ctaCol = canClaim ? Claim : claimed ? Pal.Slate : Pal.Teal;
+            Color? ctaInk = canClaim ? (Color?)Pal.Hex("542F06") : null;
+            var cta = Ui.Btn(p, ctaText, new Vector2(520f, 96f), new Vector2(0f, -364f), ctaCol, () =>
+            {
+                if (canClaim)
+                {
+                    var got = Meta.ClaimRevisit(S, Profile.Today, fromShortcut);
+                    if (got == null) return;
+                    Save();
+                    RevisitGift(layer);
+                    ShowRewards(layer, "下拉复访礼", new List<Item>(got));
+                    return;
+                }
+                if (claimed)
+                {
+                    Ui.Toast("今日复访礼已领，明日下拉再领 60 元宝 + 20 体力！", 220f);
+                    return;
+                }
+                Close(m);
+                Ui.Toast("从微信聊天界面下拉点《宋江别慌张》进入即可立领！", 240f);
+            }, canClaim ? 38 : 34, null, ctaInk);
+            if (canClaim) Dot(cta, new Vector2(244f, 38f));
+
+            Ui.Label(p, "每日零点刷新 · 支持微信下拉 / 我的小程序 / 桌面图标入口", 21, WarmSub,
+                new Vector2(0f, -442f), new Vector2(830f, 32f), TextAnchor.MiddleCenter, Fonts.Heavy);
+        }
+
+        static void BuildRevisitStepCard(Transform p, float y, string slotSkin, string numSeal, string title, string sub)
+        {
+            const float w = 856f, h = 112f;
+            var r = Ui.Rect(p, "step_" + numSeal);
+            r.anchoredPosition = new Vector2(0f, y);
+            r.sizeDelta = new Vector2(w, h);
+            Ui.Skin(r, "row", new Vector2(w, h), Vector2.zero, 1f, null, "card").raycastTarget = false;
+
+            Slot(r, slotSkin, 76f, new Vector2(-w * 0.5f + 62f, 0f));
+            Ui.Outlined(r, numSeal, 34, Pal.Hex("FFF6D8"), new Vector2(-w * 0.5f + 62f, 2f), new Vector2(72f, 52f), Pal.Hex("3B220B"), 2.0f);
+
+            const float textLeft = -w * 0.5f + 122f;
+            const float textW = w - 152f;
+            Fit(Ui.Label(r, title, 28, WarmTitle, new Vector2(textLeft + textW * 0.5f, 20f), new Vector2(textW, 40f), TextAnchor.MiddleLeft, Fonts.Heavy), 22);
+            Fit(Ui.Label(r, sub, 22, WarmSub, new Vector2(textLeft + textW * 0.5f, -20f), new Vector2(textW, 34f), TextAnchor.MiddleLeft, Fonts.Heavy), 18);
+        }
+
+        // ---------------- 明日登录大奖预告卡（V9-3，首日通第3关回城轻弹一次） ----------------
+
+        public static void TomorrowPreview(Transform layer)
+        {
+            Meta.MarkTomorrowPreviewShown(S, Profile.Today);
+            Save();
+
+            var m = Modal(layer, "tomorrow_preview", "明日豪礼", new Vector2(780f, 740f), out var p, Pal.Gold, 12f);
+
+            // 1. 顶部宋风鎏金深蓝展示台（gacha_dock_gold + 光环 + 金宝箱 + 香槟金排版 + h_capsule）
+            var stage = Ui.Rect(p, "tomorrowStage");
+            stage.sizeDelta = new Vector2(696f, 218f);
+            stage.anchoredPosition = new Vector2(0f, 180f);
+            Ui.Skin(stage, "gacha_dock_gold", new Vector2(696f, 218f), Vector2.zero, 0.82f, null, "stageBg").raycastTarget = false;
+
+            var halo = Ui.Icon(stage, "ui/fx_halo_ring", 198f, new Vector2(-216f, 0f), "halo");
+            halo.color = Pal.Gold.A(0.52f);
+            halo.raycastTarget = false;
+            var chest = Ui.Icon(stage, "ic_chest_gold", 142f, new Vector2(-216f, 2f), "chest");
+            chest.raycastTarget = false;
+            Tween.Run(chest, 999f, t => { if (chest) chest.rectTransform.anchoredPosition = new Vector2(-216f, 2f + 4.5f * Mathf.Sin(t * 999f * 3.4f)); });
+
+            Ui.Outlined(stage, "明日登录 · 豪礼已备齐", 38, Pal.Hex("FFE99C"),
+                new Vector2(96f, 52f), new Vector2(442f, 52f), Pal.Hex("241206"), 2.2f, TextAnchor.MiddleLeft);
+            Ui.Label(stage, "次日签到 + 福利 + 微信下拉复访齐发", 22, Pal.Hex("D2E2F2"),
+                new Vector2(96f, 2f), new Vector2(442f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy).raycastTarget = false;
+
+            var tipCap = Ui.Skin(stage, "h_capsule", new Vector2(426f, 44f), new Vector2(88f, -52f), -1f, null, "tipCap");
+            tipCap.raycastTarget = false;
+            Ui.Outlined(tipCap.transform, "微信下拉进入 · 额外加赠 100 元宝", 21, Pal.Hex("98FFB4"),
+                new Vector2(0f, 1f), new Vector2(408f, 36f), Pal.Hex("121E2C"), 1.5f);
+
+            // 2. 手绘分割线 + 真实次日保底奖励阵列
+            var div = Ui.Box(p, new Vector2(620f, 22f), new Vector2(0f, 40f), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
+            div.raycastTarget = false;
+
+            Ui.Label(p, "明日登录保底可领", 25, Pal.Hex("8A4E16"),
+                new Vector2(0f, 6f), new Vector2(420f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            ItemRow(p, new List<Item>(Meta.TomorrowPreviewRewards()), new Vector2(0f, -90f), 116f, true);
+
+            // 3. 唯一全宽金色行动钮 + 温和收藏提示
+            var cta = Ui.Btn(p, "明日必来领取", new Vector2(520f, 100f), new Vector2(0f, -244f), Pal.Gold, () => Close(m), 38, null, Pal.Hex("542F06"));
+            Tween.Pop(cta, 0.24f, 0.08f);
+
+            Ui.Label(p, "点右上角「···」添加到我的小程序，明日一点即领", 21, WarmSub,
+                new Vector2(0f, -322f), new Vector2(680f, 32f), TextAnchor.MiddleCenter, Fonts.Heavy);
         }
     }
 }

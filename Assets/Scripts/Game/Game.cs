@@ -67,6 +67,7 @@ namespace Liangshan
             WorldFx.Create(transform, _floatLayer, _cam.transform);
 
             Profile.Load();
+            WxProfile.EnsureLaunchScene();
             ArtPack.Init(gameObject);
             ArtPack.Ensure(HomeArt());
             Sfx.On = Profile.S.Sound == 1;
@@ -246,6 +247,17 @@ namespace Liangshan
                 {
                     if (home && home == _home && !MetaUi.IsOpen(home.Layer, "idle"))
                         MetaUi.Idle(home.Layer);
+                });
+            }
+            else if (_shots == null && !Application.isBatchMode && _autoSkill < 0
+                && !Meta.InCoreGuide(Profile.S)
+                && tab == HomeScreen.TabBattle && Meta.ShouldShowTomorrowPreview(Profile.S, Profile.Today))
+            {
+                var home = _home;
+                Tween.Run(home, 0.30f, k => { }, () =>
+                {
+                    if (home && home == _home && !MetaUi.IsOpen(home.Layer, "tomorrow_preview"))
+                        MetaUi.TomorrowPreview(home.Layer);
                 });
             }
             _pendingReveal = null;
@@ -990,6 +1002,61 @@ namespace Liangshan
             s0.AdBox = 1 << 0;
             Profile.Use(s0);
             yield return ModalShot(() => MetaUi.Welfare(_home.Layer), "qa_02_welfare_claimable");
+            CloseModals();
+
+            // 2b) v1.0.9 微信下拉复访礼（引导态 vs 下拉激活可领态 + 3 底页签）
+            s0.RevisitDay = 0;
+            s0.RevisitCount = 0;
+            WxProfile.QaForceRevisitScene = 1005;
+            Profile.Use(s0);
+            yield return ModalShot(() => MetaUi.RevisitGift(_home.Layer), "qa_09_revisit_guide");
+            WxProfile.QaForceRevisitScene = 1089;
+            yield return ModalShot(() => MetaUi.RevisitGift(_home.Layer), "qa_10_revisit_claimable");
+            WxProfile.QaForceRevisitScene = -1;
+            CloseModals();
+
+            // 2c) v1.0.9 明日登录大奖预告卡（首日通第 3 关回城奢华展示卡）
+            s0.TomorrowPreviewDay = 0;
+            Profile.Use(s0);
+            yield return ModalShot(() => MetaUi.TomorrowPreview(_home.Layer), "qa_11_tomorrow_preview");
+            CloseModals();
+
+            // 2d) v1.0.9 补充体力 3 行裂变布局（看视频领 + 邀好友助阵分享领 + 元宝换体力）
+            s0.Stamina = 25;
+            s0.AdStamina = 0;
+            s0.ShareStamina = 0;
+            s0.ShopStamina = 0;
+            Profile.Use(s0);
+            yield return ModalShot(() => MetaUi.StaminaShop(_home.Layer), "qa_07_stamina_3row");
+            CloseModals();
+
+            // 2e) v1.0.9 神兵页广告明示与防叠字修复（0 存箱态：看视频(2) + 汤隆打铁 看视频 2/2 + 0 推销红点）
+            s0.GearBoxes = 0;
+            s0.AdGearBox = 0;
+            s0.AdSmithCraft = 0;
+            s0.GuideFlags = 0xFF;
+            s0.GuideStage = Meta.GuideLoopDone;
+            s0.TutorialDone = 1;
+            Profile.Use(s0);
+            ShowHome(HomeScreen.TabForge);
+            yield return WaitReal(0.5f);
+            _home.SetForgeSubTab(1);
+            yield return WaitReal(0.6f);
+            yield return Snap("qa_08_forge_equips_clean");
+
+            // 2f) v1.0.9 史诗/传说单抽揭晓屏体面「炫耀战绩 · 领 50 元宝」裂变横牌
+            s0.SkipRecruitAnim = 1;
+            s0.Cleared = Mathf.Max(s0.Cleared, Meta.OrangeOpen);
+            s0.Pity = Meta.OrangePity;
+            s0.Tokens = Mathf.Max(s0.Tokens, 5);
+            s0.ShareHeroDay = 0;
+            Profile.Use(s0);
+            ShowHome(HomeScreen.TabShop);
+            yield return WaitReal(0.45f);
+            _home.DoRecruit(1, false);
+            yield return WaitReal(2.25f);
+            yield return Snap("qa_12_recruit_brag_share");
+            s0.SkipRecruitAnim = 0;
             CloseModals();
 
             // 3) 新手 L1 通关首抽史诗花荣：新版「一键上阵升级」高质感揭晓屏（10 步压到 4 步）

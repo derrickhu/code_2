@@ -126,5 +126,115 @@ namespace Liangshan.Tests
             Assert.LessOrEqual(b.Time, 108f, $"第1关游戏内耗时应压进 108s（当前 {b.Time:0.1}s）");
             Assert.GreaterOrEqual(b.Time, 55f, $"第1关节奏应饱满不秒结束（当前 {b.Time:0.1}s）");
         }
+
+        [Test]
+        public void Stage2And3FastCadence_CompletesSmoothlyUnderTargetClock()
+        {
+            foreach (int stageNo in new[] { 2, 3 })
+            {
+                var st = Defs.Level(stageNo);
+                var s = Meta.ExpectedSave(stageNo);
+                var b = new Battle(202600 + stageNo, Meta.Lineup(s), st, Meta.BuildLoadout(s));
+                var bot = new Bot(2);
+                float dt = 1f / 30f;
+                for (int step = 0; step < 30 * 320 && b.Phase != Phase.Victory && b.Phase != Phase.Defeat; step++)
+                {
+                    bot.Step(b, dt);
+                    b.Update(dt);
+                }
+                Assert.AreEqual(Phase.Victory, b.Phase, $"第{stageNo}关标准养成应稳定通关");
+                float maxClock = stageNo == 2 ? 195f : 220f;
+                Assert.LessOrEqual(b.Time, maxClock, $"第{stageNo}关游戏内耗时应明显收紧在 {maxClock:F0}s 内（当前 {b.Time:F1}s）");
+            }
+        }
+
+        [Test]
+        public void RevisitShortcutGift_EnforcesSceneCheckFirstBonusAndDailyReset()
+        {
+            var s = Meta.NewSave(10000);
+            Meta.RollDay(s, 30);
+
+            Assert.IsTrue(Meta.IsRevisitLaunchScene(1089));
+            Assert.IsTrue(Meta.IsRevisitLaunchScene(1104));
+            Assert.IsTrue(Meta.IsRevisitLaunchScene(1023));
+            Assert.IsTrue(Meta.IsRevisitLaunchScene(1001));
+            Assert.IsFalse(Meta.IsRevisitLaunchScene(1005));
+
+            // 非下拉入口不可领、不亮红点
+            Assert.IsFalse(Meta.CanClaimRevisit(s, 30, false));
+            Assert.IsNull(Meta.ClaimRevisit(s, 30, false));
+            Assert.AreEqual(1, Meta.WelfareTotalBadge(s, 30, false), "非下拉入口只计每日福利1红点");
+
+            // 下拉入口激活：首次破冰送 100 元宝 + 2 招募令 + 20 体力
+            Assert.IsTrue(Meta.CanClaimRevisit(s, 30, true));
+            Assert.AreEqual(2, Meta.WelfareTotalBadge(s, 30, true), "下拉可领时红点+1");
+            int ig0 = s.Ingots, tk0 = s.Tokens, st0 = s.Stamina;
+            var r1 = Meta.ClaimRevisit(s, 30, true);
+            Assert.IsNotNull(r1);
+            Assert.AreEqual(ig0 + 100, s.Ingots);
+            Assert.AreEqual(tk0 + 2, s.Tokens);
+            Assert.AreEqual(st0 + 20, s.Stamina);
+            Assert.AreEqual(1, s.RevisitCount);
+            Assert.IsFalse(Meta.CanClaimRevisit(s, 30, true), "当日不可重复领");
+            Assert.IsNull(Meta.ClaimRevisit(s, 30, true));
+
+            // 次日下拉：稳定每日复访档 60 元宝 + 20 体力
+            Meta.RollDay(s, 31);
+            Assert.IsTrue(Meta.CanClaimRevisit(s, 31, true));
+            int ig1 = s.Ingots, tk1 = s.Tokens, st1 = s.Stamina;
+            var r2 = Meta.ClaimRevisit(s, 31, true);
+            Assert.IsNotNull(r2);
+            Assert.AreEqual(ig1 + 60, s.Ingots);
+            Assert.AreEqual(tk1, s.Tokens, "次日起回归常规日常档不额外发令");
+            Assert.AreEqual(st1 + 20, s.Stamina);
+            Assert.AreEqual(2, s.RevisitCount);
+        }
+
+        [Test]
+        public void ViralShareRewards_EnforceDailyCapsAndMidnightReset()
+        {
+            var s = Meta.NewSave(10000);
+            Meta.RollDay(s, 40);
+
+            int st0 = s.Stamina;
+            Assert.AreEqual(Meta.ShareStaminaMax, Meta.ShareStaminaLeft(s));
+            Assert.IsTrue(Meta.ClaimShareStamina(s));
+            Assert.IsTrue(Meta.ClaimShareStamina(s));
+            Assert.IsFalse(Meta.ClaimShareStamina(s), "每日好友助阵分享体力上限2次");
+            Assert.AreEqual(st0 + 2 * Meta.ShareStaminaGrant, s.Stamina);
+
+            int ig0 = s.Ingots;
+            Assert.IsTrue(Meta.CanShareHeroBrag(s, 40));
+            Assert.IsTrue(Meta.ClaimShareHeroBrag(s, 40));
+            Assert.IsFalse(Meta.CanShareHeroBrag(s, 40), "每日好汉炫耀分享领元宝限1次");
+            Assert.IsFalse(Meta.ClaimShareHeroBrag(s, 40));
+            Assert.AreEqual(ig0 + Meta.ShareHeroBragIngots, s.Ingots);
+
+            // 跨天重置
+            Meta.RollDay(s, 41);
+            Assert.AreEqual(Meta.ShareStaminaMax, Meta.ShareStaminaLeft(s));
+            Assert.IsTrue(Meta.CanShareHeroBrag(s, 41));
+        }
+
+        [Test]
+        public void TomorrowPreview_TriggersOnceOnDay1AfterStage3()
+        {
+            var s = Meta.NewSave(10000);
+            Meta.RollDay(s, 50); // Born = 51 -> DayNo(50) == 1
+
+            s.Cleared = 2;
+            Assert.IsFalse(Meta.ShouldShowTomorrowPreview(s, 50), "未通第3关不弹明日预告");
+
+            s.Cleared = 3;
+            Assert.IsTrue(Meta.ShouldShowTomorrowPreview(s, 50), "首日通第3关应轻弹一次明日预告");
+            Meta.MarkTomorrowPreviewShown(s, 50);
+            Assert.IsFalse(Meta.ShouldShowTomorrowPreview(s, 50), "弹出后永不重复打扰");
+
+            // 次日即使未曾弹出也不再弹首日预告
+            var sDay2 = Meta.NewSave(10000);
+            Meta.RollDay(sDay2, 50);
+            sDay2.Cleared = 3;
+            Assert.IsFalse(Meta.ShouldShowTomorrowPreview(sDay2, 51), "Day 2 老玩家不弹首日明日预告");
+        }
     }
 }

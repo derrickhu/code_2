@@ -391,7 +391,7 @@ namespace Liangshan
                 int leftCnt = showSocial ? 5 : 4;
                 SideDock(-468, colY, colStepL, leftCnt);
                 int lIdx = 0;
-                SideBtn(-468, colY + colStepL * lIdx++, "tab_welfare", "福利", Meta.WelfareTotalBadge(S, day) > 0, () => MetaUi.Welfare(Layer));
+                SideBtn(-468, colY + colStepL * lIdx++, "tab_welfare", "福利", Meta.WelfareTotalBadge(S, day, WxProfile.IsFromRevisitShortcut) > 0, () => MetaUi.Welfare(Layer));
                 if (showSocial) SideBtn(-468, colY + colStepL * lIdx++, "tab_club", "游戏圈", Meta.ClubBadge(S, day), () => MetaUi.GameClub(Layer));
                 SideBtn(-468, colY + colStepL * lIdx++, "tab_gift", "签到", Meta.CanSign(S, day), () => MetaUi.SignIn(Layer));
                 SideBtn(-468, colY + colStepL * lIdx++, "ic_feast", "聚义宴", MealBadge(), () => MetaUi.Meals(Layer));
@@ -2160,16 +2160,16 @@ namespace Liangshan
                 var ic = Ui.Icon(card, icon, 56f, new Vector2(-192, 3));
                 ic.raycastTarget = false;
 
-                // 看广告的按钮要加图标，标题区相应收窄，避免字压进按钮
+                // 看广告的按钮带图标，标题与副标按清晰单行防折行排版，彻底消除副标压标题
                 bool adBtn = !string.IsNullOrEmpty(btnIcon);
-                float textW = adBtn ? 200f : 246f;
+                float textW = adBtn ? 206f : 246f;
                 float textX = adBtn ? -46f : -22f;
-                var tLbl = Ui.Label(card, title, 24, titleCol, new Vector2(textX, 18), new Vector2(textW, 34), TextAnchor.MiddleLeft, Fonts.Heavy);
+                var tLbl = Ui.Label(card, title, 23, titleCol, new Vector2(textX, 18), new Vector2(textW, 32), TextAnchor.MiddleLeft, Fonts.Heavy);
                 tLbl.raycastTarget = false;
-                var sLbl = Ui.Label(card, sub, 17, subCol, new Vector2(textX, -16), new Vector2(textW, 28), TextAnchor.MiddleLeft, Fonts.Heavy);
+                var sLbl = Ui.Label(card, sub, 16, subCol, new Vector2(textX, -17), new Vector2(textW, 24), TextAnchor.MiddleLeft, Fonts.Heavy);
                 sLbl.raycastTarget = false;
 
-                float btnW = adBtn ? 164f : 118f;
+                float btnW = adBtn ? 166f : 118f;
                 float btnX = adBtn ? 148f : 170f;
                 var actBtn = Ui.Btn(card, btnTxt, new Vector2(btnW, 52), new Vector2(btnX, 2), btnCol, () => onTap(card), adBtn ? 18 : 20, btnIcon);
                 if (!string.IsNullOrEmpty(btnAnchor)) GuideAnchor.Bind(actBtn, btnAnchor);
@@ -2177,22 +2177,22 @@ namespace Liangshan
                 Ui.Tap(face, () => onTap(card), card);
             }
 
-            // 左卡：神兵装备箱
+            // 左卡：神兵装备箱（严守零误触原则：无箱时明确写「视频领箱」，绝不伪装成免费或挂红点骚扰）
             int adBoxLeft = Meta.AdGearBoxMax - S.AdGearBox;
             bool hasBox = S.GearBoxes > 0;
             bool canAdBox = !hasBox && adBoxLeft > 0;
             BuildFeatCard(
                 -252f,
-                hasBox || canAdBox,
+                hasBox,
                 hasBox ? "slot_orange" : canAdBox ? "slot_green" : "slot_blue",
                 "ic_gearbox",
-                hasBox ? "开启装备箱" : canAdBox ? "免费装备箱" : "神兵装备箱",
-                hasBox ? $"持有 ×{S.GearBoxes} · 必得高阶装" : canAdBox ? $"看视频免费领 · 剩{adBoxLeft}次" : "主线 · 巡山 · 活跃可得",
-                hasBox ? $"开箱×{S.GearBoxes}" : canAdBox ? $"免费({adBoxLeft})" : "获取",
+                hasBox ? "开启装备箱" : canAdBox ? "视频领装备箱" : "神兵装备箱",
+                hasBox ? $"持有 ×{S.GearBoxes} · 必得高阶装" : canAdBox ? $"看视频得1箱 · 剩{adBoxLeft}次" : "主线 · 巡山 · 活跃可得",
+                hasBox ? $"开箱×{S.GearBoxes}" : canAdBox ? $"看视频({adBoxLeft})" : "获取",
                 hasBox ? Pal.Gold : canAdBox ? Pal.Green : Pal.Slate,
                 hasBox ? Pal.Hex("5E2E04") : canAdBox ? Pal.Hex("155832") : Pal.Hex("263B50"),
                 hasBox ? Pal.Hex("965E18") : canAdBox ? Pal.Hex("2D784B") : Pal.Hex("6D7C8C"),
-                hasBox || canAdBox,
+                hasBox,
                 card =>
                 {
                     if (canAdBox)
@@ -2217,21 +2217,21 @@ namespace Liangshan
                 canAdBox ? "ic_ad" : null,
                 hasBox ? "forge_gearbox_btn" : null);
 
-            // 右卡：汤隆定向打铁（IAA 创新：自选部位必出高阶紫+）
+            // 右卡：汤隆定向打铁（明确标示「看视频」杜绝误触，且不对未看视频项挂红点）
             int craftLeft = Math.Max(0, Meta.AdSmithCraftMax - S.AdSmithCraft);
             bool hasCraft = craftLeft > 0;
             BuildFeatCard(
                 252f,
-                hasCraft,
+                false,
                 hasCraft ? "slot_orange" : "slot_wood",
                 "ic_smith",
                 "汤隆定向打铁",
                 hasCraft ? "自选部位 · 保底紫装" : "今日已打完 · 明日刷新",
-                hasCraft ? $"免费 {craftLeft}/{Meta.AdSmithCraftMax}" : "已用完",
+                hasCraft ? $"看视频 {craftLeft}/{Meta.AdSmithCraftMax}" : "已用完",
                 hasCraft ? Pal.Orange : Pal.Slate,
                 hasCraft ? Pal.Hex("662A06") : Pal.Hex("5A5248"),
                 hasCraft ? Pal.Hex("9E5418") : Pal.Hex("8A8276"),
-                hasCraft,
+                false,
                 _ => MetaEquipUi.SmithCraftModal(Layer, re),
                 hasCraft ? "ic_ad" : null);
 

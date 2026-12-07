@@ -453,8 +453,8 @@ namespace Liangshan
 
                 int adLeft = Meta.AdMeltDoubleMax - S.AdMeltDouble;
                 bool canDouble = Meta.CanAdMeltDouble(S, curSelCnt);
-                string dblSub = adLeft <= 0 ? "今日已用完" : curSelCnt < 3 ? "选满3件开启" : $"炼器石+{curFs * 2} · 剩{adLeft}次";
-                Ui.SubBtn(btnHolder, "烈火双倍", "ic_forge_stone", dblSub, new Vector2(440f, 106f), new Vector2(214f, 0f),
+                string dblSub = adLeft <= 0 ? "今日已用完" : curSelCnt < 3 ? "选满3件开启" : $"看视频得+{curFs * 2} · 剩{adLeft}次";
+                Ui.SubBtn(btnHolder, "视频双倍", "ic_forge_stone", dblSub, new Vector2(440f, 106f), new Vector2(214f, 0f),
                     canDouble ? Pal.Green : Pal.Slate, () =>
                     {
                         if (adLeft <= 0) { Sfx.Play(Snd.Deny); Ui.Toast("今日烈火双倍熔炼次数已用完", 200f); return; }

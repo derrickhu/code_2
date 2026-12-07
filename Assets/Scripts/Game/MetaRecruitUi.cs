@@ -140,6 +140,10 @@ namespace Liangshan
             float bgY = altarSurfaceY - (0.5f - 0.695f) * bgH;
             var bg = Ui.Box(stageWorld, new Vector2(bgW, bgH), new Vector2(altarX, bgY), Color.white, Art.Img("recruit_stage_bg"), "stageBg");
             bg.type = Image.Type.Simple;
+            // 底部柔光夜幕羽化过渡，彻底消除全面屏（19.5:9）底缘硬切黑缝
+            var botFeather = Ui.Box(stageWorld, new Vector2(1680f, 440f), new Vector2(altarX, bgY - bgH * 0.5f + 26f),
+                new Color(0.02f, 0.05f, 0.10f, 0.96f), Art.SoftDot, "stageBotFeather");
+            botFeather.raycastTarget = false;
 
             var altarWarmth = Ui.Box(stageWorld, new Vector2(580, 260), new Vector2(altarX, altarSurfaceY + 24f),
                 Pal.Hex("FFD86B").A(0.24f), Art.SoftDot, "altarWarmth");
@@ -495,6 +499,40 @@ namespace Liangshan
                             Game.I.Home?.DoRecruit(1, false);
                         }, 36, 23);
                     if (S.Tokens >= 1) Dot(againBtn, new Vector2(152, 48));
+
+                    // V9-2 史诗/传说出货体面炫耀裂变入口（100% 手绘宋风鎏金暗纹长牌，每日 1 次送 50 元宝，零塑料感）
+                    if (r >= 3 && Meta.CanShareHeroBrag(S, Profile.Today))
+                    {
+                        var brag = Ui.Rect(btns, "bragShareBtn");
+                        brag.sizeDelta = new Vector2(468f, 76f);
+                        brag.anchoredPosition = new Vector2(0f, -118f);
+                        var bragFace = Ui.Skin(brag, "gacha_dock_gold", new Vector2(468f, 76f), Vector2.zero, 0.56f, null, "bg");
+                        Ui.Icon(brag, "ic_flag", 48f, new Vector2(-182f, 2f), "flag").raycastTarget = false;
+                        var bragLbl = Ui.Outlined(brag, $"炫耀战绩 · 领 {Meta.ShareHeroBragIngots} 元宝", 26, Pal.Hex("FFE99C"),
+                            new Vector2(12f, 1f), new Vector2(332f, 44f), Pal.Hex("1A0D04"), 1.8f);
+                        bragLbl.raycastTarget = false;
+                        Ui.Icon(brag, "ic_ingot", 38f, new Vector2(188f, 1f), "ingot").raycastTarget = false;
+                        bool bragDone = false;
+                        Ui.Tap(bragFace, () =>
+                        {
+                            if (bragDone || !Meta.CanShareHeroBrag(S, Profile.Today))
+                            {
+                                Ui.Toast("今日好汉炫耀礼已领取", 200f);
+                                return;
+                            }
+                            WxProfile.ShareWithReward("hero_brag",
+                                $"刚在《宋江别慌张》抽中{RarityName(r)}好汉【{d.Name}】！来助我守梁山！", () =>
+                                {
+                                    if (!Meta.ClaimShareHeroBrag(S, Profile.Today)) return;
+                                    bragDone = true;
+                                    Save();
+                                    if (bragLbl) bragLbl.text = "今日炫耀礼已领取";
+                                    if (bragFace) bragFace.color = new Color(0.74f, 0.78f, 0.84f, 0.85f);
+                                    Sfx.Play(Snd.Coin, 0.85f);
+                                    Ui.Toast($"分享成功！获赠 {Meta.ShareHeroBragIngots} 元宝", 220f);
+                                }, true);
+                        }, brag);
+                    }
                 }
                 Tween.Pop(btns, 0.24f, 0.14f);
             }

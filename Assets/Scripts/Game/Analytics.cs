@@ -20,6 +20,9 @@ namespace Liangshan
 
         static bool _ready;
         static bool _sessionStarted;
+        static bool _bootTracked;
+        static bool _attributionTracked;
+        static float _bootRealtime = -1f;
         static string _userId = "";
         static int _levelId;
         static string _levelName = "";
@@ -32,17 +35,16 @@ namespace Liangshan
 
         static bool Silent => Application.isEditor || Profile.Volatile;
 
-        /// <summary>仅初始化底座并采集启动归因与 boot_start，不提前发匿名 session_start。</summary>
+        /// <summary>记录启动时间基准；不提前在拿到 OpenID 前裸发空 user_id 事件，彻底杜绝大盘 2× 身份分裂。</summary>
         public static void InitOnly()
         {
             if (Silent) return;
-            Ensure();
-            PublishSdk.Analytics.TrackBootMilestone("boot_start", 0L);
+            if (_bootRealtime < 0f) _bootRealtime = Time.realtimeSinceStartup;
         }
 
         public static void Begin() => BindUser("");
 
-        /// <summary>云登录结束后调用。先 SetUserId（自动发 login），再发 session_start。</summary>
+        /// <summary>云登录结束后调用。先 SetUserId 绑定真实 OpenID，再统一发归因触点、boot_start 与 session_start。</summary>
         public static void BindUser(string userId)
         {
             if (Silent) return;
@@ -51,6 +53,16 @@ namespace Liangshan
             {
                 _userId = userId;
                 PublishSdk.Analytics.SetUserId(_userId, trackLogin: true, flushImmediately: false);
+            }
+            if (!_attributionTracked)
+            {
+                _attributionTracked = true;
+                PublishSdk.Analytics.CaptureLaunchAttribution(null, false);
+            }
+            if (!_bootTracked)
+            {
+                _bootTracked = true;
+                PublishSdk.Analytics.TrackBootMilestone("boot_start", 0L);
             }
             if (_sessionStarted)
             {
@@ -65,7 +77,9 @@ namespace Liangshan
         public static void BootMilestone(string stage, long elapsedMs = -1L)
         {
             if (Silent) return;
-            Ensure();
+            if (!_ready) return;
+            if (elapsedMs < 0L && _bootRealtime >= 0f)
+                elapsedMs = Mathf.Max(0, Mathf.RoundToInt((Time.realtimeSinceStartup - _bootRealtime) * 1000f));
             PublishSdk.Analytics.TrackBootMilestone(stage, elapsedMs);
         }
 
@@ -224,7 +238,7 @@ namespace Liangshan
                 AppVersion = AppVersionInfo.RawVersion,
                 HttpClient = PublishSdk.Http,
                 PlatformNameProvider = PlatformName,
-                AutoCaptureAttribution = true,
+                AutoCaptureAttribution = false,
                 AutoRefreshNetwork = true,
                 AutoInstallErrorHook = true,
             });

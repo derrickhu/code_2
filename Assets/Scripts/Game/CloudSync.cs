@@ -139,6 +139,7 @@ namespace Liangshan
             }
             else
             {
+                Analytics.BindUser(Backend.UserId);
                 Analytics.BootMilestone("login_ok");
                 GameManage.Refresh(false);
                 yield return PullOnStartup();

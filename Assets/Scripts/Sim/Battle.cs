@@ -294,9 +294,18 @@ namespace Liangshan.Sim
         public int SummonCost => Defs.SummonCost(Summons);
         public int EnhanceCost => Defs.EnhanceCost(Enhances);
         public int SummonsToNextSlot => Slots.Count >= Layout.MaxSlots ? 0 : Defs.SummonsPerSlot - Recruited % Defs.SummonsPerSlot;
-        /// <summary>第 1 关采用轻快 5 波节奏（单波压缩至约 17.3 秒），目标把真实中位首通压在 85~95 秒爽快闭环；第 2 关起保持标准波次时长。</summary>
-        float StageWaveTime => (Stage.Mode == StageMode.Main && Stage.No == 1) ? Defs.WaveTime * 0.72f : Defs.WaveTime;
-        float StageWaveMinTime => (Stage.Mode == StageMode.Main && Stage.No == 1) ? Defs.WaveMinTime * 0.70f : Defs.WaveMinTime;
+        /// <summary>
+        /// 前 3 关平滑爽感提速：
+        /// - 第 1 关 5 波轻快节奏（×0.72），把首通耗时压至 ~85-95s；
+        /// - 第 2~3 关（实测 L2 194s / L3 269s 偏拖沓）温和收紧至 ×0.84，配合 2× 极速浮条帮助新客顺滑跨过「通 3 关 D1 翻 4 倍」魔法线；
+        /// - 第 4 关起保持标准波次时长，守住中后期策略深度。
+        /// </summary>
+        float StageWaveTime => Stage.Mode == StageMode.Main
+            ? (Stage.No == 1 ? Defs.WaveTime * 0.72f : Stage.No <= 3 ? Defs.WaveTime * 0.84f : Defs.WaveTime)
+            : Defs.WaveTime;
+        float StageWaveMinTime => Stage.Mode == StageMode.Main
+            ? (Stage.No == 1 ? Defs.WaveMinTime * 0.70f : Stage.No <= 3 ? Defs.WaveMinTime * 0.82f : Defs.WaveMinTime)
+            : Defs.WaveMinTime;
 
         public float WaveProgress => Wave == 0 ? 0 : M.Clamp01(WaveAge / StageWaveTime);
         public bool AllSpawned => Wave >= Stage.Waves && _queue.Count == 0;
