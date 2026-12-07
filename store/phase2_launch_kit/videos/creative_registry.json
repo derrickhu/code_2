@@ -1,0 +1,70 @@
+{
+  "game_key": "biehuang",
+  "batch_tag": "p2",
+  "creatives": [
+    {
+      "creative_id": "biehuang_h1_comedy_m_comedy_wxc01_p2",
+      "game_key": "biehuang",
+      "hook_type": "H1_COMEDY",
+      "hook_id": "h1_comedy",
+      "mid_id": "m_comedy",
+      "cta_id": "wxc01",
+      "angle": "宋江告急！高俅兵临梁山，合出满星武松3秒反杀",
+      "format": "720x1280_video",
+      "duration_sec": 14.2,
+      "voice_type": "bgm_sfx_only",
+      "creator_id": "",
+      "status": "draft",
+      "file": "biehuang_h1_comedy_m_comedy_wxc01_p2.mp4",
+      "size_mb": 4.98
+    },
+    {
+      "creative_id": "biehuang_h2_satisfy_m_satisfy_wxc02_p2",
+      "game_key": "biehuang",
+      "hook_type": "H2_SATISFY",
+      "hook_id": "h2_satisfy",
+      "mid_id": "m_satisfy",
+      "cta_id": "wxc02",
+      "angle": "强迫症狂喜！22K满屏暴击3秒清空官军",
+      "format": "720x1280_video",
+      "duration_sec": 14.13,
+      "voice_type": "bgm_sfx_only",
+      "creator_id": "",
+      "status": "draft",
+      "file": "biehuang_h2_satisfy_m_satisfy_wxc02_p2.mp4",
+      "size_mb": 4.63
+    },
+    {
+      "creative_id": "biehuang_h3_desk_m_desk_wxc03_p2",
+      "game_key": "biehuang",
+      "hook_type": "H3_DESK",
+      "hook_id": "h3_desk",
+      "mid_id": "m_desk",
+      "cta_id": "wxc03",
+      "angle": "打工人午休新宠！地铁坐3站单手打完一局",
+      "format": "720x1280_video",
+      "duration_sec": 12.8,
+      "voice_type": "bgm_sfx_only",
+      "creator_id": "",
+      "status": "draft",
+      "file": "biehuang_h3_desk_m_desk_wxc03_p2.mp4",
+      "size_mb": 4.59
+    },
+    {
+      "creative_id": "biehuang_h4_devlog_m_devlog_bili04_p2",
+      "game_key": "biehuang",
+      "hook_type": "H4_DEVLOG",
+      "hook_id": "h4_devlog",
+      "mid_id": "m_devlog",
+      "cta_id": "bili04",
+      "angle": "一个人+AI死磕国风水浒肉鸽，32位好汉邀水友免费试玩",
+      "format": "720x1280_video",
+      "duration_sec": 13.87,
+      "voice_type": "bgm_sfx_only",
+      "creator_id": "",
+      "status": "draft",
+      "file": "biehuang_h4_devlog_m_devlog_bili04_p2.mp4",
+      "size_mb": 4.79
+    }
+  ]
+}

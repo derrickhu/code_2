@@ -1,0 +1,208 @@
+{
+  "game_key": "biehuang",
+  "batch_tag": "p2",
+  "base_dir": "/Users/huyi/dk_proj/code_2",
+  "out_dir": "/Users/huyi/dk_proj/code_2/store/phase2_launch_kit/videos",
+  "width": 720,
+  "height": 1280,
+  "fps": 30,
+  "xfade_sec": 0.18,
+  "theme": {
+    "bg_top": "#5d140a",
+    "bg_mid": "#9c2a12",
+    "bg_bot": "#1f0705",
+    "pill_bg": "rgba(184, 24, 12, 0.94)",
+    "pill_border": "#ffe07d",
+    "stroke_color": "#3a0e04"
+  },
+  "hooks": [
+    {
+      "id": "h1_comedy",
+      "hook_type": "H1_COMEDY",
+      "angle": "宋江告急！高俅兵临梁山，合出满星武松3秒反杀",
+      "duration_sec": 2.6,
+      "card": {
+        "bg_image": "Assets/Resources/Art/home_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "⚔ 梁山告急 · 3秒反杀",
+        "headline": ["宋江顶不住了！", "武松快来救场！"],
+        "subline": "同名好汉二合升星 · 满星觉醒直接清场",
+        "hero_image": "Assets/Resources/Art/lord_songjiang.png",
+        "footer": "◆ 全程 30fps 真机实录 · 免下载即玩 ◆"
+      }
+    },
+    {
+      "id": "h2_satisfy",
+      "hook_type": "H2_SATISFY",
+      "angle": "强迫症狂喜！22K满屏暴击3秒清空官军",
+      "duration_sec": 2.4,
+      "card": {
+        "bg_image": "Assets/Resources/Art/recruit_stage_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "★ 强迫症狂喜 · 极致解压 ★",
+        "headline": ["满屏暴击22K", "3秒清场太爽了"],
+        "subline": "32位Q萌好汉专属神兵 · 打击音效拉满",
+        "hero_image": "Assets/Resources/Art/hero_huarong.png",
+        "footer": "◆ 微信即点即玩 · 单手解压神器 ◆"
+      }
+    },
+    {
+      "id": "h3_desk",
+      "hook_type": "H3_DESK",
+      "angle": "打工人午休新宠！地铁坐3站单手打完一局",
+      "duration_sec": 2.4,
+      "card": {
+        "bg_image": "Assets/Resources/Art/hall_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "🍵 通勤摸鱼 · 午休新宠",
+        "headline": ["地铁坐3站", "单手爽玩一局"],
+        "subline": "不占内存免下载 · 随时暂停零负担",
+        "hero_image": "Assets/Resources/Art/hero_luzhishen.png",
+        "footer": "◆ 微信搜「宋江别慌张」点开就玩 ◆"
+      }
+    },
+    {
+      "id": "h4_devlog",
+      "hook_type": "H4_DEVLOG",
+      "angle": "一个人+AI死磕国风水浒肉鸽，32位好汉邀水友免费试玩",
+      "duration_sec": 2.6,
+      "card": {
+        "bg_image": "Assets/Resources/Art/forge_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "🛠 独立开发 · AI打磨国风",
+        "headline": ["一个人+AI", "死磕水浒塔防"],
+        "subline": "32好汉专属招式 · 听劝持续周更迭代",
+        "hero_image": "Assets/Resources/Art/hero_lujunyi.png",
+        "footer": "◆ 诚邀水友试玩提建议 · 评论必看 ◆"
+      }
+    }
+  ],
+  "mids": [
+    {
+      "id": "m_comedy",
+      "badge": "● 真机实录 · 二合反杀",
+      "banner_title": "同名好汉拖拽二合 · 满星破阵清场",
+      "banner_sub": "单手操作 · 官军一波带走",
+      "clips": [
+        { "frame_pattern": "/tmp/c2_promo_frames/c2_merge_%04d.jpg", "source_fps": 30, "max_frames": 135 },
+        { "frame_pattern": "/tmp/c2_promo_frames/c1_autumn_%04d.jpg", "source_fps": 30, "max_frames": 150 }
+      ],
+      "sfx": [
+        { "file": "Assets/Resources/Sfx/awaken.mp3", "delay_ms": 2900, "volume": 0.92 },
+        { "file": "Assets/Resources/Sfx/cannon_boom.mp3", "delay_ms": 6200, "volume": 0.88 }
+      ]
+    },
+    {
+      "id": "m_satisfy",
+      "badge": "● 狂暴夜战 · 满屏暴击",
+      "banner_title": "雷电刀光轰天雷 · 密集暴击刷屏",
+      "banner_sub": "16K-22K 连击清场极度舒适",
+      "clips": [
+        { "frame_pattern": "/tmp/c2_promo_frames/c3_night_%04d.jpg", "source_fps": 30, "max_frames": 150 },
+        { "frame_pattern": "/tmp/c2_promo_frames/c1_autumn_%04d.jpg", "source_fps": 30, "max_frames": 140 }
+      ],
+      "sfx": [
+        { "file": "Assets/Resources/Sfx/blade_swing.mp3", "delay_ms": 3400, "volume": 0.92 },
+        { "file": "Assets/Resources/Sfx/cannon_boom.mp3", "delay_ms": 7200, "volume": 0.90 }
+      ]
+    },
+    {
+      "id": "m_desk",
+      "badge": "● 单手竖屏 · 零负担",
+      "banner_title": "单手二合配队 · 十连金阵抽天罡",
+      "banner_sub": "免下载秒开 · 午休解压刚刚好",
+      "clips": [
+        { "frame_pattern": "/tmp/c2_promo_frames/c2_merge_%04d.jpg", "source_fps": 30, "max_frames": 130 },
+        { "frame_pattern": "/tmp/c2_promo_frames/c4_recruit_%04d.jpg", "source_fps": 30, "max_frames": 120, "top_zoom": 1.06 }
+      ],
+      "sfx": [
+        { "file": "Assets/Resources/Sfx/ui_levelup.mp3", "delay_ms": 3200, "volume": 0.88 },
+        { "file": "Assets/Resources/Sfx/awaken.mp3", "delay_ms": 7000, "volume": 0.92 }
+      ]
+    },
+    {
+      "id": "m_devlog",
+      "badge": "● 实机品鉴 · 画质升级",
+      "banner_title": "金阵聚魂天罡降世 · 夜战狂暴激斗",
+      "banner_sub": "国风美术与打击手感每周打磨",
+      "clips": [
+        { "frame_pattern": "/tmp/c2_promo_frames/c3_night_%04d.jpg", "source_fps": 30, "max_frames": 150 },
+        { "frame_pattern": "/tmp/c2_promo_frames/c4_recruit_%04d.jpg", "source_fps": 30, "max_frames": 120, "top_zoom": 1.05 }
+      ],
+      "sfx": [
+        { "file": "Assets/Resources/Sfx/blade_swing.mp3", "delay_ms": 3400, "volume": 0.90 },
+        { "file": "Assets/Resources/Sfx/awaken.mp3", "delay_ms": 8200, "volume": 0.95 }
+      ]
+    }
+  ],
+  "ctas": [
+    {
+      "id": "wxc01",
+      "duration_sec": 2.6,
+      "card": {
+        "bg_image": "Assets/Resources/Art/recruit_stage_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "🎁 专属口令：WXC01",
+        "headline": ["领2招募令", "+150元宝"],
+        "subline": "点左上角头像 → 口令兑换 输入 WXC01",
+        "hero_image": "Assets/Resources/Art/hero_wusong.png",
+        "cta_button": "点左下角即玩 ▶",
+        "footer": "微信搜「宋江别慌张」免下载单手畅玩"
+      }
+    },
+    {
+      "id": "wxc02",
+      "duration_sec": 2.6,
+      "card": {
+        "bg_image": "Assets/Resources/Art/recruit_stage_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "🎁 专属口令：WXC02",
+        "headline": ["领2招募令", "+150元宝"],
+        "subline": "点左上角头像 → 口令兑换 输入 WXC02",
+        "hero_image": "Assets/Resources/Art/hero_huarong.png",
+        "cta_button": "点左下角开刷 ▶",
+        "footer": "微信搜「宋江别慌张」免下载单手畅玩"
+      }
+    },
+    {
+      "id": "wxc03",
+      "duration_sec": 2.6,
+      "card": {
+        "bg_image": "Assets/Resources/Art/hall_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "🎁 午休口令：WXC03",
+        "headline": ["领20体力", "+2招募令"],
+        "subline": "点左上角头像 → 口令兑换 输入 WXC03",
+        "hero_image": "Assets/Resources/Art/hero_linchong.png",
+        "cta_button": "点左下角开局 ▶",
+        "footer": "微信搜「宋江别慌张」免下载单手畅玩"
+      }
+    },
+    {
+      "id": "bili04",
+      "duration_sec": 2.8,
+      "card": {
+        "bg_image": "Assets/Resources/Art/forge_bg.jpg",
+        "logo": "Assets/Resources/Art/logo.png",
+        "badge": "🎁 开发者致谢：BILI04",
+        "headline": ["领200元宝", "+2招募令"],
+        "subline": "点左上角头像 → 口令兑换 输入 BILI04",
+        "hero_image": "Assets/Resources/Art/lord_songjiang.png",
+        "cta_button": "微信搜名试玩 ▶",
+        "footer": "搜「宋江别慌张」· 评论区留言下版就改"
+      }
+    }
+  ],
+  "combos": [
+    { "hook": "h1_comedy", "mid": "m_comedy", "cta": "wxc01" },
+    { "hook": "h2_satisfy", "mid": "m_satisfy", "cta": "wxc02" },
+    { "hook": "h3_desk", "mid": "m_desk", "cta": "wxc03" },
+    { "hook": "h4_devlog", "mid": "m_devlog", "cta": "bili04" }
+  ],
+  "audio": {
+    "bgm": { "file": "Assets/StreamingAssets/Music/battle.mp3", "volume": 0.58 },
+    "sfx": [
+      { "file": "Assets/Resources/Sfx/victory.mp3", "delay_ms": -2400, "volume": 0.78 }
+    ]
+  }
+}
