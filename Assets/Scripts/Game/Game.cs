@@ -76,9 +76,10 @@ namespace Liangshan
             else
             {
                 CloudSync.Imported += OnCloudImported;
-                // 微信上封面就是这张启动图。主界面画出来再揭，云存档最多再等 6 秒，到点也揭。
+                // 工作室统一启动标准 v2.0：微信与 Unity 共用同一 1080×1920 合成底图与进度槽；
+                // 首帧立刻落屏 Unity 统一 Loading 屏（微信端从 86% 接力），再揭微信原生封面实现 0 闪烁无缝衔接。
                 if (LoadingScreen.InWeChat) LoadingScreen.SuppressAutoHide();
-                var loading = LoadingScreen.InWeChat ? null : LoadingScreen.Open();
+                var loading = LoadingScreen.Open(true);
                 CloudSync.Startup(() => _cloudReady = true);
                 StartCoroutine(FinishBoot(loading));
             }
@@ -88,9 +89,15 @@ namespace Liangshan
 
         IEnumerator FinishBoot(LoadingScreen loading)
         {
+            if (LoadingScreen.InWeChat)
+            {
+                yield return null;
+                LoadingScreen.HideWeChatCover();
+                Analytics.BootMilestone("loading_handoff");
+            }
             float until = Time.realtimeSinceStartup + 6.5f;
             while (!_cloudReady && Time.realtimeSinceStartup < until) yield return null;
-            if (!LoadingScreen.InWeChat && loading != null) yield return loading.WaitMin();
+            if (loading != null) yield return loading.WaitMin();
             try
             {
                 if (Meta.ShouldAutoStartFirstBattle(Profile.S))
@@ -100,11 +107,16 @@ namespace Liangshan
                 Analytics.BootMilestone("home_ready");
             }
             catch (Exception e) { Debug.LogException(e); }
+            if (LoadingScreen.InWeChat) WxProfile.InstallShare();
+            if (loading != null)
+            {
+                loading.SetFill(1f, "开始游戏");
+                loading.BringToFront();
+                yield return new WaitForSecondsRealtime(0.10f);
+                yield return loading.FadeOut();
+            }
             if (LoadingScreen.InWeChat)
             {
-                WxProfile.InstallShare();
-                yield return null;
-                yield return null;
                 LoadingScreen.HideWeChatCover();
                 yield return null;
                 // 进游戏即按微信合规要求拉起官方隐私保护指引弹窗（已同意过的玩家微信静默秒过不打扰）；
@@ -114,14 +126,6 @@ namespace Liangshan
                 if (pausedForPrivacy) Time.timeScale = 0f;
                 yield return WxProfile.EnsurePrivacyRoutine(true, null);
                 if (pausedForPrivacy && _battle != null) Time.timeScale = prevScale;
-                yield break;
-            }
-            if (loading != null)
-            {
-                loading.SetFill(1f);
-                loading.BringToFront();
-                yield return new WaitForSecondsRealtime(0.12f);
-                yield return loading.FadeOut();
             }
         }
 
