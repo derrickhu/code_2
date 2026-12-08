@@ -20,22 +20,24 @@
       "slot_id": "d1_wxc_h1_comedy",
       "day": 1,
       "channel": "wx_channels",
-      "creative_id": "biehuang_wxc01_flagship_v2",
-      "hook_type": "H2_SATISFY",
+      "creative_id": "biehuang_cinema_h1_wxc01_v3",
+      "hook_type": "H1_COMEDY",
       "gift_code": "WXC01",
       "est_minutes": 4,
       "assets": [
-        "store/phase2_launch_kit/videos/biehuang_wxc01_flagship_v2.mp4"
+        "store/phase2_launch_kit/videos/biehuang_cinema_h1_wxc01_v3.mp4",
+        "store/phase2_launch_kit/videos/biehuang_cinema_h1_wxc01_v3_cover.jpg"
       ],
       "titles": [
-        "宋江被高俅堵在梁山，合出一个满星武松直接反杀！点左下角直接开局",
-        "十万官军压境，宋江慌得一批，直到我拖出三星武松一拳清屏！",
-        "水浒 Q 萌肉鸽塔防：单手二合升星，3 秒反杀太解压了"
+        "宋江被高俅堵在梁山门口！满星武松空降一拳清屏，点左下角免下载秒开",
+        "十万官军压境宋江急哭了，单手二合三星好汉 58K 暴击反杀太解压！",
+        "水浒 Q 萌肉鸽塔防：同名好汉一拖升星，开局白领两张招募令"
       ],
-      "body": "免下载微信秒开！把同名梁山好汉拖到一起就能升星觉醒大招，单手竖屏几分钟一局超解压。左下角直接进游戏，点左上角头像 → 口令兑换输 WXC01 领开局 2 张招募令 + 150 元宝！",
+      "body": "免下载微信秒开！高俅堵到梁山门口？同名梁山好汉单手一拖直接二合升星、觉醒满星本命奥义！58K 暴击一秒清屏，擂鼓还能白嫖传说好汉一丈青扈三娘。点左下角直接开局，左上角头像 → 口令兑换输【WXC01】立领 2 招募令 + 150 元宝 + 2000 铜钱！",
       "tags": ["微信小游戏", "宋江别慌张", "水浒塔防", "解压小游戏", "摸鱼游戏"],
-      "pinned_comment": "左下角进游戏 → 点左上角头像 → 口令兑换输【WXC01】，立领 2 张招募令 + 150 元宝 + 2000 铜钱，开局直接抽好汉！",
+      "pinned_comment": "左下角直接免下载开局 → 点左上角头像 → 口令兑换输【WXC01】，立领 2 张招募令 + 150 元宝 + 2000 铜钱，开局直接抽梁山神将！",
       "platform_tips": [
+        "在线高清审阅/手机下载直链：https://726f-rosa-env-d7grf78r5dbd37323-1414200063.tcb.qcloud.la/publishing/review/biehuang/v3/biehuang_cinema_h1_wxc01_v3.mp4",
         "发布前务必在视频号「扩展链接 / 游戏挂载」挂上《宋江别慌张》小游戏直链",
         "发完 1 分钟内自己抢沙发粘贴上面置顶评论并设为置顶"
       ]
@@ -114,22 +116,25 @@
       "slot_id": "d2_wxc_h2_satisfy",
       "day": 2,
       "channel": "wx_channels",
-      "creative_id": "biehuang_h2_satisfy_m_satisfy_wxc02_p2",
+      "creative_id": "biehuang_cinema_h2_wxc02_v3",
       "hook_type": "H2_SATISFY",
       "gift_code": "WXC02",
       "est_minutes": 4,
       "assets": [
-        "store/phase2_launch_kit/videos/biehuang_h2_satisfy_m_satisfy_wxc02_p2.mp4"
+        "store/phase2_launch_kit/videos/biehuang_cinema_h2_wxc02_v3.mp4",
+        "store/phase2_launch_kit/videos/biehuang_cinema_h2_wxc02_v3_cover.jpg"
       ],
       "titles": [
-        "满屏 22K 暴击 3 秒清场！强迫症极度舒适的水浒割草塔防",
-        "下班解压神器！全员三星大招齐发，Boss 还没露头就被融化"
+        "下班脑子不想转？看这满屏大招 3 秒清空官军，强迫症极度舒适！",
+        "单手摸鱼 3 分钟一局！穿云箭配轰天雷 58K 暴击清屏太解压了",
+        "不用动脑的国风肉鸽塔防：二合升星满屏大招根本停不下来"
       ],
-      "body": "不用动脑又能满屏清场的竖屏割草塔防！单手拖拽二合升星，剑气天雷全屏炸裂。点左下角直接开局，左上角头像 → 口令兑换输 WXC02 领开局军饷！",
-      "tags": ["解压小游戏", "割草塔防", "微信小游戏", "宋江别慌张"],
-      "pinned_comment": "左下角进游戏 → 左上角头像 → 口令兑换输【WXC02】领 2 招募令 + 150 元宝 + 2000 铜钱！",
+      "body": "下班放空 / 通勤摸鱼神器！花荣穿云箭、卢俊义金枪、武松火焰拳全屏齐射，同名好汉单手二合升星、3 秒清空满屏官军！微信免下载秒开，点左下角直接玩，进游戏左上角头像 → 口令兑换输【WXC02】领 2 招募令 + 150 元宝开局军饷！",
+      "tags": ["解压小游戏", "割草塔防", "微信小游戏", "强迫症舒适", "宋江别慌张"],
+      "pinned_comment": "左下角直接开刷解压 → 点左上角头像 → 口令兑换输【WXC02】，立领 2 张招募令 + 150 元宝 + 2000 铜钱！",
       "platform_tips": [
-        "务必挂载《宋江别慌张》小游戏直链，视频保留原声打击音效"
+        "在线高清审阅/手机下载直链：https://726f-rosa-env-d7grf78r5dbd37323-1414200063.tcb.qcloud.la/publishing/review/biehuang/v3/biehuang_cinema_h2_wxc02_v3.mp4",
+        "务必挂载《宋江别慌张》小游戏直链，视频保留原声配音与母带打击音效"
       ]
     },
     {
