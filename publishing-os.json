@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "game_key": "biehuang",
+  "display_name": "宋江别慌张",
+  "wechat_app_id": "wxde332003e4d0ef23",
+  "galaxy": "strategy_td",
+  "brand_account": {
+    "name": "幸运呱游戏社",
+    "strategy": "unified_studio_brand"
+  },
+  "human_cadence": "light_15min",
+  "one_time_platform_checks": [
+    "微信 MP 后台：将《宋江别慌张》v1.0.8 与《营救宋江》最新体验版提交审核发布外网",
+    "微信 MP 后台 → 流量主：确认勾选「180 天 35% 新游广告金激励」与「小游戏畅玩卡」",
+    "微信 MP 后台 → 运营素材管理：上传 store/wechat_promo/ 下封面、竖/横图、3 条 30fps 视频并开启「智能内容运营」",
+    "微信视频号绑定：在 MP 后台绑定「幸运呱游戏社」视频号挂载《宋江别慌张》小游戏直链"
+  ],
+  "dispatch_queue": [
+    {
+      "slot_id": "d1_wxc_h1_comedy",
+      "day": 1,
+      "channel": "wx_channels",
+      "creative_id": "biehuang_h1_comedy_m_comedy_wxc01_p2",
+      "hook_type": "H1_COMEDY",
+      "gift_code": "WXC01",
+      "est_minutes": 4,
+      "assets": [
+        "store/phase2_launch_kit/videos/biehuang_h1_comedy_m_comedy_wxc01_p2.mp4"
+      ],
+      "titles": [
+        "宋江被高俅堵在梁山，合出一个满星武松直接反杀！点左下角直接开局",
+        "十万官军压境，宋江慌得一批，直到我拖出三星武松一拳清屏！",
+        "水浒 Q 萌肉鸽塔防：单手二合升星，3 秒反杀太解压了"
+      ],
+      "body": "免下载微信秒开！把同名梁山好汉拖到一起就能升星觉醒大招，单手竖屏几分钟一局超解压。左下角直接进游戏，点左上角头像 → 口令兑换输 WXC01 领开局 2 张招募令 + 150 元宝！",
+      "tags": ["微信小游戏", "宋江别慌张", "水浒塔防", "解压小游戏", "摸鱼游戏"],
+      "pinned_comment": "左下角进游戏 → 点左上角头像 → 口令兑换输【WXC01】，立领 2 张招募令 + 150 元宝 + 2000 铜钱，开局直接抽好汉！",
+      "platform_tips": [
+        "发布前务必在视频号「扩展链接 / 游戏挂载」挂上《宋江别慌张》小游戏直链",
+        "发完 1 分钟内自己抢沙发粘贴上面置顶评论并设为置顶"
+      ]
+    },
+    {
+      "slot_id": "d1_xhs_h4_devlog",
+      "day": 1,
+      "channel": "xiaohongshu",
+      "creative_id": "bh_h4_devlog_01",
+      "hook_type": "H4_DEVLOG",
+      "gift_code": "XHS04",
+      "est_minutes": 5,
+      "assets": [
+        "store/phase2_launch_kit/xiaohongshu/set1_h4_devlog_XHS04"
+      ],
+      "titles": [
+        "独立小团队用 AI 死磕国风画质！我们的水浒小游戏终于上线啦✨",
+        "历时数周打磨 32 位 Q 萌水浒好汉，听劝连夜改完第 1 关求试玩！",
+        "不用下载的软萌水浒塔防！小团队自研微信小游戏诚邀提建议"
+      ],
+      "body": "从第一个白盒一路打磨到现在的 32 位 Q 萌水浒肉鸽塔防《宋江别慌张》，这周刚上微信小游戏居然陆续有几百位自然玩家来玩，真的超级开心！\n\n我们还在每周听劝迭代，特别想听听小红书姐妹和游戏搭子们的真实体验：第 1 关节奏顺不顺？最喜欢哪位好汉的手办画风？\n\n微信搜《宋江别慌张》免下载直接开玩，给大家留了专属答谢口令【XHS04】（进游戏点左上角头像 → 口令兑换，领 2 招募令 + 200 元宝 + 150 精铁），评论区留建议我每条都会认真看！",
+      "tags": ["独立游戏开发", "国风小游戏", "微信小游戏推荐", "AI做游戏", "宋江别慌张"],
+      "pinned_comment": "微信直接搜《宋江别慌张》即点即玩～进游戏点左上角头像 → 口令兑换输【XHS04】领开发者答谢礼（2 招募令+200 元宝+150 精铁），欢迎提改版建议！",
+      "platform_tips": [
+        "按文件名 01 → 02 → 03 → 04 顺序上传 4 张 3:4 图集（不要打乱封面顺序）",
+        "正文不放站外链接，仅自然引导「微信搜《宋江别慌张》」+ 口令码 XHS04"
+      ]
+    },
+    {
+      "slot_id": "d1_bili_h4_devlog",
+      "day": 1,
+      "channel": "bilibili",
+      "creative_id": "biehuang_h4_devlog_m_devlog_bili04_p2",
+      "hook_type": "H4_DEVLOG",
+      "gift_code": "BILI04",
+      "est_minutes": 4,
+      "assets": [
+        "store/phase2_launch_kit/videos/biehuang_h4_devlog_m_devlog_bili04_p2.mp4"
+      ],
+      "titles": [
+        "用 AI 爆肝做出 32 好汉 Q 萌水浒肉鸽塔防！上线首周邀水友免费试玩挑刺",
+        "【独立开发】手绘宋风 + 满屏割草！我做了一款免下载的微信水浒小游戏",
+        "听玩家劝连夜重构关卡节奏！独立水浒塔防《宋江别慌张》实机展示"
+      ],
+      "body": "微信直接搜《宋江别慌张》即点即玩、免下载！我们是个小团队，用 AI 辅助死磕全手绘宋风美术和满屏清场打击感，刚上线还在持续听劝打磨。给 B 站水友留了专属答谢口令【BILI04】，欢迎试玩后在评论区狠狠提意见！",
+      "tags": ["独立游戏", "水浒", "塔防肉鸽", "微信小游戏", "宋江别慌张"],
+      "pinned_comment": "感谢三连支持！微信搜《宋江别慌张》秒开，左上角头像 → 口令兑换输【BILI04】领 2 招募令 + 200 元宝 + 150 精铁。觉得哪关太难或想要哪位好汉直接评论区点菜！",
+      "platform_tips": [
+        "分区选「游戏 → 手机游戏 / 独立游戏」，发完立刻置顶含 BILI04 的评论"
+      ]
+    },
+    {
+      "slot_id": "d1_game_circle_pin",
+      "day": 1,
+      "always_include": true,
+      "channel": "wx_game_circle",
+      "creative_id": "bh_quan_pin_01",
+      "hook_type": "H3_DESK",
+      "gift_code": "QUAN01",
+      "est_minutes": 2,
+      "assets": [
+        "store/wechat_promo/share/分享图_02_满屏割草_500x400.jpg",
+        "store/wechat_promo/02_智能内容运营配置与发帖素材包.md"
+      ],
+      "titles": [
+        "【梁山聚义福利贴】开局口令码 + 阵容攻略，晒出你的最高关卡！"
+      ],
+      "body": "欢迎各位寨主加入《宋江别慌张》官方游戏圈！本帖长期收集大家的通关阵容与改版建议。进游戏点左上角头像 → 口令兑换，输入游戏圈专属口令【QUAN01】即可领取 2 张招募令 + 150 元宝 + 2000 铜钱！在评论区晒出你的主力阵容或卡关截图，每天翻牌送实用过关思路～",
+      "tags": ["宋江别慌张", "阵容攻略", "福利口令"],
+      "pinned_comment": "专属口令【QUAN01】长期有效，新老寨主都能领！",
+      "platform_tips": [
+        "发在微信游戏圈并设为「官方置顶」；同步顺手核对 store/wechat_promo/ 是否已更新到 MP 后台"
+      ]
+    },
+    {
+      "slot_id": "d2_wxc_h2_satisfy",
+      "day": 2,
+      "channel": "wx_channels",
+      "creative_id": "biehuang_h2_satisfy_m_satisfy_wxc02_p2",
+      "hook_type": "H2_SATISFY",
+      "gift_code": "WXC02",
+      "est_minutes": 4,
+      "assets": [
+        "store/phase2_launch_kit/videos/biehuang_h2_satisfy_m_satisfy_wxc02_p2.mp4"
+      ],
+      "titles": [
+        "满屏 22K 暴击 3 秒清场！强迫症极度舒适的水浒割草塔防",
+        "下班解压神器！全员三星大招齐发，Boss 还没露头就被融化"
+      ],
+      "body": "不用动脑又能满屏清场的竖屏割草塔防！单手拖拽二合升星，剑气天雷全屏炸裂。点左下角直接开局，左上角头像 → 口令兑换输 WXC02 领开局军饷！",
+      "tags": ["解压小游戏", "割草塔防", "微信小游戏", "宋江别慌张"],
+      "pinned_comment": "左下角进游戏 → 左上角头像 → 口令兑换输【WXC02】领 2 招募令 + 150 元宝 + 2000 铜钱！",
+      "platform_tips": [
+        "务必挂载《宋江别慌张》小游戏直链，视频保留原声打击音效"
+      ]
+    },
+    {
+      "slot_id": "d2_xhs_h3_desk",
+      "day": 2,
+      "channel": "xiaohongshu",
+      "creative_id": "bh_h3_desk_01",
+      "hook_type": "H3_DESK",
+      "gift_code": "XHS03",
+      "est_minutes": 5,
+      "assets": [
+        "store/phase2_launch_kit/xiaohongshu/set2_h3_desk_XHS03"
+      ],
+      "titles": [
+        "打工人午休/地铁新宠！免下载单手竖屏水浒塔防🍵",
+        "不占手机内存、坐 3 站地铁刚好一局的解压小游戏挖到了！"
+      ],
+      "body": "找了半天不占内存、随时能暂停的小游戏，终于挖到宝：《宋江别慌张》。软萌国风画风很耐看，午休单手拖两下合成好汉就能推关，还能开 2 倍速自动清场。微信直接搜就能玩，点左上角头像 → 口令兑换输【XHS03】领 20 体力 + 2 招募令 + 120 元宝，够午休爽打好几把！",
+      "tags": ["打工人摸鱼", "通勤小游戏", "微信小游戏安利", "解压游戏", "宋江别慌张"],
+      "pinned_comment": "微信直接搜《宋江别慌张》免下载直达，左上角头像 → 口令兑换输【XHS03】领额外体力 + 招募令！",
+      "platform_tips": [
+        "按 01 → 04 顺序上传 4 张 3:4 精排图集"
+      ]
+    },
+    {
+      "slot_id": "d2_creator_outreach_batch1",
+      "day": 2,
+      "channel": "creator_outreach",
+      "creative_id": "bh_kol_batch1",
+      "hook_type": "H3_DESK",
+      "gift_code": "XHS05",
+      "est_minutes": 6,
+      "assets": [
+        "store/phase2_launch_kit/creator_pack/creator_briefs_aligned.md",
+        "store/phase2_launch_kit/videos/biehuang_h3_desk_m_desk_wxc03_p2.mp4"
+      ],
+      "titles": [
+        "微 KOC / 微信视频号 CPS 零前置建联（5 人设防查重脚本包）"
+      ],
+      "body": "按 creator_briefs_aligned.md 的温和建联模板，联系 5–10 位 1k–1w 粉小红书/B 站休闲游戏博主，提供现成 30fps 实机素材包 + 专属口令（XHS05 / BILI05 / WXC05），纯 CPS 分成或互推置换，零前置坑位费。",
+      "tags": ["微KOC", "纯CPS", "零前置"],
+      "pinned_comment": "达人合作口令严格一对一分配（XHS05 / BILI05 / WXC05），便于 GameOS 精准核算单个达人留存与 LTV。",
+      "platform_tips": [
+        "直接参考本文件夹内的 creator_briefs_aligned.md 挑对应人设话术发送"
+      ]
+    }
+  ]
+}

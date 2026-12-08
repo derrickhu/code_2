@@ -28,3 +28,5 @@ node_modules/
 # CDN 上传密钥与临时二维码
 /tools/.cdn_secret
 /tools/*.qrcode.png
+# 每日直发箱由 build_dispatch_box.py 按需生成（含硬链视频副本，避免重复入库）
+/store/dispatch_box/

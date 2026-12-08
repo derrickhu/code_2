@@ -1,0 +1,158 @@
+{
+  "game_key": "biehuang",
+  "date_key": "2026-12-08",
+  "window_days": 7,
+  "verdict_level": "cold_start",
+  "headline": "冷启蓄水期（近 7 日总新增 637，非官方 8）· 优先发直发箱 + 开矩阵互推",
+  "summary": {
+    "total_new_users": 637,
+    "non_official_new_users": 8,
+    "code_backfill_users": 0,
+    "total_cost_cny": 0,
+    "total_revenue_cny": 20.69,
+    "ocpx_passed": 0,
+    "ocpx_total": 3,
+    "ocpx_ready": false
+  },
+  "actions": [
+    {
+      "id": "ACT-DISPATCH",
+      "category": "channel_dispatch",
+      "priority": "P0",
+      "title": "立刻发出今日 15 分钟直发箱（破 0 非官方渠道新增）",
+      "rationale": "近 7 日非官方自然池新增仅 8 人（视频号/小红书/B 站/矩阵仍处冷启），按直发箱先发 H1/H2/H4 拿首批可归因样本。",
+      "owner": "人类 15 分钟发直发箱（AI 已备齐素材与口令）"
+    },
+    {
+      "id": "ACT-MATRIX",
+      "category": "matrix_scale",
+      "priority": "P0",
+      "title": "在 GameOS 矩阵中控台分批启用兄弟游戏互推（可触达 578 WAU 免费池）",
+      "rationale": "未启用互推的高活兄弟游戏：墨字防线(256 WAU)、扫荡菜场(134 WAU)、别捞水果(120 WAU)、花花妙屋(68 WAU)；均共享 UnionID，零现金导流且可直接在 GameOS 看双向转化漏斗。",
+      "owner": "负责人 5 分钟在 GameOS 点开关确认（AI 负责接入远程配置）"
+    },
+    {
+      "id": "ACT-PROD-L1",
+      "category": "product_fix",
+      "priority": "P1",
+      "title": "观察新版上线后的首关通关率爬坡（目标 ≥ 75%）",
+      "rationale": "近 7 日首关累计 46.9%（最新日 2026-12-08 = 42.9%）；待新体验版推外网后验证 L1 强化提前至 3 次召唤的拉升效果。",
+      "owner": "AI 持续盯盘 + 研发按需微调"
+    },
+    {
+      "id": "ACT-PROD-AD",
+      "category": "product_fix",
+      "priority": "P1",
+      "title": "确认 v1.0.8 推外网后激励视频曝光率回升至 ≥ 85%",
+      "rationale": "最新流量主实测 eCPM ¥28.74，但旧包曝光率仅 45.4%；推新版上线可立即释放近 2 倍广告变现效率。",
+      "owner": "负责人在微信 MP 提审推外网"
+    },
+    {
+      "id": "ACT-PAID-GATE",
+      "category": "paid_gate",
+      "priority": "GUARD",
+      "title": "继续按住付费买量（oCPX 门禁未全绿，保持 ¥0 现金跑免费矩阵与内容）",
+      "rationale": "当前门禁通过 0/3 项；严格遵守 Draft-Only 财务护栏，绝不带病烧钱。",
+      "owner": "负责人最终资金拍板"
+    }
+  ],
+  "gene_verdicts": [
+    {
+      "hook_type": "H1_COMEDY",
+      "creatives": 2,
+      "installs": 0,
+      "d1Weighted": 0,
+      "d1Users": 0,
+      "ltvWeighted": 0,
+      "avgD1": null,
+      "avgLtv": null,
+      "verdict": "fresh",
+      "recommendation": "冷启样本积累中（继续跑直发箱）"
+    },
+    {
+      "hook_type": "H2_SATISFY",
+      "creatives": 2,
+      "installs": 0,
+      "d1Weighted": 0,
+      "d1Users": 0,
+      "ltvWeighted": 0,
+      "avgD1": null,
+      "avgLtv": null,
+      "verdict": "fresh",
+      "recommendation": "冷启样本积累中（继续跑直发箱）"
+    },
+    {
+      "hook_type": "H3_DESK",
+      "creatives": 2,
+      "installs": 0,
+      "d1Weighted": 0,
+      "d1Users": 0,
+      "ltvWeighted": 0,
+      "avgD1": null,
+      "avgLtv": null,
+      "verdict": "fresh",
+      "recommendation": "冷启样本积累中（继续跑直发箱）"
+    },
+    {
+      "hook_type": "H4_DEVLOG",
+      "creatives": 2,
+      "installs": 0,
+      "d1Weighted": 0,
+      "d1Users": 0,
+      "ltvWeighted": 0,
+      "avgD1": null,
+      "avgLtv": null,
+      "verdict": "fresh",
+      "recommendation": "冷启样本积累中（继续跑直发箱）"
+    },
+    {
+      "hook_type": "MATRIX_TOP_TRAFFIC",
+      "creatives": 1,
+      "installs": 0,
+      "d1Weighted": 0,
+      "d1Users": 0,
+      "ltvWeighted": 0,
+      "avgD1": null,
+      "avgLtv": null,
+      "verdict": "fresh",
+      "recommendation": "冷启样本积累中（继续跑直发箱）"
+    },
+    {
+      "hook_type": "MATRIX_IP_BRIDGE",
+      "creatives": 1,
+      "installs": 0,
+      "d1Weighted": 0,
+      "d1Users": 0,
+      "ltvWeighted": 0,
+      "avgD1": null,
+      "avgLtv": null,
+      "verdict": "fresh",
+      "recommendation": "冷启样本积累中（继续跑直发箱）"
+    },
+    {
+      "hook_type": "SHARE_BRAG_HOOK",
+      "creatives": 1,
+      "installs": 0,
+      "d1Weighted": 0,
+      "d1Users": 0,
+      "ltvWeighted": 0,
+      "avgD1": null,
+      "avgLtv": null,
+      "verdict": "fresh",
+      "recommendation": "冷启样本积累中（继续跑直发箱）"
+    },
+    {
+      "hook_type": "SHARE_ASSIST_HOOK",
+      "creatives": 1,
+      "installs": 0,
+      "d1Weighted": 0,
+      "d1Users": 0,
+      "ltvWeighted": 0,
+      "avgD1": null,
+      "avgLtv": null,
+      "verdict": "fresh",
+      "recommendation": "冷启样本积累中（继续跑直发箱）"
+    }
+  ],
+  "markdown": "# 老板 48h AI 发行作战决策卡 · `biehuang`（2026-12-08 · 近 7 日）\n\n> **一句话结论**：冷启蓄水期（近 7 日总新增 637，非官方 8）· 优先发直发箱 + 开矩阵互推  \n> **数据口径**：GameOS 实时 MySQL（零编造） · **状态**：`Draft-Only`（经负责人确认后执行）\n\n## 一、核心大盘与付费门禁\n\n- **总归因新增**：`637` 人（其中非官方自然池 `8` 人 · 口令码染色 `0` 人）\n- **总渠道成本**：`¥0.00` | **总收入（实测/估算）**：`¥20.69`\n- **oCPX 付费门禁**：`0/3` 通过（🔴 严禁盲投，继续免费生态）\n\n## 二、需要你拍板的下轮行动清单（预计审阅 5 分钟）\n\n1. **[ ] [P0] 立刻发出今日 15 分钟直发箱（破 0 非官方渠道新增）**\n   - 依据：近 7 日非官方自然池新增仅 8 人（视频号/小红书/B 站/矩阵仍处冷启），按直发箱先发 H1/H2/H4 拿首批可归因样本。\n   - 权责：人类 15 分钟发直发箱（AI 已备齐素材与口令）\n2. **[ ] [P0] 在 GameOS 矩阵中控台分批启用兄弟游戏互推（可触达 578 WAU 免费池）**\n   - 依据：未启用互推的高活兄弟游戏：墨字防线(256 WAU)、扫荡菜场(134 WAU)、别捞水果(120 WAU)、花花妙屋(68 WAU)；均共享 UnionID，零现金导流且可直接在 GameOS 看双向转化漏斗。\n   - 权责：负责人 5 分钟在 GameOS 点开关确认（AI 负责接入远程配置）\n3. **[ ] [P1] 观察新版上线后的首关通关率爬坡（目标 ≥ 75%）**\n   - 依据：近 7 日首关累计 46.9%（最新日 2026-12-08 = 42.9%）；待新体验版推外网后验证 L1 强化提前至 3 次召唤的拉升效果。\n   - 权责：AI 持续盯盘 + 研发按需微调\n4. **[ ] [P1] 确认 v1.0.8 推外网后激励视频曝光率回升至 ≥ 85%**\n   - 依据：最新流量主实测 eCPM ¥28.74，但旧包曝光率仅 45.4%；推新版上线可立即释放近 2 倍广告变现效率。\n   - 权责：负责人在微信 MP 提审推外网\n5. **[ ] [GUARD] 继续按住付费买量（oCPX 门禁未全绿，保持 ¥0 现金跑免费矩阵与内容）**\n   - 依据：当前门禁通过 0/3 项；严格遵守 Draft-Only 财务护栏，绝不带病烧钱。\n   - 权责：负责人最终资金拍板\n\n## 三、七大渠道组实测对比\n\n| 渠道组 | 新增 | D1 留存 | 人均广告 | 估算 LTV | 渠道成本 |\n|---|---:|---:|---:|---:|---:|\n| 付费买量 | 1 | 0.0% | 0.00 | ¥0.00 | ¥0.00 |\n| 平台官方池与搜一搜 | 187 | 4.3% | 1.40 | ¥0.04 | ¥0.00 |\n| 视频号/达人/内容种草 | 0 | — | 0.00 | — | ¥0.00 |\n| CPS联运与生态换量 | 6 | 0.0% | 0.17 | ¥0.00 | ¥0.00 |\n| 工作室跨游矩阵互推 | 0 | — | 0.00 | — | ¥0.00 |\n| 社交分享与裂变 | 1 | 100.0% | 43.00 | ¥1.24 | ¥0.00 |\n| 其他自然流量与复访 | 442 | 2.0% | 0.90 | ¥0.03 | ¥0.00 |\n\n## 四、创意基因进化榜（自动反哺 Forge Agent）\n\n| 钩子基因 | 登记素材 | 归因新增 | D1 留存 | 估算 LTV | 判定 | 进化指令 |\n|---|---:|---:|---:|---:|---|---|\n| `H1_COMEDY` | 2 | 0 | — | — | `fresh` | 冷启样本积累中（继续跑直发箱） |\n| `H2_SATISFY` | 2 | 0 | — | — | `fresh` | 冷启样本积累中（继续跑直发箱） |\n| `H3_DESK` | 2 | 0 | — | — | `fresh` | 冷启样本积累中（继续跑直发箱） |\n| `H4_DEVLOG` | 2 | 0 | — | — | `fresh` | 冷启样本积累中（继续跑直发箱） |\n| `MATRIX_TOP_TRAFFIC` | 1 | 0 | — | — | `fresh` | 冷启样本积累中（继续跑直发箱） |\n| `MATRIX_IP_BRIDGE` | 1 | 0 | — | — | `fresh` | 冷启样本积累中（继续跑直发箱） |\n| `SHARE_BRAG_HOOK` | 1 | 0 | — | — | `fresh` | 冷启样本积累中（继续跑直发箱） |\n| `SHARE_ASSIST_HOOK` | 1 | 0 | — | — | `fresh` | 冷启样本积累中（继续跑直发箱） |\n\n## 五、15 游矩阵互推漏斗（GameOS 中控台实时联动）\n\n| 互推连线 | 状态 | 源游 WAU | 源游点击 | 目标激活 | 口令码 |\n|---|---|---:|---:|---:|---|\n| `songjiang` → `biehuang` | 🟢 开启 | 129 | 0 | 0 | `MAT01` |\n| `blackrosa` → `biehuang` | ⚪ 待启 | 256 | 0 | 0 | `MAT02` |\n| `jiancai` → `biehuang` | ⚪ 待启 | 134 | 0 | 0 | `MAT03` |\n| `hotpot` → `biehuang` | ⚪ 待启 | 120 | 0 | 0 | `MAT04` |\n| `huahua` → `biehuang` | ⚪ 待启 | 68 | 0 | 0 | `MAT05` |\n"
+}
