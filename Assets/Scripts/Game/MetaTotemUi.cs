@@ -24,7 +24,7 @@ namespace Liangshan
             var t = Meta.FindTotem(S, totemId);
             if (t == null) return;
             var old = layer.Find("pop_totem");
-            if (old) Object.DestroyImmediate(old.gameObject);
+            if (old) Ui.Discard(old);
 
             var root = Ui.Rect(layer, "pop_totem");
             root.anchorMin = Vector2.zero;

@@ -169,7 +169,7 @@ namespace Liangshan
                 yield break;
             }
 
-            CloudData d = reply.data;
+            CloudData d = reply != null ? reply.data : null;
             bool hasLocal = Profile.HasLocal;
             string raw = d != null && d.payload != null ? d.payload.save : null;
             long remoteAt = d != null ? d.updatedAt : 0L;
@@ -255,7 +255,7 @@ namespace Liangshan
 
             if (err == null)
             {
-                _m.baseRemote = reply.data != null && reply.data.updatedAt > 0L ? reply.data.updatedAt : sent;
+                _m.baseRemote = reply != null && reply.data != null && reply.data.updatedAt > 0L ? reply.data.updatedAt : sent;
                 if (_m.updatedAt == sent) _m.dirty = false;
                 WriteMeta();
                 PlayerPrefs.Save();

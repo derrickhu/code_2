@@ -389,7 +389,7 @@ namespace Liangshan
         {
             var old = layer.Find("modal_" + key);
             bool again = old != null;
-            if (old) Object.DestroyImmediate(old.gameObject);
+            if (old) Ui.Discard(old);
             var root = Ui.Rect(layer, "modal_" + key);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
@@ -675,7 +675,7 @@ namespace Liangshan
         {
             var old = layer.Find("modal_idle");
             bool again = old != null;
-            if (old) Object.DestroyImmediate(old.gameObject);
+            if (old) Ui.Discard(old);
 
             var root = Ui.Rect(layer, "modal_idle");
             root.anchorMin = Vector2.zero;
@@ -822,8 +822,10 @@ namespace Liangshan
                         : "今日扫荡已满（明日零点刷新）";
             Color swHintCol = adMode ? Pal.Hex("247A58") : WarmTitle;
             bool showBubble = freeMode || adMode;
+            float btnRowY = hasIdle ? -294f : -312f;
+            float btnH = hasIdle ? 98f : 114f;
             Ui.Label(wrap, swHint, 22, swHintCol,
-                new Vector2(showBubble ? -156f : -198f, -230f), new Vector2(showBubble ? 332f : 388f, 34f),
+                new Vector2(showBubble ? -156f : -198f, hasIdle ? -216f : -230f), new Vector2(showBubble ? 332f : 388f, 34f),
                 showBubble ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter, Fonts.Heavy);
 
             void ExecSweep(LevelDef target, int times, string titlePrefix)
@@ -844,7 +846,7 @@ namespace Liangshan
                 int showCost = Meta.BattleStamina;
                 string stamTxt = hasStam ? showCost.ToString() : $"<color=#FFB2A6>{showCost}</color>";
                 var swBtn = Ui.SubBtn(wrap, freeMode ? "免费扫荡" : "观看广告", "ic_wine", stamTxt,
-                    new Vector2(366f, 114f), new Vector2(-198f, -312f), Pal.Hex("24B8A8"), () =>
+                    new Vector2(366f, btnH), new Vector2(-198f, btnRowY), Pal.Hex("24B8A8"), () =>
                     {
                         if (freeMode)
                         {
@@ -872,12 +874,12 @@ namespace Liangshan
                                 ExecSweep(targetSt, 1, "广告扫荡");
                             });
                         }
-                    }, 33, 25, false, freeMode ? "ic_sweep" : "ic_ad");
+                    }, 32, 24, false, freeMode ? "ic_sweep" : "ic_ad");
 
                 // 每次点击只扫 1 次，剩余免费次数写在按钮上方的「今日免费扫荡：n/3次」。
                 var bub = Ui.Rect(swBtn, "xBubble");
                 bub.sizeDelta = new Vector2(82f, 64f);
-                bub.anchoredPosition = new Vector2(-168f, 52f);
+                bub.anchoredPosition = new Vector2(-168f, btnH * 0.45f);
                 var tail = Ui.Box(bub, new Vector2(22f, 22f), new Vector2(18f, -20f), Pal.Hex("99520A"), Art.White, "tailRim");
                 tail.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
                 Ui.Box(bub, new Vector2(82f, 64f), Vector2.zero, Pal.Hex("99520A"), Art.Circle, "rim");
@@ -893,27 +895,33 @@ namespace Liangshan
             }
             else
             {
-                Ui.Btn(wrap, unlocked ? "明日再来" : "过1关解锁", new Vector2(366f, 114f), new Vector2(-198f, -312f), Pal.Slate, () =>
+                Ui.Btn(wrap, unlocked ? "明日再来" : "过1关解锁", new Vector2(366f, btnH), new Vector2(-198f, btnRowY), Pal.Slate, () =>
                 {
                     Sfx.Play(Snd.Deny);
                     Ui.Toast(unlocked ? "今日 10 次扫荡已用完，亲自出征结算可领双倍！" : "通关第 1 关即可解锁每日 3 次免费扫荡！", 210f);
                 }, 32);
             }
 
-            // 右按钮：领取离线挂机收益（有收益时鎏金扫光，领完留在弹窗方便顺手扫荡）
-            var claimBtn = Ui.Btn(wrap, hasIdle ? "领取" : "已领取", new Vector2(366f, 114f), new Vector2(198f, -312f),
-                hasIdle ? Pal.Gold : Pal.Slate, () =>
-                {
-                    if (!hasIdle) { Ui.Toast("挂机收益正在积攒，可先用左侧扫荡！", 200f); return; }
-                    var got = Meta.CollectIdle(S, Profile.Now);
-                    Save();
-                    Sfx.Play(Snd.Coin);
-                    Idle(layer);
-                    ShowRewards(layer, "巡山收益", got);
-                }, hasIdle ? 40 : 34);
             if (hasIdle)
             {
-                var body = claimBtn.Find("body");
+                Analytics.AdEntryShow("idle", "reward");
+                Ui.Label(wrap, "看视频享 2.5 倍暴击", 22, Pal.Hex("B8520E"),
+                    new Vector2(142f, -216f), new Vector2(256f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy);
+
+                // 右主按钮：2.5 倍激励视频高价值领取（鎏金扫光 + 右上朱金 2.5倍 气泡）
+                var claim25Btn = Ui.Btn(wrap, "2.5倍领取", new Vector2(366f, btnH), new Vector2(198f, btnRowY), Pal.Gold, () =>
+                {
+                    Ads.Show("idle", () =>
+                    {
+                        var got = Meta.CollectIdle(S, Profile.Now, Meta.IdleAdMultiplier);
+                        Save();
+                        Sfx.Play(Snd.Coin);
+                        Idle(layer);
+                        ShowRewards(layer, "2.5倍巡山收益", got);
+                    });
+                }, 34, "ic_ad");
+
+                var body = claim25Btn.Find("body");
                 var face = body ? body.Find("face")?.GetComponent<Image>() : null;
                 if (face != null)
                 {
@@ -922,7 +930,7 @@ namespace Liangshan
                     var sheen = Ui.Icon(face.transform, "ui/fx_gold_sheen", 150f, new Vector2(-280f, 0f), "sheen");
                     sheen.preserveAspect = false;
                     sheen.rectTransform.sizeDelta = new Vector2(150f, 150f);
-                    Tween.Run(claimBtn, 9999f, _ =>
+                    Tween.Run(claim25Btn, 9999f, _ =>
                     {
                         if (sheen == null) return;
                         float cyc = Time.unscaledTime % 3.2f;
@@ -935,6 +943,45 @@ namespace Liangshan
                         else sheen.color = new Color(1f, 0.99f, 0.90f, 0f);
                     });
                 }
+
+                var b25 = Ui.Rect(claim25Btn, "x25Bubble");
+                b25.sizeDelta = new Vector2(106f, 54f);
+                b25.anchoredPosition = new Vector2(154f, btnH * 0.48f);
+                Ui.Box(b25, new Vector2(106f, 54f), Vector2.zero, Pal.Hex("7C1B10"), Art.Pill, "rim");
+                Ui.Box(b25, new Vector2(98f, 46f), new Vector2(0f, 1f), Pal.Hex("E84830"), Art.Pill, "fill");
+                Ui.Outlined(b25, "×2.5", 26, Pal.Hex("FFF6C8"), new Vector2(0f, 1f), new Vector2(96f, 42f), Pal.Hex("5E1208"), 1.8f);
+                Tween.Run(b25, 999f, _ =>
+                {
+                    float sPulse = 1f + 0.05f * Mathf.Sin(Time.unscaledTime * 4.0f + 0.9f);
+                    b25.localScale = Vector3.one * sPulse;
+                });
+
+                // 左侧底部辅注 + 右侧零逼氪诚实「普通领取（1倍）」明确胶囊
+                Ui.Label(wrap, unlocked ? "消耗体力 · 即时结算当前关" : "过第 1 关解锁每日 3 次免费扫荡", 21, WarmSub,
+                    new Vector2(-198f, -378f), new Vector2(366f, 34f), TextAnchor.MiddleCenter, Fonts.Bold);
+
+                var freeBtn = Ui.Rect(wrap, "freeClaimBtn");
+                freeBtn.sizeDelta = new Vector2(316f, 46f);
+                freeBtn.anchoredPosition = new Vector2(198f, -378f);
+                Ui.Box(freeBtn, new Vector2(316f, 46f), Vector2.zero, Pal.Hex("96AEBF"), Art.Pill, "rim");
+                var freeFace = Ui.Box(freeBtn, new Vector2(310f, 40f), Vector2.zero, Pal.Hex("F2EBE0"), Art.Pill, "face");
+                Ui.Label(freeBtn, "普通领取（1倍）", 23, Pal.Hex("4E5E6E"), new Vector2(0f, 1f), new Vector2(296f, 36f), TextAnchor.MiddleCenter, Fonts.Heavy);
+                Ui.Tap(freeFace, () =>
+                {
+                    var got = Meta.CollectIdle(S, Profile.Now, 1f);
+                    Save();
+                    Sfx.Play(Snd.Coin);
+                    Idle(layer);
+                    ShowRewards(layer, "巡山收益", got);
+                }, freeBtn);
+            }
+            else
+            {
+                // 已领态：保持稳重灰板按钮，零多余打扰
+                Ui.Btn(wrap, "已领取", new Vector2(366f, btnH), new Vector2(198f, btnRowY), Pal.Slate, () =>
+                {
+                    Ui.Toast("挂机收益正在积攒，可先用左侧扫荡！", 200f);
+                }, 34);
             }
 
             // 6) 底部双挂带垂挂指引条（严格对标《永远的蔚蓝星球》下挂条结构：体力告急导补给，正常导推关提收益）
@@ -963,8 +1010,9 @@ namespace Liangshan
 
             Ui.Box(hang, new Vector2(104f, 104f), new Vector2(-304f, 0f), Pal.Gold.A(0.24f), Art.SoftDot, "icGlow");
             Ui.Icon(hang, hangIcon, 82f, new Vector2(-304f, 2f), "ic");
-            Ui.Outlined(hang, hangTitle, 30, Pal.Hex("FFE27A"), new Vector2(-12f, 22f), new Vector2(476f, 40f), Pal.Hex("152C44"), 2.0f, TextAnchor.MiddleLeft);
-            Ui.Label(hang, hangSub, 22, Pal.Hex("DCEEFF"), new Vector2(-12f, -22f), new Vector2(476f, 34f), TextAnchor.MiddleLeft, Fonts.Bold);
+            Ui.Outlined(hang, hangTitle, 30, Pal.Hex("FFE27A"), new Vector2(12f, 22f), new Vector2(524f, 40f), Pal.Hex("152C44"), 2.0f, TextAnchor.MiddleLeft);
+            var hangSubLbl = Ui.Label(hang, hangSub, 21, Pal.Hex("DCEEFF"), new Vector2(12f, -22f), new Vector2(524f, 34f), TextAnchor.MiddleLeft, Fonts.Bold);
+            hangSubLbl.horizontalOverflow = HorizontalWrapMode.Overflow;
             var chev = Ui.Icon(hang, "ui/forge_darrow", 44f, new Vector2(326f, 0f), "chev");
             Tween.Run(chev, 999f, _ => chev.rectTransform.anchoredPosition = new Vector2(326f + 5f * Mathf.Sin(Time.unscaledTime * 4.5f), 0f));
 
@@ -2452,7 +2500,7 @@ namespace Liangshan
         {
             if (key == "modal_hero") OpenHeroId = null;
             var old = layer.Find(key);
-            if (old) Object.DestroyImmediate(old.gameObject);
+            if (old) Ui.Discard(old);
         }
 
         static string EquipNum(int slot, int lv, int quality)

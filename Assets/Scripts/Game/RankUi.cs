@@ -60,7 +60,7 @@ namespace Liangshan
             WxProfile.Hide();
             bool again = layer.Find("modal_rank") != null;
             var old = layer.Find("modal_rank");
-            if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
+            if (old) Ui.Discard(old);
 
             var root = Ui.Rect(layer, "modal_rank");
             root.anchorMin = Vector2.zero;
@@ -200,8 +200,8 @@ namespace Liangshan
         static void ClearChildren(Transform t)
         {
             if (!t) return;
-            while (t.childCount > 0)
-                UnityEngine.Object.DestroyImmediate(t.GetChild(0).gameObject);
+            for (int i = t.childCount - 1; i >= 0; i--)
+                Ui.Discard(t.GetChild(i));
         }
 
         static void RenderHeader()

@@ -564,7 +564,19 @@ namespace Liangshan
                 }
                 j.T += dt;
                 float k = Mathf.Clamp01(j.T / j.Dur);
-                j.Step(k);
+                if (j.Step != null)
+                {
+                    try
+                    {
+                        j.Step(k);
+                    }
+                    catch (Exception e)
+                    {
+                        Analytics.ReportCaughtException("WorldFx.Step:" + (j.Go ? j.Go.name : "null"), e);
+                        _jobs.RemoveAt(i);
+                        continue;
+                    }
+                }
                 if (k < 1f) continue;
                 _jobs.RemoveAt(i);
                 if (j.Release) Release(j.Go);

@@ -211,7 +211,9 @@ namespace Liangshan
               .Append(WxProfile.Avatar);
             for (int i = 0; i < lu.Length; i++)
             {
-                sb.Append('|').Append((int)lu[i]).Append(':').Append(Mathf.Max(1, s.HeroLv[(int)lu[i]]));
+                int hid = (int)lu[i];
+                int hlv = s.HeroLv != null && hid >= 0 && hid < s.HeroLv.Length ? s.HeroLv[hid] : 1;
+                sb.Append('|').Append(hid).Append(':').Append(Mathf.Max(1, hlv));
             }
             return sb.ToString();
         }
@@ -237,11 +239,13 @@ namespace Liangshan
             int[] luLvs = new int[lu.Length];
             for (int i = 0; i < lu.Length; i++)
             {
-                luIds[i] = (int)lu[i];
-                luLvs[i] = Mathf.Max(1, s.HeroLv[(int)lu[i]]);
+                int hid = (int)lu[i];
+                luIds[i] = hid;
+                luLvs[i] = Mathf.Max(1, s.HeroLv != null && hid >= 0 && hid < s.HeroLv.Length ? s.HeroLv[hid] : 1);
             }
             int eqSum = 0;
-            for (int i = 0; i < s.EquipLv.Length; i++) eqSum += s.EquipLv[i];
+            if (s.EquipLv != null)
+                for (int i = 0; i < s.EquipLv.Length; i++) eqSum += s.EquipLv[i];
             int lordLv = Meta.LordLevel(s, out _);
 
             var body = new SubmitBody

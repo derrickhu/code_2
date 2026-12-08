@@ -1534,6 +1534,7 @@ namespace Liangshan.Sim
         static readonly int[] NormalStageEliteWaves = { 4, 9 };
         static readonly int[] Lv1EliteWaves = { 4 };
         static readonly int[] Lv2EliteWaves = { 4, 7 };
+        static readonly int[] Lv3EliteWaves = { 4, 8 };
         public static float BossPace => Balance.Current.WaveStage.BossPace;
         static readonly Role[] BuffCycle = { Sim.Role.Mage, Sim.Role.Archer, Sim.Role.Fighter, Sim.Role.Bomber, Sim.Role.Control, Sim.Role.Archer, Sim.Role.Mage, Sim.Role.Fighter };
 
@@ -1658,13 +1659,13 @@ namespace Liangshan.Sim
                     float bossMul = c >= 5 && i == 10
                         ? Enemy(EnemyKind.GaoQiu).Hp * 0.40f / Enemy(wave4Unit).Hp
                         : (wave4Unit == oldKind ? oldMul : Enemy(oldKind).Hp * oldMul / Enemy(wave4Unit).Hp);
-                    int waves = n == 1 ? 5 : n == 2 ? 7 : 10;
-                    int rageWave = n == 1 ? 5 : n == 2 ? 6 : ws.MainRageWave;
-                    int[] eliteWaves = chBoss ? BossStageEliteWaves : n == 1 ? Lv1EliteWaves : n == 2 ? Lv2EliteWaves : NormalStageEliteWaves;
+                    int waves = n == 1 ? 5 : n == 2 ? 7 : n == 3 ? 8 : 10;
+                    int rageWave = n == 1 ? 5 : n == 2 ? 6 : n == 3 ? 7 : ws.MainRageWave;
+                    int[] eliteWaves = chBoss ? BossStageEliteWaves : n == 1 ? Lv1EliteWaves : n == 2 ? Lv2EliteWaves : n == 3 ? Lv3EliteWaves : NormalStageEliteWaves;
                     var d = new LevelDef
                     {
                         No = n, Chapter = c + 1, Index = i, Name = ch.Levels[i - 1], Bg = ch.Bg,
-                        Intro = chBoss ? $"首领 {Enemy(boss).Name} 亲至，守住寨墙" : n == 1 ? "击退五波官军，守住寨墙" : n == 2 ? "击退七波官军，检验新将威力" : ch.Intro,
+                        Intro = chBoss ? $"首领 {Enemy(boss).Name} 亲至，守住寨墙" : n == 1 ? "击退五波官军，守住寨墙" : n == 2 ? "击退七波官军，检验新将威力" : n == 3 ? "连破八波官军，解锁二倍极速" : ch.Intro,
                         Waves = waves,
                         BossWave = chBoss ? ws.MainBossWave : 0,
                         RageWave = rageWave,

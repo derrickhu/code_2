@@ -23,7 +23,7 @@ namespace Liangshan
         static void Drop(Transform layer, string name)
         {
             var old = layer.Find(name);
-            if (old) Object.DestroyImmediate(old.gameObject);
+            if (old) Ui.Discard(old);
         }
 
         // ---------------- 1. 装备对比穿戴卡（含天火淬炼 IAA） ----------------

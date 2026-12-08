@@ -1561,16 +1561,37 @@ namespace Liangshan.Sim
 
         public static double IdleHours(SaveData s, long now) => Math.Min(IdleCapHours, Math.Max(0, now - s.IdleAt) / 3600.0);
 
-        public static Rewards CollectIdle(SaveData s, long now)
+        /// <summary>离线巡山看视频暴击倍率。</summary>
+        public const float IdleAdMultiplier = 2.5f;
+
+        public static Rewards CollectIdle(SaveData s, long now) => CollectIdle(s, now, 1f);
+
+        /// <summary>
+        /// 领取离线巡山收益（支持普通 1× 免费领取，或观影 2.5× 暴击领取）：
+        /// - mult > 1 时所有道具按向上取整放大（原值 > 0 必放大），离线 ≥ 4 小时且倍率 ≥ 2 时额外加赠 1 件神兵；
+        /// - 领取后重置 IdleAt = now，防重领。
+        /// </summary>
+        public static Rewards CollectIdle(SaveData s, long now, float mult)
         {
             double h = IdleHours(s, now);
             var r = IdleRewards(s, h);
+            float m = mult > 1f ? mult : 1f;
+            if (m > 1.001f)
+            {
+                for (int i = 0; i < r.Items.Count; i++)
+                {
+                    var it = r.Items[i];
+                    if (it.N > 0)
+                        r.Items[i] = new Item(it.Cur, (int)Math.Ceiling(it.N * m));
+                }
+            }
             Give(s, r);
             if (h >= 4.0)
             {
                 var rng = new Rng((int)(now & 0x7FFFFFFF) ^ (s.Cleared * 131 + 19));
                 r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 0, rng));
                 if (h >= 8.0 - 1e-4) r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 0, rng));
+                if (m >= 2.0f) r.Drops.Add(DropEquip(s, Math.Max(1, s.Cleared), 0, rng));
             }
             s.IdleAt = now;
             return r;

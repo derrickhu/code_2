@@ -16,7 +16,7 @@ namespace Liangshan
         static RectTransform Popover(Transform layer, string key, out RectTransform card, Vector2 size, Vector2 pos)
         {
             var old = layer.Find("pop_" + key);
-            if (old) Object.DestroyImmediate(old.gameObject);
+            if (old) Ui.Discard(old);
             var root = Ui.Rect(layer, "pop_" + key);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;

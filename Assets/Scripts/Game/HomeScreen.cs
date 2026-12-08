@@ -112,7 +112,7 @@ namespace Liangshan
         void Rebuild(bool anim)
         {
             Ui.Fit();
-            if (_page) DestroyImmediate(_page.gameObject);
+            if (_page) Ui.Discard(_page);
             _page = Ui.Rect(_root, "page");
             Stretch(_page);
             _page.SetSiblingIndex(0);

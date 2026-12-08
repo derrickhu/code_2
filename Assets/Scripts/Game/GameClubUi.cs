@@ -68,7 +68,7 @@ namespace Liangshan
         static void CloseIfOpen(Transform layer, string key)
         {
             var old = layer.Find("modal_" + key);
-            if (old != null) UnityEngine.Object.DestroyImmediate(old.gameObject);
+            if (old != null) Ui.Discard(old);
         }
 
         public static void GameClub(Transform layer)

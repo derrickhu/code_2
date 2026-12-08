@@ -318,8 +318,30 @@ namespace Liangshan
             b.onClick.AddListener(() =>
             {
                 if (sound) Sfx.Play(Snd.Tap);
-                onClick?.Invoke();
+                if (onClick == null) return;
+                try
+                {
+                    onClick();
+                }
+                catch (Exception e)
+                {
+                    string btnName = g ? g.gameObject.name : "destroyed";
+                    Analytics.ReportCaughtException("Ui.Tap:" + btnName, e);
+                }
             });
+        }
+
+        /// <summary>
+        /// 安全延迟销毁旧 UI 节点（避免在 Button.onClick / WebGL IL2CPP 回调链里同步 DestroyImmediate 触发空引用崩溃）。
+        /// 立刻改名并隐藏，确保同帧重建同名弹窗时 Find() 精准命中新节点且不拦截点击。
+        /// </summary>
+        public static void Discard(Transform old)
+        {
+            if (!old) return;
+            var go = old.gameObject;
+            go.name += "_discarded";
+            go.SetActive(false);
+            UnityEngine.Object.Destroy(go);
         }
 
         /// <summary>手绘九宫格皮肤（Art/ui）。scale 是边框显示倍数，≤0 时按高度贴合，横条和按钮用。</summary>
@@ -595,7 +617,7 @@ namespace Liangshan
         public static void Hint(Transform anchor, string title, string body)
         {
             var old = Root.Find("hint");
-            if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
+            if (old) Discard(old);
             var root = Rect(Root, "hint");
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
@@ -697,7 +719,7 @@ namespace Liangshan
         public static void SkillCard(Transform anchor, string icon, int rarity, bool locked, string name, string tag, Color tagColor, string cd, string body, string foot)
         {
             var old = Root.Find("hint");
-            if (old) UnityEngine.Object.DestroyImmediate(old.gameObject);
+            if (old) Discard(old);
             var root = Rect(Root, "hint");
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;

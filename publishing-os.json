@@ -20,12 +20,12 @@
       "slot_id": "d1_wxc_h1_comedy",
       "day": 1,
       "channel": "wx_channels",
-      "creative_id": "biehuang_h1_comedy_m_comedy_wxc01_p2",
-      "hook_type": "H1_COMEDY",
+      "creative_id": "biehuang_wxc01_flagship_v2",
+      "hook_type": "H2_SATISFY",
       "gift_code": "WXC01",
       "est_minutes": 4,
       "assets": [
-        "store/phase2_launch_kit/videos/biehuang_h1_comedy_m_comedy_wxc01_p2.mp4"
+        "store/phase2_launch_kit/videos/biehuang_wxc01_flagship_v2.mp4"
       ],
       "titles": [
         "宋江被高俅堵在梁山，合出一个满星武松直接反杀！点左下角直接开局",

@@ -295,16 +295,22 @@ namespace Liangshan.Sim
         public int EnhanceCost => Defs.EnhanceCost(Enhances);
         public int SummonsToNextSlot => Slots.Count >= Layout.MaxSlots ? 0 : Defs.SummonsPerSlot - Recruited % Defs.SummonsPerSlot;
         /// <summary>
-        /// 前 3 关平滑爽感提速：
-        /// - 第 1 关 5 波轻快节奏（×0.72），把首通耗时压至 ~85-95s；
-        /// - 第 2~3 关（实测 L2 194s / L3 269s 偏拖沓）温和收紧至 ×0.84，配合 2× 极速浮条帮助新客顺滑跨过「通 3 关 D1 翻 4 倍」魔法线；
-        /// - 第 4 关起保持标准波次时长，守住中后期策略深度。
+        /// v1.1.0 前 3 关黄金三分钟提速：
+        /// - 第 1 关 5 波紧致节奏（×0.62），把首通游戏内时钟压进 ~78~92s（消除首关半途 49% 弃战）；
+        /// - 第 2 关 7 波（×0.72）压进 ~110~128s，第 3 关精炼 8 波（×0.76）从 261s 压进 ~132~152s，顺滑跨越「通 3 关 D1 翻 4 倍」魔法线；
+        /// - 第 4 关起恢复完整 10 波与标准波次时长，守住中后期策略深度。
         /// </summary>
         float StageWaveTime => Stage.Mode == StageMode.Main
-            ? (Stage.No == 1 ? Defs.WaveTime * 0.72f : Stage.No <= 3 ? Defs.WaveTime * 0.84f : Defs.WaveTime)
+            ? (Stage.No == 1 ? Defs.WaveTime * 0.62f
+                : Stage.No == 2 ? Defs.WaveTime * 0.72f
+                : Stage.No == 3 ? Defs.WaveTime * 0.76f
+                : Defs.WaveTime)
             : Defs.WaveTime;
         float StageWaveMinTime => Stage.Mode == StageMode.Main
-            ? (Stage.No == 1 ? Defs.WaveMinTime * 0.70f : Stage.No <= 3 ? Defs.WaveMinTime * 0.82f : Defs.WaveMinTime)
+            ? (Stage.No == 1 ? Defs.WaveMinTime * 0.58f
+                : Stage.No == 2 ? Defs.WaveMinTime * 0.68f
+                : Stage.No == 3 ? Defs.WaveMinTime * 0.72f
+                : Defs.WaveMinTime)
             : Defs.WaveMinTime;
 
         public float WaveProgress => Wave == 0 ? 0 : M.Clamp01(WaveAge / StageWaveTime);

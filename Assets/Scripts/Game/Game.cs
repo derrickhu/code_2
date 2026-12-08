@@ -977,6 +977,92 @@ namespace Liangshan
             CloseModals();
         }
 
+        /// <summary>v1.1.0 旗舰视觉验收快拍：覆盖新宋风水墨单抽(传说/史诗引导)、全屏2×5漆金牌阵(卡背+结算)、2.5倍巡山收益与干净主城。</summary>
+        IEnumerator V110QaShots()
+        {
+            _autoSkill = -1;
+            var s = Meta.ExpectedSave(12);
+            s.Cleared = 11;
+            s.Selected = 12;
+            s.Day = Profile.Today;
+            s.Tokens = 25;
+            s.ShareHeroDay = 0;
+            s.GuideStage = Meta.GuideLoopDone;
+            s.TutorialDone = 1;
+            s.GuideFlags = 0xFF;
+            s.IdleAt = Profile.Now - 6 * 3600;
+            Profile.Use(s);
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(0.9f);
+
+            // 1) 主城清爽态基线校验
+            yield return Snap("v110_06_home_clean");
+
+            // 2) 新版离线巡山奖励（6小时满溢 + 2.5倍暴击领取 + 1倍普通领取零逼氪并行）
+            MetaUi.Idle(_home.Layer);
+            yield return WaitReal(0.65f);
+            yield return Snap("v110_05_idle_patrol_25x");
+            CloseModals();
+            yield return WaitReal(0.25f);
+
+            // 3) 新版单抽传说大特写（公孙胜 · 宋风水墨金箔卷轴 + 炫耀欧气领50元宝）
+            s.HeroLv[(int)HeroId.GongSun] = 1;
+            s.Shards[(int)HeroId.GongSun] = 4;
+            Profile.Use(s);
+            MetaUi.ShowSingleRecruitForQa(_home.Layer, new Pull { Hero = HeroId.GongSun, New = true, Shards = 0 });
+            yield return WaitReal(0.55f);
+            yield return Snap("v110_01_single_legend");
+            CloseModals();
+            yield return WaitReal(0.25f);
+
+            // 4) 新版十连牌阵：Act III 全屏 2×5 玄漆盘金卡背 + 高品光缝预告态
+            var demoTen = new List<Pull>
+            {
+                new Pull { Hero = HeroId.GongSun, New = true, Shards = 0 },
+                new Pull { Hero = HeroId.HuaRong, New = false, Shards = 8 },
+                new Pull { Hero = HeroId.WuSong, New = true, Shards = 0 },
+                new Pull { Hero = HeroId.LingZhen, New = false, Shards = 8 },
+                new Pull { Hero = HeroId.ShiXiu, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.XieZhen, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.XieBao, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.KongLiang, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.TangLong, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.RuanXiaoqi, New = false, Shards = 4 },
+            };
+            MetaUi.ShowTenPullBacksForQa(_home.Layer, demoTen);
+            yield return WaitReal(0.65f);
+            yield return Snap("v110_03_tenpull_backs");
+            CloseModals();
+            yield return WaitReal(0.25f);
+
+            // 5) 新版十连庆典大屏：全屏 2×5 四阶宋风漆器大立绘 + 炫耀欧气领50元宝
+            MetaUi.ShowTenPullSummaryForQa(_home.Layer, demoTen);
+            yield return WaitReal(0.65f);
+            yield return Snap("v110_04_tenpull_summary");
+            CloseModals();
+            yield return WaitReal(0.25f);
+
+            // 6) 新手 L1 通关首抽史诗花荣：宋风画卷 + 一键上阵升级
+            var sGuide = Meta.NewSave(Profile.Now);
+            sGuide.Day = Profile.Today;
+            sGuide.Cleared = 1;
+            sGuide.Selected = 1;
+            sGuide.Tokens = 3;
+            sGuide.Copper = 5000;
+            sGuide.HeroLv[(int)HeroId.HuaRong] = 1;
+            sGuide.Shards[(int)HeroId.HuaRong] = 10;
+            sGuide.GuideStage = Meta.GuideRecruitDone;
+            sGuide.TutorialDone = 1;
+            Profile.Use(sGuide);
+            ShowHome(HomeScreen.TabShop);
+            yield return WaitReal(0.45f);
+            MetaUi.ShowSingleRecruitForQa(_home.Layer, new Pull { Hero = HeroId.HuaRong, New = true, Shards = 0 });
+            yield return WaitReal(0.55f);
+            yield return Snap("v110_02_single_epic_guide");
+            CloseModals();
+            yield return WaitReal(0.25f);
+        }
+
         /// <summary>v1.0.8 核心 Feature 视觉验收快拍：覆盖福利观影豪礼、花荣一键上阵、第2关倍速轻引导、极速确认卡与通L2清爽主城。</summary>
         IEnumerator FeatureQaShots()
         {
@@ -1288,6 +1374,14 @@ namespace Liangshan
 
         IEnumerator SelfCheck()
         {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-v110qa") >= 0)
+            {
+                Sfx.On = false;
+                Sfx.Music = false;
+                yield return V110QaShots();
+                Application.Quit(0);
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-homeshot") >= 0)
             {
                 Sfx.On = false;

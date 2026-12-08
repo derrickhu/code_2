@@ -180,6 +180,13 @@ namespace Liangshan
         static float _lastRewardedAt = -999f;
         static float _lastInterstitialAt = -999f;
 
+        /// <summary>兜底显式 Load() 的宽限时间（秒）：必须大于微信弱网/冷启动自动首拉的典型耗时（2.0~3.5s），彻底杜绝双请求折半曝光率。</summary>
+        public const float WxFallbackLoadGraceSec = 4.5f;
+        /// <summary>单次激励视频总超时上限（秒）。</summary>
+        public const float WxLoadTimeoutSec = 14.0f;
+        /// <summary>两次激励视频拉起之间的最小防抖冷却（秒），防止宿主关闭动画未完就撞上 while other video-ad is showed。</summary>
+        public const float WxCloseCooldownSec = 0.65f;
+
         static float BootAt
         {
             get
@@ -197,6 +204,7 @@ namespace Liangshan
         static bool _wxShowRequested;
         static bool _wxDidShow;
         static int _wxGen;
+        static float _wxLastClosedAt = -999f;
         static bool _onShowHooked;
 
         static WXInterstitialAd _interstitial;
@@ -225,7 +233,7 @@ namespace Liangshan
             }
             if (!string.IsNullOrEmpty(unit))
             {
-                if (_wxBusy)
+                if (_wxBusy || _interstitialBusy || (Time.realtimeSinceStartup - _wxLastClosedAt < WxCloseCooldownSec))
                 {
                     Ui.Toast("广告加载中，请稍候", 180);
                     return;
@@ -281,9 +289,10 @@ namespace Liangshan
                         done?.Invoke();
                     };
 
-                    // 消除同帧双请求浪费（AD_DOUBLE_LOAD_WASTE）：
-                    // CreateRewardedVideoAd(multiton:true) 创建即自动发起第 1 次拉取，严禁同帧盲调 Show() 触发失败再 Load()；
-                    // 改为监听 OnLoad 就绪后直接 Show()（1 请求 = 1 曝光）；若个别基础库 1.8s 未触发 OnLoad 再显式兜底 Load() 一次。
+                    // 消除同帧双请求浪费（AD_DOUBLE_LOAD_WASTE）与并发重入（while other video-ad is showed）：
+                    // 1) CreateRewardedVideoAd(multiton:true) 创建即自动发起第 1 次拉取，严禁同帧盲调 Show() 触发失败再 Load()；
+                    // 2) 监听 OnLoad 就绪后直接 Show()（1 请求 = 1 曝光）；
+                    // 3) 兜底 Load() 宽限拉长至 4.5s（原 1.8s 会在 4G/弱网自动首拉尚未回来时二次请求，直接把曝光率折半至 45%）。
                     _wxAd.OnLoad(_ =>
                     {
                         if (!_wxBusy || gen != _wxGen || _wxDidShow || _wxShowRequested || _wxAd == null) return;
@@ -296,14 +305,14 @@ namespace Liangshan
 
                     if (Game.I != null)
                     {
-                        Tween.Run(Game.I, 1.8f, _ => { }, () =>
+                        Tween.Run(Game.I, WxFallbackLoadGraceSec, _ => { }, () =>
                         {
                             if (!_wxBusy || gen != _wxGen || _wxDidLoad || _wxDidShow || _wxShowRequested || _wxAd == null) return;
                             _wxShowRequested = true;
                             _wxAd.Load(
                                 __ =>
                                 {
-                                    if (!_wxBusy || gen != _wxGen || _wxAd == null || _wxDidShow) return;
+                                    if (!_wxBusy || gen != _wxGen || _wxAd == null || _wxDidLoad || _wxDidShow) return;
                                     _wxDidLoad = true;
                                     _wxAd.Show(
                                         ___ => OnRewardedShown(scene, trackUnit, gen),
@@ -311,7 +320,7 @@ namespace Liangshan
                                 },
                                 err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "load_failed", onFail));
                         });
-                        Tween.Run(Game.I, 12f, _ => { }, () =>
+                        Tween.Run(Game.I, WxLoadTimeoutSec, _ => { }, () =>
                         {
                             if (_wxBusy && !_wxDidShow && gen == _wxGen)
                                 FailWx(scene, trackUnit, gen, "timeout", onFail);
@@ -491,6 +500,7 @@ namespace Liangshan
             _wxDidLoad = false;
             _wxShowRequested = false;
             _wxDidShow = false;
+            _wxLastClosedAt = Time.realtimeSinceStartup;
             _wxGen++;
             _wxClosed = null;
             Sfx.SetAdMute(false);

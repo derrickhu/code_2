@@ -16,7 +16,7 @@ namespace Liangshan
         public static RectTransform Overlay(Transform layer, string key, float dim, Action onTap, float minShow = 0.35f)
         {
             var old = layer.Find("fx_" + key);
-            if (old) Object.DestroyImmediate(old.gameObject);
+            if (old) Ui.Discard(old);
             var root = Ui.Rect(layer, "fx_" + key);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
