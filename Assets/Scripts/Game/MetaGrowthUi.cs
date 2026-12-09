@@ -612,13 +612,13 @@ namespace Liangshan
 
         static readonly string[] AdChestIcons = { "ic_chest_wood", "ic_chest_silver", "ic_chest_gold", "ic_chest" };
 
-        // ---------------- 每日福利（含每日观影豪礼 1/3/6/10 次宝箱） ----------------
+        // ---------------- 每日福利（含每日观影豪礼 1/3/6/10 次宝箱 + 梁山畅玩特权 / 微信畅玩卡适配） ----------------
 
         public static void Welfare(Transform layer)
         {
             int today = Profile.Today;
             Meta.RollDay(S, today);
-            const float ph = 1010f;
+            const float ph = 1230f;
             float top = ph * 0.5f;
             Modal(layer, "welfare", "每日福利", new Vector2(940f, ph), out var p, Pal.Gold, 24f);
             WelfareBottomTabs(p, layer, top, 0);
@@ -627,18 +627,18 @@ namespace Liangshan
             bool canAd = Meta.CanAdWelfare(S, today);
 
             // 1. 上半区：梁山每日军需犒赏（左钱袋徽章 + 右标题与 3 格军需奖励，整洁大气）
-            Ui.Skin(p, "quest_tray", new Vector2(856f, 298f), new Vector2(0f, 272f), 1f, null, "dailyTray");
-            Ui.Box(p, new Vector2(210f, 192f), new Vector2(-288f, 272f), Pal.Gold.A(0.30f), Art.SoftDot);
-            Ui.Icon(p, "tab_welfare", 170f, new Vector2(-288f, 276f));
+            Ui.Skin(p, "quest_tray", new Vector2(856f, 276f), new Vector2(0f, 382f), 1f, null, "dailyTray");
+            Ui.Box(p, new Vector2(198f, 180f), new Vector2(-288f, 382f), Pal.Gold.A(0.30f), Art.SoftDot);
+            Ui.Icon(p, "tab_welfare", 158f, new Vector2(-288f, 384f));
 
-            Ui.Label(p, "梁山每日军需犒赏", 32, WarmTitle, new Vector2(96f, 368f), new Vector2(540f, 42f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(p, "梁山每日军需犒赏", 32, WarmTitle, new Vector2(96f, 470f), new Vector2(540f, 40f), TextAnchor.MiddleLeft, Fonts.Heavy);
             Ui.Label(p, canAd ? "今日免费份已领 · 看视频可再领一份" : can ? "每日零点准时刷新 · 免费立领军需" : "今日军需已全部领取 · 明日再来",
-                23, canAd ? Pal.Hex("B85C08") : WarmSub, new Vector2(96f, 328f), new Vector2(540f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy);
-            ItemRow(p, new List<Item>(Meta.WelfareReward(S)), new Vector2(72f, 218f), 108f);
+                23, canAd ? Pal.Hex("B85C08") : WarmSub, new Vector2(96f, 432f), new Vector2(540f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            ItemRow(p, new List<Item>(Meta.WelfareReward(S)), new Vector2(72f, 330f), 104f);
 
             string btnTxt = can ? "免费领取" : canAd ? "再领一份" : "明日再来";
             Color btnCol = can ? Claim : canAd ? Pal.Green : Pal.Slate;
-            var btn = Ui.Btn(p, btnTxt, new Vector2(360f, 94f), new Vector2(0f, 52f), btnCol, () =>
+            var btn = Ui.Btn(p, btnTxt, new Vector2(360f, 88f), new Vector2(0f, 176f), btnCol, () =>
             {
                 if (can)
                 {
@@ -662,24 +662,24 @@ namespace Liangshan
                     }
                 });
             }, canAd ? 35 : 38, canAd ? "ic_ad" : null);
-            if (can) Dot(btn, new Vector2(162f, 36f));
+            if (can) Dot(btn, new Vector2(162f, 34f));
 
-            // 雅致手绘国风鎏金分割线（与极速特权/图鉴同一工艺，零生硬横条）
-            var div = Ui.Box(p, new Vector2(780f, 22f), new Vector2(0f, -24f), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
+            // 雅致手绘国风鎏金分割线 1
+            var div = Ui.Box(p, new Vector2(780f, 20f), new Vector2(0f, 106f), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
             div.raycastTarget = false;
 
-            // 2. 下半区：每日观影豪礼（1 / 3 / 6 / 10 次里程碑宝箱，复刻任务宝箱同款国风手绘挂板）
+            // 2. 中段：每日观影豪礼（1 / 3 / 6 / 10 次里程碑宝箱）
             int adCnt = Meta.AdWatchToday(S);
             int adClaimable = Meta.AdBoxBadge(S);
-            Ui.Label(p, "每日观影豪礼", 34, WarmTitle, new Vector2(-196f, -72f), new Vector2(440f, 44f), TextAnchor.MiddleLeft, Fonts.Heavy);
-            var cntCap = Ui.Skin(p, "h_capsule", new Vector2(248f, 46f), new Vector2(298f, -72f), -1f, null, "adCntCap");
+            Ui.Label(p, "每日观影豪礼", 33, WarmTitle, new Vector2(-196f, 62f), new Vector2(440f, 42f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            var cntCap = Ui.Pill(p, new Vector2(246f, 46f), new Vector2(298f, 62f), Ui.PillStyle.Obsidian, "adCntCap");
             cntCap.raycastTarget = false;
-            Ui.Outlined(cntCap.transform, $"今日观影 {adCnt} 次", 23, Pal.Hex("FFE9A6"), Vector2.zero, new Vector2(236f, 38f), Pal.Hex("1A2636"), 1.6f);
+            Ui.Outlined(cntCap.transform, $"今日观影 {adCnt} 次", 23, Pal.Hex("FFE9A6"), new Vector2(0, 1), new Vector2(226f, 38f), Pal.Hex("1A2636"), 1.6f);
 
-            Ui.Label(p, Meta.AdBoxProgressHint(S), 24, adClaimable > 0 ? Pal.Hex("B85C08") : WarmSub,
-                new Vector2(0f, -118f), new Vector2(830f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            Ui.Label(p, Meta.AdBoxProgressHint(S), 23, adClaimable > 0 ? Pal.Hex("B85C08") : WarmSub,
+                new Vector2(0f, 18f), new Vector2(830f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
 
-            BoxBar(p, -254f, 856f, adCnt, Meta.AdBoxNeed,
+            BoxBar(p, -112f, 856f, adCnt, Meta.AdBoxNeed,
                 k => (S.AdBox & (1 << k)) != 0,
                 k => Meta.CanAdBox(S, k),
                 k =>
@@ -698,8 +698,58 @@ namespace Liangshan
                 "次",
                 "今日观影满 {0} 次即可开启领取");
 
-            Ui.Label(p, "游戏内任意观影均可累计进度 · 达档点箱即领 · 零点刷新", 22, WarmSub,
-                new Vector2(0f, -402f), new Vector2(830f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            // 雅致手绘国风鎏金分割线 2
+            var div2 = Ui.Box(p, new Vector2(780f, 20f), new Vector2(0f, -238f), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider2");
+            div2.raycastTarget = false;
+
+            // 3. 下半区（v1.3.0 C2）：梁山畅玩特权（微信畅玩卡免广告直领无缝适配 · 3/6/10 深度权益梯队）
+            int passTier = Meta.PlayPassTier(S);
+            Ui.Icon(p, "ic_crown", 36f, new Vector2(-404f, -282f)).raycastTarget = false;
+            Ui.Label(p, "梁山畅玩特权 · 微信畅玩卡适配", 29, WarmTitle,
+                new Vector2(-100f, -282f), new Vector2(560f, 40f), TextAnchor.MiddleLeft, Fonts.Heavy);
+
+            var helpPill = Ui.Pill(p, new Vector2(168f, 44f), new Vector2(342f, -282f), Ui.PillStyle.Ivory, "playPassHelp");
+            Ui.Label(helpPill.transform, "畅玩说明 ?", 20, Pal.Hex("6B4416"), new Vector2(0, 0.5f), new Vector2(140f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy).raycastTarget = false;
+            Ui.Tap(helpPill, () => Ui.Hint(helpPill.transform, "梁山畅玩特权与微信畅玩卡",
+                "1. 开通微信官方「小游戏畅玩卡」可免看视频直领全部激励奖励，且每次直领均照常累计今日观影进度！\n"
+                + "2. 今日累计满 3 / 6 / 10 次观影或直领，自动生效：\n"
+                + "   · 青铜畅玩（3次）：今日全天免费 2× 极速\n"
+                + "   · 白银畅玩（6次）：今日全天吴用智囊托管\n"
+                + "   · 黄金畅玩（10次）：今日免插屏 + 巡山扫荡+2次\n"
+                + "3. 全部特权达档即生效，无需手动领取，每日零点重置。"), helpPill.transform);
+
+            var tierStyles = new[] { Ui.PillStyle.Jade, Ui.PillStyle.Azure, Ui.PillStyle.Gold };
+            var tierIcons = new[] { "ic_speed_2x", "hero_wuyong", "ic_crown" };
+            var tierShort = new[] { "全天 2× 极速", "全天吴用托管", "免插屏+2扫荡" };
+            for (int i = 0; i < 3; i++)
+            {
+                int need = Meta.PlayPassNeeds[i];
+                bool unlocked = passTier >= i + 1;
+                var card = Ui.Rect(p, "playPassCard" + i);
+                card.sizeDelta = new Vector2(272f, 192f);
+                card.anchoredPosition = new Vector2((i - 1) * 290f, -418f);
+                Ui.Skin(card, unlocked ? "row_claim" : "row", new Vector2(272f, 192f), Vector2.zero, 0.85f, null, "bg").raycastTarget = false;
+
+                var topPill = Ui.Pill(card, new Vector2(228f, 40f), new Vector2(0f, 58f), unlocked ? tierStyles[i] : Ui.PillStyle.Obsidian, "tierTag");
+                topPill.raycastTarget = false;
+                Ui.Outlined(topPill.transform, $"{need}次 · {Meta.PlayPassTierNames[i]}", 20, unlocked ? Pal.Hex("FFFBE0") : Pal.Hex("DCE8F4"),
+                    new Vector2(0, 1), new Vector2(204f, 34f), Pal.Hex("141C28"), 1.6f).raycastTarget = false;
+
+                Ui.Icon(card, tierIcons[i], i == 1 ? 66f : 44f, new Vector2(-86f, i == 1 ? 1f : -2f)).raycastTarget = false;
+                var benLbl = Ui.Label(card, tierShort[i], 23, WarmTitle, new Vector2(24f, -2f), new Vector2(168f, 36f), TextAnchor.MiddleCenter, Fonts.Heavy);
+                benLbl.raycastTarget = false;
+                MetaUi.Fit(benLbl, 18);
+
+                var stPill = Ui.Pill(card, new Vector2(216f, 38f), new Vector2(0f, -62f), unlocked ? tierStyles[i] : Ui.PillStyle.Ivory, "stateTag");
+                stPill.raycastTarget = false;
+                if (unlocked)
+                    Ui.Outlined(stPill.transform, "✓ 今日已生效", 20, Pal.Hex("FFFBE0"), new Vector2(0, 1), new Vector2(190f, 32f), Pal.Hex("10221A"), 1.6f).raycastTarget = false;
+                else
+                    Ui.Label(stPill.transform, $"再看 {Mathf.Max(0, need - adCnt)} 次解锁", 19, Pal.Hex("6B563E"), new Vector2(0, 0.5f), new Vector2(190f, 32f), TextAnchor.MiddleCenter, Fonts.Heavy).raycastTarget = false;
+            }
+
+            Ui.Label(p, "任意观影或微信畅玩卡免广告直领均可累计 · 达档自动生效 · 零点刷新", 21, WarmSub,
+                new Vector2(0f, -544f), new Vector2(840f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
         }
 
         // ---------------- 微信下拉 / 我的小程序复访特权礼（V9-1，全手绘九宫格旗舰级工艺） ----------------

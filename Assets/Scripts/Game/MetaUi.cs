@@ -805,8 +805,9 @@ namespace Liangshan
                 Ui.Outlined(hintBg.transform, "巡山积攒中 · 可用左侧扫荡立即领奖", 24, Pal.Hex("FFF2C4"), Vector2.zero, new Vector2(520f, 44f), Pal.Ink, 1.5f);
             }
 
-            // 5) 底部双主按钮区（左：免费 3 次，每点一次只扫 1 次；免费用完再看广告，每次 +1；右：领取挂机）
-            int swLeft = Meta.FreeSweepLeft(S);
+            // 5) 底部双主按钮区（左：免费扫荡含黄金畅玩+2次，每点一次只扫 1 次；免费用完再看广告，每次 +1；右：领取挂机）
+            int swLeft = Meta.SweepLeft(S);
+            int freeCap = Meta.SweepFreeCap(S);
             int adLeft = Meta.AdSweepLeft(S);
             bool unlocked = S.Cleared >= 1;
             bool freeMode = unlocked && swLeft > 0;
@@ -816,7 +817,7 @@ namespace Liangshan
             string swHint = !unlocked
                 ? "通关第 1 关解锁每日 10 次扫荡"
                 : freeMode
-                    ? $"今日免费扫荡：{swLeft}/{Meta.SweepFreeMax}次"
+                    ? $"今日免费扫荡：{swLeft}/{freeCap}次"
                     : adMode
                         ? $"看广告额外扫荡：{adLeft}/{Meta.AdSweepMax}次"
                         : "今日扫荡已满（明日零点刷新）";
@@ -898,7 +899,7 @@ namespace Liangshan
                 Ui.Btn(wrap, unlocked ? "明日再来" : "过1关解锁", new Vector2(366f, btnH), new Vector2(-198f, btnRowY), Pal.Slate, () =>
                 {
                     Sfx.Play(Snd.Deny);
-                    Ui.Toast(unlocked ? "今日 10 次扫荡已用完，亲自出征结算可领双倍！" : "通关第 1 关即可解锁每日 3 次免费扫荡！", 210f);
+                    Ui.Toast(unlocked ? $"今日 {freeCap + Meta.AdSweepMax} 次扫荡已用完，亲自出征结算可领双倍！" : "通关第 1 关即可解锁每日 3 次免费扫荡！", 210f);
                 }, 32);
             }
 

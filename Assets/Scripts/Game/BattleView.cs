@@ -14,6 +14,8 @@ namespace Liangshan
         public float Speed = 1f;
         public bool Paused;
         public bool Tutorial;
+        public bool AutoHostOn;
+        readonly AutoHost _autoHost = new AutoHost();
 
         /// <summary>屏幕底边的世界 y。9:16 时是 -9.6，更高的屏更低。</summary>
         public float Bottom { get; private set; }
@@ -51,6 +53,8 @@ namespace Liangshan
         public void Begin(int seed, LevelDef stage, Loadout lo, bool tutorial)
         {
             Tutorial = tutorial;
+            AutoHostOn = false;
+            _autoHost.Reset();
             B = new Battle(seed, lo.Lineup, stage, lo);
             B.ScriptedTutorial = tutorial;
             Bottom = -9.6f;
@@ -415,6 +419,20 @@ namespace Liangshan
             {
                 float dt = Mathf.Min(Time.deltaTime, 0.05f);
                 if (Auto != null) Auto.Step(B, dt);
+                else if (AutoHostOn)
+                {
+                    if (!Meta.HasAutoHost(Profile.S, Profile.Today, Profile.Now))
+                    {
+                        AutoHostOn = false;
+                        Hud?.OnAutoHostExpired();
+                    }
+                    else if (!_pressing && _dragFrom < 0 && _autoHost.Step(B, dt, out bool didMerge, out int _, out int toSl)
+                        && didMerge && toSl >= 0 && toSl < B.Slots.Count)
+                    {
+                        WorldFx.I.Sparks(Art.Img("fx_star"), B.Slots[toSl].Pos.ToV() + new Vector2(0, 0.35f),
+                            5, 0.24f, 2.2f, Pal.Hex("7CFFB2"), 0.40f, 9120, 1.8f, true);
+                    }
+                }
                 B.Update(dt);
             }
 

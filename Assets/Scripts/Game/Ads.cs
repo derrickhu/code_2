@@ -66,7 +66,7 @@ namespace Liangshan
             "double", "lose_double",
             "reroll", "take_all",
             "reel_jackpot",
-            "start_2star", "swap_unit", "speed2",
+            "start_2star", "swap_unit", "speed2", "auto_host",
             "recruit", "totem_pull",
             "gear_box", "gear_temper", "gear_melt2", "gear_smith_wash", "gear_smith_craft", "gear_trial",
             "stamina", "shop_stamina", "shop_ingot", "welfare_double",
@@ -96,6 +96,7 @@ namespace Liangshan
                 case "start_2star":
                 case "swap_unit":
                 case "speed2":
+                case "auto_host":
                     specific = BattleAssist;
                     break;
                 case "recruit":
@@ -144,7 +145,8 @@ namespace Liangshan
                 case "reel_jackpot": return "reward_reel_jackpot";
                 case "start_2star":
                 case "swap_unit":
-                case "speed2": return "reward_battle_assist";
+                case "speed2":
+                case "auto_host": return "reward_battle_assist";
                 case "recruit":
                 case "totem_pull": return "reward_gacha_pull";
                 case "gear_box": return "reward_gear_box";
@@ -198,12 +200,13 @@ namespace Liangshan
 
 #if LIANGSHAN_WX_AD
         static WXRewardedVideoAd _wxAd;
-        static Action<bool> _wxClosed;
+        static Action<bool, bool> _wxClosed;
         static bool _wxBusy;
         static bool _wxDidLoad;
         static bool _wxShowRequested;
         static bool _wxDidShow;
         static int _wxGen;
+        static float _wxShowStartedAt = -999f;
         static float _wxLastClosedAt = -999f;
         static bool _onShowHooked;
 
@@ -262,10 +265,13 @@ namespace Liangshan
                             return;
                         }
                         bool ended = r == null || r.isEnded;
+                        float showStartedAt = _wxShowStartedAt;
+                        bool playPassSkip = ended && showStartedAt >= 0f
+                            && Meta.IsPlayPassSkipWindow(Time.realtimeSinceStartup - showStartedAt);
                         var cb = _wxClosed;
                         SettleRewarded(gen);
                         DropRewarded();
-                        SafeInvoke(() => cb?.Invoke(ended), "Ads.OnClose:" + scene);
+                        SafeInvoke(() => cb?.Invoke(ended, playPassSkip), "Ads.OnClose:" + scene);
                     });
                     _wxAd.OnError(e =>
                     {
@@ -275,7 +281,7 @@ namespace Liangshan
                             FailWx(scene, trackUnit, gen, msg, onFail);
                     });
 
-                    _wxClosed = ended =>
+                    _wxClosed = (ended, playPassSkip) =>
                     {
                         Analytics.AdClose(scene, ended, trackUnit, "reward");
                         if (!ended)
@@ -285,7 +291,12 @@ namespace Liangshan
                             return;
                         }
                         _lastRewardedAt = Time.realtimeSinceStartup;
-                        GrantAdTask();
+                        if (playPassSkip && Profile.S != null)
+                        {
+                            Meta.RecordPlayPassSkip(Profile.S);
+                            Analytics.AdShow("play_pass_skip", trackUnit, "playpass");
+                        }
+                        GrantAdTask(playPassSkip);
                         SafeInvoke(done, "Ads.Done:" + scene);
                     };
 
@@ -298,6 +309,7 @@ namespace Liangshan
                         if (!_wxBusy || gen != _wxGen || _wxDidShow || _wxShowRequested || _wxAd == null) return;
                         _wxDidLoad = true;
                         _wxShowRequested = true;
+                        _wxShowStartedAt = Time.realtimeSinceStartup;
                         _wxAd.Show(
                             __ => OnRewardedShown(scene, trackUnit, gen),
                             err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "show_after_onload_failed", onFail));
@@ -316,6 +328,7 @@ namespace Liangshan
                                     {
                                         if (!_wxBusy || gen != _wxGen || _wxAd == null || _wxDidLoad || _wxDidShow) return;
                                         _wxDidLoad = true;
+                                        _wxShowStartedAt = Time.realtimeSinceStartup;
                                         _wxAd.Show(
                                             ___ => OnRewardedShown(scene, trackUnit, gen),
                                             err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "show_after_load_failed", onFail));
@@ -353,6 +366,7 @@ namespace Liangshan
             if (Application.isEditor || Profile.Volatile || Fast) return false;
             var s = Profile.S;
             if (s == null || s.Cleared < InterstitialMinCleared) return false;
+            if (Meta.HasNoInterstitialPrivilege(s)) return false;
             if (s.AdInterstitial >= Meta.InterstitialDailyMax) return false;
 
             float now = Time.realtimeSinceStartup;
@@ -467,15 +481,24 @@ namespace Liangshan
 #endif
         }
 
-        static void GrantAdTask()
+        static void GrantAdTask(bool playPassSkip = false)
         {
             if (Profile.S == null) return;
             Meta.RollDay(Profile.S, Profile.Today);
             int beforeBadge = Meta.AdBoxBadge(Profile.S);
+            int beforeTier = Meta.PlayPassTier(Profile.S);
             Meta.Progress(Profile.S, Act.Ad);
             int afterBadge = Meta.AdBoxBadge(Profile.S);
+            int afterTier = Meta.PlayPassTier(Profile.S);
             Profile.Save();
-            if (afterBadge > beforeBadge)
+            if (afterTier > beforeTier)
+            {
+                int idx = Mathf.Clamp(afterTier - 1, 0, Meta.PlayPassTierNames.Length - 1);
+                Ui.Toast($"已达成「{Meta.PlayPassTierNames[idx]}」· {Meta.PlayPassBenefits[idx]}生效！", 240);
+            }
+            else if (playPassSkip)
+                Ui.Toast("尊享微信畅玩卡免广告权益 · 同步计入畅玩特权！", 220);
+            else if (afterBadge > beforeBadge)
                 Ui.Toast("已解锁今日观影豪礼宝箱！可前往「福利」领取", 230);
         }
 
@@ -507,6 +530,7 @@ namespace Liangshan
             _wxDidLoad = false;
             _wxShowRequested = false;
             _wxDidShow = false;
+            _wxShowStartedAt = -999f;
             _wxLastClosedAt = Time.realtimeSinceStartup;
             _wxGen++;
             _wxClosed = null;
@@ -549,7 +573,7 @@ namespace Liangshan
                             var cb = _wxClosed;
                             SettleRewarded(snapGen);
                             DropRewarded();
-                            SafeInvoke(() => cb?.Invoke(true), "Ads.OnShowFallback");
+                            SafeInvoke(() => cb?.Invoke(true, false), "Ads.OnShowFallback");
                         }
                     });
                 });

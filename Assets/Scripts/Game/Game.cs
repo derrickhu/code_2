@@ -1710,8 +1710,121 @@ namespace Liangshan
             yield return WaitReal(0.25f);
         }
 
+        /// <summary>v1.3.0 Sprint C 旗舰验收快拍（吴用智囊托管 + 梁山畅玩特权 3/6/10 档 + 零碰撞极限同屏 HUD）。</summary>
+        IEnumerator SprintCQaShots()
+        {
+            _autoSkill = -1;
+            Sfx.On = false;
+            Sfx.Music = false;
+
+            var s = Meta.ExpectedSave(12);
+            s.Cleared = 12;
+            s.Selected = 13;
+            s.Day = Profile.Today;
+            s.TutorialDone = 1;
+            s.GuideStage = Meta.GuideLoopDone;
+            s.GuideFlags = ~0;
+            s.WelfareDay = 0;
+            s.AdWelfareDay = 0;
+            s.AdBox = 0;
+            s.HostTrialUsed = 0;
+            s.AdHostDayCount = 0;
+            s.HostFullDay = 0;
+            s.HostBoostUntil = 0;
+            s.HeroLv[(int)HeroId.HuaRong] = 8;
+            s.HeroLv[(int)HeroId.WuSong] = 8;
+            s.HeroLv[(int)HeroId.LinChong] = 8;
+            s.HeroLv[(int)HeroId.LingZhen] = 8;
+            s.Lineup = new[] { (int)HeroId.WuSong, (int)HeroId.HuaRong, (int)HeroId.LinChong, (int)HeroId.LingZhen };
+            if (s.Task != null && s.Task.Length > (int)Act.Ad) s.Task[(int)Act.Ad] = 0;
+            Profile.Use(s);
+
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(0.55f);
+
+            // 1. 每日福利（0次观影未解锁态：检验梁山畅玩特权 3 张未解锁青铜/白银/黄金卡片 + 5 底页签贴合）
+            MetaUi.Welfare(_home.Layer);
+            yield return WaitReal(0.45f);
+            yield return Snap("sc_01_welfare_playpass_tier0");
+            Ui.Discard(_home.Layer.Find("modal_welfare"));
+
+            // 2. 每日福利（10次观影/微信畅玩卡满档态：青铜翠玉/白银湛蓝/黄金鎏金三卡全亮「✓ 今日已生效」+ 4 个观影宝箱可领）
+            s.WelfareDay = Profile.Today;
+            if (s.Task != null && s.Task.Length > (int)Act.Ad) s.Task[(int)Act.Ad] = 10;
+            Profile.Use(s);
+            MetaUi.Welfare(_home.Layer);
+            yield return WaitReal(0.45f);
+            yield return Snap("sc_02_welfare_playpass_tier3");
+            Ui.Discard(_home.Layer.Find("modal_welfare"));
+
+            // 3. 战场：吴用智囊托管 · 首次 10 分钟免费试用弹窗（零广告阻力）
+            if (s.Task != null && s.Task.Length > (int)Act.Ad) s.Task[(int)Act.Ad] = 0;
+            s.HostTrialUsed = 0;
+            s.AdHostDayCount = 0;
+            s.HostFullDay = 0;
+            s.HostBoostUntil = 0;
+            Profile.Use(s);
+            Play(Defs.Level(8));
+            while (_battle == null) yield return null;
+            var b = _battle.B;
+            var hud = _battle.Hud;
+            b.Wave = 3;
+            b.Coins = 240;
+            b.BoonOffered = true;
+            b.BoonPending = false;
+            b.Slots[0].Unit = new Unit { Id = 9601, Hero = HeroId.WuSong, Star = 3, Cd = 0.5f };
+            b.Slots[1].Unit = new Unit { Id = 9602, Hero = HeroId.HuaRong, Star = 3, Cd = 0.5f };
+            b.Slots[2].Unit = new Unit { Id = 9603, Hero = HeroId.LinChong, Star = 2, Cd = 0.5f };
+            b.Slots[3].Unit = new Unit { Id = 9604, Hero = HeroId.LingZhen, Star = 2, Cd = 0.5f };
+            _battle.SyncAllSlotsForQa();
+            var sold = Defs.Enemy(EnemyKind.Soldier);
+            var cav = Defs.Enemy(EnemyKind.Cavalry);
+            b.Enemies.Clear();
+            for (int i = 0; i < 8; i++)
+                b.Enemies.Add(new Enemy { Id = 9700 + i, Def = i % 2 == 0 ? cav : sold, Hp = 8000, MaxHp = 8000, Pos = new V2(-2.1f + (i % 4) * 1.4f, 1.4f + (i / 4) * 1.5f) });
+            yield return WaitReal(0.35f);
+            hud.OpenAutoHostModalForQa();
+            yield return WaitReal(0.45f);
+            yield return Snap("sc_03_battle_host_modal_trial");
+            hud.ClosePanel();
+            yield return WaitReal(0.20f);
+
+            // 4. 战场：吴用智囊托管 · 第 2 次升级全天托管确认弹窗（1/2 鎏金进度条 + 观影豪礼联动）
+            s.HostTrialUsed = 1;
+            s.AdHostDayCount = 1;
+            s.HostFullDay = 0;
+            s.HostBoostUntil = 0;
+            if (s.Task != null && s.Task.Length > (int)Act.Ad) s.Task[(int)Act.Ad] = 2;
+            hud.OpenAutoHostModalForQa();
+            yield return WaitReal(0.45f);
+            yield return Snap("sc_04_battle_host_modal_ad");
+            hud.ClosePanel();
+            yield return WaitReal(0.20f);
+
+            // 5. 战场：吴用托管全天生效态 + 45连斩同屏极限防重叠检验（左4枚六角钮 + 翠玉状态铭牌 + 45连斩 + 4★觉醒好汉）
+            s.HostFullDay = Profile.Today;
+            s.AdHostDayCount = 2;
+            _battle.AutoHostOn = true;
+            b.Combo = 45;
+            b.ComboTier = 2;
+            b.ComboT = 4.2f;
+            b.ComboFrenzyT = 3.0f;
+            b.Slots[0].Unit = new Unit { Id = 9611, Hero = HeroId.WuSong, Star = 4, Cd = 0.5f };
+            b.Slots[1].Unit = new Unit { Id = 9612, Hero = HeroId.HuaRong, Star = 4, Cd = 0.5f };
+            _battle.SyncAllSlotsForQa();
+            yield return WaitReal(0.45f);
+            yield return Snap("sc_05_battle_host_active");
+            yield return WaitReal(0.20f);
+        }
+
         IEnumerator SelfCheck()
         {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sprintcqa") >= 0)
+            {
+                yield return SprintCQaShots();
+                Application.Quit(0);
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sprintbqa") >= 0)
             {
                 yield return SprintBQaShots();

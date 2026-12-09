@@ -130,6 +130,9 @@ namespace Liangshan.Sim
         /// <summary>纯 IAA 战斗倍速限时+封顶：今日倍速广告已看次数（第 1 次给 15 分钟 2.0x，满 2 次升今日全天）与限时到期 Unix 秒。</summary>
         public int AdSpeedDayCount;
         public long SpeedBoostUntil;
+        /// <summary>v1.3.0 吴用智囊托管：首次 10 分钟免费试用标记、今日托管观影次数、今日全天托管日期、限时托管到期 Unix 秒、微信畅玩卡免广直领次数。</summary>
+        public int HostTrialUsed, AdHostDayCount, HostFullDay, PlayPassSkipCount;
+        public long HostBoostUntil;
         /// <summary>每日广告扩展计数：兽魂免费寻宝、神兵装备箱免费开启、日常挑战加次、生辰纲加次、每日福利加赠日期、插屏展示次数。</summary>
         public int AdTotem, AdGearBox, AdDailyTries, AdEscortTries, AdCoopTries, AdWelfareDay, AdInterstitial;
         /// <summary>v1.2.0 双寨联防：上次领取侠义分红日期、累计领取次数、联防通关次数。</summary>
@@ -378,6 +381,9 @@ namespace Liangshan.Sim
             s.AdTemper = s.AdMeltDouble = s.AdSmithWash = s.AdSmithCraft = s.AdGearTrial = 0;
             s.AdSpeedDayCount = 0;
             s.SpeedBoostUntil = 0;
+            s.AdHostDayCount = 0;
+            s.HostFullDay = 0;
+            s.HostBoostUntil = 0;
             s.ShareStamina = 0;
             s.ShareRewardDay = day;
             s.ShareBragRewarded = 0;
@@ -426,9 +432,9 @@ namespace Liangshan.Sim
         public static bool IsSpeed2AdAvailable(LevelDef stage)
             => stage == null || stage.Mode != StageMode.Main || stage.No >= 3;
 
-        /// <summary>当前是否已升级今日全天极速特权。</summary>
+        /// <summary>当前是否已升级今日全天极速特权（含观影满 2 次倍速或达到 3 次青铜畅玩特权）。</summary>
         public static bool IsSpeedFullDay(SaveData s, int today)
-            => s != null && ((today > 0 && s.Speed2Day == today) || s.AdSpeedDayCount >= SpeedAdDailyCap);
+            => s != null && ((today > 0 && s.Speed2Day == today) || s.AdSpeedDayCount >= SpeedAdDailyCap || PlayPassTier(s) >= 1);
 
         /// <summary>当前极速特权剩余秒数（今日全天返回 int.MaxValue，未激活返回 0）。</summary>
         public static int SpeedBoostRemainSec(SaveData s, int today, long nowSec)
@@ -983,9 +989,10 @@ namespace Liangshan.Sim
             return null;
         }
 
-        public static int SweepQuota(SaveData s) => SweepFreeMax + s.AdSweep * AdSweepGrant;
+        public static int SweepFreeCap(SaveData s) => SweepFreeMax + PlayPassBonusSweeps(s);
+        public static int SweepQuota(SaveData s) => SweepFreeCap(s) + s.AdSweep * AdSweepGrant;
         public static int SweepLeft(SaveData s) => Math.Max(0, SweepQuota(s) - s.SweepUsed);
-        public static int FreeSweepLeft(SaveData s) => Math.Max(0, SweepFreeMax - s.SweepUsed);
+        public static int FreeSweepLeft(SaveData s) => SweepLeft(s);
         public static int AdSweepLeft(SaveData s) => Math.Max(0, AdSweepMax - s.AdSweep);
         public static int TotalSweepLeft(SaveData s) => SweepLeft(s) + AdSweepLeft(s) * AdSweepGrant;
         public static bool CanAdSweep(SaveData s) => s.AdSweep < AdSweepMax;

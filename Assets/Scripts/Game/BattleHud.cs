@@ -60,6 +60,11 @@ namespace Liangshan
         RectTransform _speedRoot;
         GameObject _speedAdMark;
         bool _hadSpeedBoost;
+        // v1.3.0 Sprint C1：吴用智囊自动合成托管（左列第4枚六角钮 + 顶部翠玉状态铭牌）
+        RectTransform _hostRoot, _hostBanner;
+        Image _hostHex, _hostRing;
+        Text _hostText, _hostSub;
+        GameObject _hostAdMark;
         // 局内倍速轻引导（第1关教学结束后指明左侧 ×1 可切 1.5 倍速；第2~3关开场温和提醒 ×2.0 极速特权，均非阻挡）
         RectTransform _speedGuide, _speedGuideHand;
         Image _speedGuideRipple;
@@ -163,7 +168,7 @@ namespace Liangshan
                 CloseBattleGm();
                 return;
             }
-            _gm = TopRt(-462, 520, new Vector2(108, 54), "gm");
+            _gm = TopRt(-462, 640, new Vector2(108, 54), "gm");
             Ui.Btn(_gm, "GM", new Vector2(108, 54), Vector2.zero, Pal.Red, ShowBattleGm, 28);
         }
 
@@ -257,6 +262,15 @@ namespace Liangshan
             Ui.Outlined(_rageTag, "敌军进入狂暴", 28, Color.white, new Vector2(18, 1), new Vector2(240, 44), Pal.Hex("5A1410"), 2f);
             _rageTag.gameObject.SetActive(false);
 
+            // v1.3.0 C1：吴用智囊托管翠玉铭牌（与波次条及左侧连击卡留足安全距，狂暴提示出现时主动让位零重叠）
+            _hostBanner = TopRt(0, 180, new Vector2(280, 44), "hostBanner");
+            var hostBg = Ui.Pill(_hostBanner, new Vector2(280, 44), Vector2.zero, Ui.PillStyle.Jade, "hostBg");
+            hostBg.raycastTarget = false;
+            var hostLbl = Ui.Outlined(_hostBanner, "吴用托管中 · 仅停选卡", 20, Pal.Hex("EEFFDC"), new Vector2(0, 1), new Vector2(246, 36), Pal.Hex("0C2C1A"), 1.6f);
+            hostLbl.raycastTarget = false;
+            MetaUi.Fit(hostLbl, 16);
+            _hostBanner.gameObject.SetActive(false);
+
             // 左列三枚六角框同一外径、同一描边，计时夹在暂停和倍速中间。
             const float hex = 96f, face = 84f;
             Image Hex(float y, string name, out RectTransform rt)
@@ -293,6 +307,21 @@ namespace Liangshan
                 _statBars[i] = Ui.Box(stats, new Vector2(11, 18 + i * 10), new Vector2(-16 + i * 16, -6 + i * 8), Pal.Cream, Art.RoundedSmall);
             Ui.Outlined(stats, "统计", 24, Color.white, new Vector2(0, -62), new Vector2(96, 32), Pal.Hex("0E1A28"), 2f);
             Ui.Tap(_statHex, ToggleStats, stats);
+
+            // 左列第4枚六角框：吴用智囊托管（通关第5关或副本地图开放；教程期隐藏）
+            _hostHex = Hex(512, "host", out var host);
+            _hostRoot = host;
+            _hostRing = host.GetChild(1).GetComponent<Image>();
+            _hostText = Ui.Outlined(host, "托管", 28, Color.white, new Vector2(0, 1), new Vector2(hex, 46), Pal.Hex("0E1A28"), 2.2f);
+            _hostSub = Ui.Outlined(host, "", 21, Pal.Hex("FFE47A"), new Vector2(0, -62), new Vector2(118, 32), Pal.Hex("0E1A28"), 2f);
+            _hostSub.raycastTarget = false;
+            var hostAd = Ui.Icon(host, "ic_ad", 30, new Vector2(30, -28), "hostAdMark");
+            hostAd.raycastTarget = false;
+            _hostAdMark = hostAd.gameObject;
+            _hostAdMark.SetActive(false);
+            Ui.Tap(_hostHex, ToggleAutoHost, host);
+            bool hostVis = !_v.Tutorial && Meta.IsAutoHostUnlocked(Profile.S, B.Stage);
+            host.gameObject.SetActive(hostVis);
 
             // 右列：本关怪物入口（清爽双线方框，无波次预告噪点；首领血条改为直接跟随首领头顶，绝不横挡视野）
             BuildRoster();
@@ -687,7 +716,8 @@ namespace Liangshan
                 FakeAd("speed2", () =>
                 {
                     if (this == null || _v == null || B == null || !_root) return;
-                    bool fullDay = Meta.GrantSpeedBoostAd(Profile.S, Profile.Today, Profile.Now);
+                    bool fullDay = Meta.GrantSpeedBoostAd(Profile.S, Profile.Today, Profile.Now)
+                        || Meta.IsSpeedFullDay(Profile.S, Profile.Today);
                     Profile.Save();
                     _hadSpeedBoost = true;
                     _v.Speed = 2f;
@@ -709,6 +739,154 @@ namespace Liangshan
                 if (_v != null && _v.Speed < 1.4f) _v.Speed = 1.5f;
                 CloseModal();
             }, null, false);
+
+            Tween.Pop(card, 0.24f);
+        }
+
+        // ---------------- v1.3.0 Sprint C1：吴用智囊自动合成托管 ----------------
+
+        public void OpenAutoHostModalForQa() => OpenAutoHostModal();
+
+        public void OnAutoHostExpired()
+        {
+            var s = Profile.S;
+            bool nextFullDay = s != null && (s.AdHostDayCount >= Meta.HostAdDailyCap - 1 || Meta.AdWatchToday(s) >= 5);
+            Ui.Toast(nextFullDay
+                ? "智囊托管时长已到期，再看 1 次升级今日全天托管！"
+                : "10 分钟免费托管体验已结束，点左侧「托管」可开启 15 分钟！", 220);
+        }
+
+        void ToggleAutoHost()
+        {
+            if (Blocking || _v == null || B == null || B.Phase != Phase.Running) return;
+            var s = Profile.S;
+            Meta.RollDay(s, Profile.Today);
+            if (!Meta.IsAutoHostUnlocked(s, B.Stage))
+            {
+                Sfx.Play(Snd.Deny);
+                Ui.Toast($"通关第 {Meta.HostUnlockCleared} 关解锁吴用智囊托管", 200);
+                return;
+            }
+            if (_v.AutoHostOn)
+            {
+                _v.AutoHostOn = false;
+                Sfx.Play(Snd.Tap, 0.65f);
+                Ui.Toast("已暂停吴用智囊托管，切换回手动操作", 200);
+                return;
+            }
+            if (Meta.HasAutoHost(s, Profile.Today, Profile.Now))
+            {
+                _v.AutoHostOn = true;
+                Sfx.Play(Snd.Unlock, 0.75f);
+                Say("军师已接手召唤与合星，三选一留给寨主亲决！", 2.2f);
+                return;
+            }
+            OpenAutoHostModal();
+        }
+
+        void OpenAutoHostModal()
+        {
+            if (Blocking) return;
+            var s = Profile.S;
+            Meta.RollDay(s, Profile.Today);
+            bool canTrial = Meta.CanClaimFreeHostTrial(s, B.Stage);
+            int watched = Mathf.Clamp(s.AdHostDayCount, 0, Meta.HostAdDailyCap);
+            bool nextFullDay = !canTrial && watched + 1 >= Meta.HostAdDailyCap;
+
+            var c = OpenModal("auto_host", 0.72f);
+            var dimImg = _modal.Find("dim")?.GetComponent<Image>();
+            if (dimImg != null) Ui.Tap(dimImg, () => CloseModal(), null, false);
+
+            var card = Ui.Panel(c, new Vector2(760, 588), new Vector2(0, 12));
+            Ui.Ribbon(card, "吴用智囊托管", new Vector2(0, 298), 440, Pal.Hex("1D8A5E"));
+            var x = Ui.Icon(card, "ui/close", 82, new Vector2(344, 258), "close");
+            Ui.Tap(x, () => CloseModal(), null, false);
+
+            // 1. 顶部宋风鎏金深蓝展示台（gacha_dock_gold + 智多星吴用立绘 + 精炼承诺 < 30字）
+            var stage = Ui.Rect(card, "hostStage");
+            stage.sizeDelta = new Vector2(668, 214);
+            stage.anchoredPosition = new Vector2(0, 108);
+            Ui.Skin(stage, "gacha_dock_gold", new Vector2(668, 214), Vector2.zero, 0.80f, null, "stageBg").raycastTarget = false;
+
+            var halo = Ui.Icon(stage, "ui/fx_halo_ring", 206, new Vector2(-204, 0), "halo");
+            halo.color = Pal.Hex("7CFFB2").A(0.46f);
+            halo.raycastTarget = false;
+            Ui.Icon(stage, "hero_wuyong", 168, new Vector2(-204, 4), "wuyong").raycastTarget = false;
+
+            string titleTxt = canTrial ? "免费体验 10 分钟托管"
+                : nextFullDay ? "升级全天智囊托管" : "开启 15 分钟智囊托管";
+            string subTxt = canTrial ? "自动召唤并合星 · 三选一留给你亲选"
+                : nextFullDay ? "本次看完今日全天免再看 · 仅停三选一"
+                : "自动召唤合星 · 看满 2 次升级全天免费";
+            Ui.Outlined(stage, titleTxt, 39, Pal.Hex("FFE99C"), new Vector2(94, 42), new Vector2(432, 54), Pal.Hex("10261C"), 2.2f, TextAnchor.MiddleLeft);
+            Ui.Label(stage, subTxt, 22, Pal.Hex("C8E8DC"), new Vector2(94, -8), new Vector2(432, 34), TextAnchor.MiddleLeft, Fonts.Heavy).raycastTarget = false;
+
+            // 手绘金属进度条（bar_bg + bar_gold），右侧预留足量留白绝不顶字
+            const float progW = 286f;
+            var progBg = Ui.Skin(stage, "bar_bg", new Vector2(progW, 20), new Vector2(24, -54), -1f, null, "progBg");
+            progBg.raycastTarget = false;
+            int barFillCnt = canTrial ? 0 : watched;
+            if (barFillCnt > 0)
+            {
+                float fillW = Mathf.Clamp((progW - 10f) * barFillCnt / Meta.HostAdDailyCap, 24f, progW - 10f);
+                var progFill = Ui.Skin(progBg.transform, "bar_gold", new Vector2(fillW, 13),
+                    new Vector2(-(progW - 10f) * 0.5f + fillW * 0.5f, 0), -1f, null, "progFill");
+                progFill.raycastTarget = false;
+            }
+            Ui.Outlined(stage, canTrial ? "首试免费" : $"{watched}/{Meta.HostAdDailyCap}",
+                22, canTrial ? Pal.Hex("98FFB4") : Pal.Hex("FFD86E"), new Vector2(236, -54), new Vector2(116, 34), Pal.Hex("182432"), 1.6f, TextAnchor.MiddleLeft);
+
+            // 2. 手绘典雅分割线 + 无框通透观影豪礼/白银畅玩联动行（按真实字宽精准摆图标，零叠字）
+            var div = Ui.Box(card, new Vector2(604, 22), new Vector2(0, -18), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
+            div.raycastTarget = false;
+
+            string bonusLine = canTrial
+                ? "首次零广告试用 · 满 6 次观影享全天白银畅玩"
+                : $"同步计入 · {Meta.AdBoxShortHint(s)}";
+            var bonusRow = Ui.Rect(card, "adBonusRow");
+            bonusRow.sizeDelta = new Vector2(640, 40);
+            bonusRow.anchoredPosition = new Vector2(0, -54);
+            var bonusLbl = Ui.Label(bonusRow, bonusLine, 22, Pal.Hex("8A4E16"),
+                new Vector2(20f, 0), new Vector2(560, 36), TextAnchor.MiddleCenter, Fonts.Heavy);
+            bonusLbl.raycastTarget = false;
+            float textW = Mathf.Clamp(bonusLbl.preferredWidth, 180f, 520f);
+            Ui.Icon(bonusRow, canTrial ? "ic_crown" : "ic_chest_gold", 30, new Vector2(20f - textW * 0.5f - 22f, 1)).raycastTarget = false;
+
+            // 3. 唯一主焦全宽行动钮（首试翡翠免费按钮 / 后续金色观影按钮）
+            string ctaTxt = canTrial ? "免费试用 10 分钟" : nextFullDay ? "解锁今日全天托管" : "开启 15 分钟托管";
+            Color ctaCol = canTrial ? Pal.Green : Pal.Gold;
+            var cta = Ui.Btn(card, ctaTxt, new Vector2(528, 106), new Vector2(0, -146), ctaCol, () =>
+            {
+                if (canTrial)
+                {
+                    if (!Meta.ClaimFreeHostTrial(Profile.S, Profile.Now, B.Stage)) return;
+                    Profile.Save();
+                    _v.AutoHostOn = true;
+                    CloseModal();
+                    Sfx.Play(Snd.Unlock, 0.85f);
+                    Say("军师已接手召唤与合星，三选一留给寨主亲决！", 2.4f);
+                    Ui.Toast("已开启 10 分钟免费智囊托管！", 220);
+                    return;
+                }
+                FakeAd("auto_host", () =>
+                {
+                    if (this == null || _v == null || B == null || !_root) return;
+                    bool fullDay = Meta.GrantAutoHostAd(Profile.S, Profile.Today, Profile.Now)
+                        || Meta.IsAutoHostFullDay(Profile.S, Profile.Today);
+                    Profile.Save();
+                    _v.AutoHostOn = true;
+                    CloseModal();
+                    Sfx.Play(Snd.Unlock, 0.85f);
+                    Say("军师已接手召唤与合星，三选一留给寨主亲决！", 2.4f);
+                    Ui.Toast(fullDay ? "已升级今日全天吴用智囊托管！" : "已开启 15 分钟吴用智囊托管！", 220);
+                });
+            }, 39, canTrial ? null : "ic_ad", canTrial ? Color.white : Pal.Hex("542F06"));
+            Tween.Pop(cta, 0.24f, 0.08f);
+
+            // 4. 克制次级退路
+            var cancelLbl = Ui.Label(card, "暂不需要，继续手动操作", 25, Pal.Hex("7E8C9A"), new Vector2(0, -234), new Vector2(360, 48), TextAnchor.MiddleCenter);
+            cancelLbl.raycastTarget = true;
+            Ui.Tap(cancelLbl, () => CloseModal(), null, false);
 
             Tween.Pop(card, 0.24f);
         }
@@ -761,6 +939,55 @@ namespace Liangshan
                     _speedSub.text = sv.AdSpeedDayCount >= 1 ? "升全天" : "升2×";
                     _speedSub.color = Pal.Hex("FFE47A");
                 }
+            }
+
+            // v1.3.0 C1：刷新左侧第4枚六角「托管」钮与翠玉状态铭牌
+            if (_hostRoot != null)
+            {
+                bool hostShow = !_v.Tutorial && Meta.IsAutoHostUnlocked(sv, B.Stage);
+                if (_hostRoot.gameObject.activeSelf != hostShow) _hostRoot.gameObject.SetActive(hostShow);
+                if (hostShow)
+                {
+                    int hRem = Meta.AutoHostRemainSec(sv, Profile.Today, Profile.Now);
+                    bool hActive = _v.AutoHostOn && hRem > 0;
+                    bool hTrial = Meta.CanClaimFreeHostTrial(sv, B.Stage);
+                    _hostHex.color = hActive ? Pal.Hex("1A8F5E") : Pal.Hex("162638").A(0.86f);
+                    if (_hostRing != null)
+                        _hostRing.color = hActive
+                            ? Color.Lerp(Pal.Hex("68F2A6"), Pal.Hex("D6FFE8"), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f))
+                            : Pal.Hex("6D8EAE").A(0.75f);
+                    if (_hostAdMark != null)
+                        _hostAdMark.SetActive(hRem <= 0 && !hTrial);
+                    if (_hostSub != null)
+                    {
+                        if (hActive)
+                        {
+                            _hostSub.text = hRem == int.MaxValue ? "全天·开" : $"{hRem / 60}:{hRem % 60:00}";
+                            _hostSub.color = Pal.Hex("98FFB4");
+                        }
+                        else if (hRem > 0)
+                        {
+                            _hostSub.text = hRem == int.MaxValue ? "全天" : "点此开";
+                            _hostSub.color = Pal.Hex("98FFB4");
+                        }
+                        else if (hTrial)
+                        {
+                            _hostSub.text = "试用10m";
+                            _hostSub.color = Pal.Hex("98FFB4");
+                        }
+                        else
+                        {
+                            _hostSub.text = sv.AdHostDayCount >= 1 ? "升全天" : "开托管";
+                            _hostSub.color = Pal.Hex("FFE47A");
+                        }
+                    }
+                }
+            }
+            if (_hostBanner != null)
+            {
+                bool showHostBan = _v.AutoHostOn && B.Phase == Phase.Running && !Blocking && !InfoOpen
+                    && (_rageTag == null || !_rageTag.gameObject.activeSelf);
+                if (_hostBanner.gameObject.activeSelf != showHostBan) _hostBanner.gameObject.SetActive(showHostBan);
             }
             if (_statsOpen && _stats != null)
             {
