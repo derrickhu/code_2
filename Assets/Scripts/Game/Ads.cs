@@ -265,7 +265,7 @@ namespace Liangshan
                         var cb = _wxClosed;
                         SettleRewarded(gen);
                         DropRewarded();
-                        cb?.Invoke(ended);
+                        SafeInvoke(() => cb?.Invoke(ended), "Ads.OnClose:" + scene);
                     });
                     _wxAd.OnError(e =>
                     {
@@ -281,12 +281,12 @@ namespace Liangshan
                         if (!ended)
                         {
                             Ui.Toast("完整观看视频才可获得奖励", 200);
-                            onFail?.Invoke();
+                            SafeInvoke(onFail, "Ads.Abort:" + scene);
                             return;
                         }
                         _lastRewardedAt = Time.realtimeSinceStartup;
                         GrantAdTask();
-                        done?.Invoke();
+                        SafeInvoke(done, "Ads.Done:" + scene);
                     };
 
                     // 消除同帧双请求浪费（AD_DOUBLE_LOAD_WASTE）与并发重入（while other video-ad is showed）：
@@ -307,22 +307,29 @@ namespace Liangshan
                     {
                         Tween.Run(Game.I, WxFallbackLoadGraceSec, _ => { }, () =>
                         {
-                            if (!_wxBusy || gen != _wxGen || _wxDidLoad || _wxDidShow || _wxShowRequested || _wxAd == null) return;
+                            if (Game.I == null || !_wxBusy || gen != _wxGen || _wxDidLoad || _wxDidShow || _wxShowRequested || _wxAd == null) return;
                             _wxShowRequested = true;
-                            _wxAd.Load(
-                                __ =>
-                                {
-                                    if (!_wxBusy || gen != _wxGen || _wxAd == null || _wxDidLoad || _wxDidShow) return;
-                                    _wxDidLoad = true;
-                                    _wxAd.Show(
-                                        ___ => OnRewardedShown(scene, trackUnit, gen),
-                                        err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "show_after_load_failed", onFail));
-                                },
-                                err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "load_failed", onFail));
+                            try
+                            {
+                                _wxAd.Load(
+                                    __ =>
+                                    {
+                                        if (!_wxBusy || gen != _wxGen || _wxAd == null || _wxDidLoad || _wxDidShow) return;
+                                        _wxDidLoad = true;
+                                        _wxAd.Show(
+                                            ___ => OnRewardedShown(scene, trackUnit, gen),
+                                            err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "show_after_load_failed", onFail));
+                                    },
+                                    err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "load_failed", onFail));
+                            }
+                            catch (Exception ex)
+                            {
+                                FailWx(scene, trackUnit, gen, "load_ex:" + ex.GetType().Name, onFail);
+                            }
                         });
                         Tween.Run(Game.I, WxLoadTimeoutSec, _ => { }, () =>
                         {
-                            if (_wxBusy && !_wxDidShow && gen == _wxGen)
+                            if (Game.I != null && _wxBusy && !_wxDidShow && gen == _wxGen)
                                 FailWx(scene, trackUnit, gen, "timeout", onFail);
                         });
                     }
@@ -490,7 +497,7 @@ namespace Liangshan
             Analytics.AdError(scene, errMsg, trackUnit, "reward");
             Analytics.AdClose(scene, false, trackUnit, "reward");
             Ui.Toast("暂无可播放的广告，请稍后再试", 200);
-            onFail?.Invoke();
+            SafeInvoke(onFail, "Ads.FailWx:" + scene);
         }
 
         static void SettleRewarded(int gen)
@@ -537,12 +544,12 @@ namespace Liangshan
                     int snapGen = _wxGen;
                     Tween.Run(Game.I, 2.2f, __ => { }, () =>
                     {
-                        if (_wxBusy && _wxDidShow && snapGen == _wxGen)
+                        if (Game.I != null && _wxBusy && _wxDidShow && snapGen == _wxGen)
                         {
                             var cb = _wxClosed;
                             SettleRewarded(snapGen);
                             DropRewarded();
-                            cb?.Invoke(true);
+                            SafeInvoke(() => cb?.Invoke(true), "Ads.OnShowFallback");
                         }
                     });
                 });
@@ -553,6 +560,14 @@ namespace Liangshan
             }
         }
 #endif
+
+        /// <summary>防呆执行广告回调：防止玩家切场景/关闭弹窗后回调访问已销毁节点抛 NullReferenceException。</summary>
+        public static void SafeInvoke(Action cb, string context)
+        {
+            if (cb == null) return;
+            try { cb(); }
+            catch (Exception e) { Analytics.ReportCaughtException(context, e); }
+        }
 
         static void ShowFallback(string scene, string trackUnit, Action done)
         {
@@ -566,13 +581,13 @@ namespace Liangshan
             Ui.Icon(layer, "ic_ad", 160, new Vector2(0, 160));
             var t = Ui.Label(layer, "", 44, Color.white, new Vector2(0, -40), new Vector2(900, 200), TextAnchor.MiddleCenter, Fonts.Heavy);
             float dur = Fast ? 0.5f : 2f;
-            Tween.Run(layer, dur, k => t.text = $"（演示）激励视频播放中…\n{Mathf.CeilToInt(dur * (1 - k))}", () =>
+            Tween.Run(layer, dur, k => { if (t) t.text = $"（演示）激励视频播放中…\n{Mathf.CeilToInt(dur * (1 - k))}"; }, () =>
             {
                 _lastRewardedAt = Time.realtimeSinceStartup;
                 Analytics.AdClose(scene, true, trackUnit, "reward");
-                UnityEngine.Object.Destroy(layer.gameObject);
+                if (layer) UnityEngine.Object.Destroy(layer.gameObject);
                 GrantAdTask();
-                done?.Invoke();
+                SafeInvoke(done, "Ads.FallbackDone:" + scene);
             });
         }
     }

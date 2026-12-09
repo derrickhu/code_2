@@ -171,6 +171,8 @@ namespace Liangshan.Sim
         public int GuideFlags;
         /// <summary>v1.0.9 用户增长与留存：微信下拉复访礼（最近领奖日+1、累计领奖次数）、今日好友助阵分享领体力次数、好汉炫耀分享日+1、明日登录预告日+1。</summary>
         public int RevisitDay, RevisitCount, ShareStamina, ShareHeroDay, TomorrowPreviewDay;
+        /// <summary>v1.0.12：七日迎新无条件登录直领位掩码（bit 0..6 对应第 1..7 天，兼容旧档默认 0）。</summary>
+        public int LoginGiftBits;
         /// <summary>Phase-1 发行口令码已兑换记录与每日社交分享奖励状态（跨天清零）。</summary>
         public List<string> RedeemedCodes = new List<string>();
         public int ShareRewardDay, ShareBragRewarded, ShareReviveRewarded;
@@ -395,9 +397,27 @@ namespace Liangshan.Sim
         /// <summary>当日观看满 2 次倍速广告即封顶升级「今日全天 2.0x 畅玩」，次日 0 点重置。</summary>
         public const int SpeedAdDailyCap = 2;
 
-        /// <summary>判断某关卡是否处于第 1 关首局免费试玩 1.5x 阶段（仅尚未通关第 1 关时生效）。</summary>
+        /// <summary>判断某关卡是否处于第 1 关首局免费试玩 1.5x 阶段（保留兼容口径）。</summary>
         public static bool IsStage1FreeSpeedTrial(SaveData s, LevelDef stage)
             => s != null && stage != null && stage.Mode == StageMode.Main && stage.No == 1 && s.Cleared == 0;
+
+        /// <summary>单次连续前台会话上限（1 小时），彻底消除微信切后台跨夜挂机造成的 39.5 小时异常会话时长污染。</summary>
+        public const float MaxForegroundSessionSec = 3600f;
+
+        /// <summary>计算单次前台活跃会话毫秒数并钳制在 [0, MaxForegroundSessionSec]。</summary>
+        public static long ClampForegroundSessionMs(float elapsedSec)
+        {
+            if (float.IsNaN(elapsedSec) || float.IsInfinity(elapsedSec) || elapsedSec <= 0f) return 0L;
+            float clamped = elapsedSec > MaxForegroundSessionSec ? MaxForegroundSessionSec : elapsedSec;
+            return (long)Math.Round(clamped * 1000.0);
+        }
+
+        /// <summary>v1.0.12 P0-2：教学结束后全关卡永久免费开放 1.5× 畅玩（消除 L2 打回 1.0× 导致的次留暴跌）。</summary>
+        public static bool HasFree15Speed(SaveData s) => s != null && (s.TutorialDone != 0 || s.Cleared >= 1);
+
+        /// <summary>v1.0.12 P0-2：2.0× 极速广告特权从第 3 关（或日常/押镖）起温和开放，L1-L2 零广告阻力护航上头。</summary>
+        public static bool IsSpeed2AdAvailable(LevelDef stage)
+            => stage == null || stage.Mode != StageMode.Main || stage.No >= 3;
 
         /// <summary>当前是否已升级今日全天极速特权。</summary>
         public static bool IsSpeedFullDay(SaveData s, int today)

@@ -1,7 +1,13 @@
+#if (UNITY_MINIGAME || WEIXINMINIGAME || UNITY_WEIXINMINIGAME || TUANJIE_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN) && !UNITY_EDITOR
+#define LIANGSHAN_WX_AUDIO
+#endif
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Networking;
+#if LIANGSHAN_WX_AUDIO
+using WeChatWASM;
+#endif
 
 namespace Liangshan
 {
@@ -45,6 +51,7 @@ namespace Liangshan
         int _nextUi, _nextPrio, _nextCombat;
         float _density, _duck, _bgmDuck;
         bool _adMuted;
+        bool _sysInterrupted;
 
         public static bool On = true;
         public static bool Music = true;
@@ -54,8 +61,56 @@ namespace Liangshan
         {
             if (_i == null) return;
             _i._adMuted = muted;
-            AudioListener.pause = muted;
-            if (muted && _i._bgm != null) _i._bgm.volume = 0f;
+            _i.ApplyMuteState();
+        }
+
+        void ApplyMuteState()
+        {
+            bool mute = _adMuted || _sysInterrupted;
+            AudioListener.pause = mute;
+            if (mute)
+            {
+                if (_bgm != null) _bgm.volume = 0f;
+            }
+            else if (_bgmOn && _bgm != null && _bgm.clip != null && Music)
+            {
+                // 微信 iOS 来电/切后台中断结束后仅单次尝试续播 BGM（严禁每帧轮询 isPlaying），并隔离 FMOD 句柄异常
+                try
+                {
+                    _bgm.UnPause();
+                    if (!_bgm.isPlaying) _bgm.Play();
+                }
+                catch (System.Exception) { }
+            }
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            _sysInterrupted = paused;
+            ApplyMuteState();
+        }
+
+        void HookWxAudioLifecycle()
+        {
+#if LIANGSHAN_WX_AUDIO
+            try
+            {
+                WX.OnAudioInterruptionBegin(_ =>
+                {
+                    _sysInterrupted = true;
+                    ApplyMuteState();
+                });
+                WX.OnAudioInterruptionEnd(_ =>
+                {
+                    _sysInterrupted = false;
+                    ApplyMuteState();
+                });
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning("[Sfx] WX audio interruption hook skipped: " + e.Message);
+            }
+#endif
         }
 
         public static void Init(GameObject host)
@@ -86,6 +141,7 @@ namespace Liangshan
             _bgm.loop = true;
             _bgm.spatialBlend = 0f;
             _bgm.volume = 0f;
+            HookWxAudioLifecycle();
 
             // 温润兜底合成音（仅在 Resources 缺失时兜底）
             _clips[Snd.Tap] = Synth(0.065f, t => Tone(t, 780f, 0.055f) * 0.55f + Tone(t, 1560f, 0.03f) * 0.22f);
@@ -391,7 +447,7 @@ namespace Liangshan
 
         void Update()
         {
-            if (_adMuted) return;
+            if (_adMuted || _sysInterrupted) return;
             float dt = Time.unscaledDeltaTime;
             if (_density > 0f) _density = Mathf.Max(0f, _density - dt * 22f);
             if (_duck > 0f) _duck = Mathf.Max(0f, _duck - dt);

@@ -262,8 +262,8 @@ namespace Liangshan.Sim
         /// <summary>是否展示次要社交/排行入口（游戏圈/排行榜）：通第 2 关后出现，首日早期零干扰。</summary>
         public static bool GuideShowSocialSides(SaveData s) => s.Cleared >= 2;
 
-        /// <summary>是否展示巡山扫荡入口：完成核心变强闭环后或通第 2 关后。</summary>
-        public static bool GuideShowPatrol(SaveData s) => s.Cleared >= 2 || (s.Cleared >= 1 && s.GuideStage >= GuideLoopDone);
+        /// <summary>v1.0.12 P0-3：首关通关即亮出离线巡山挂机入口，让新玩家第一时间看见持续产出的挂机宝箱。</summary>
+        public static bool GuideShowPatrol(SaveData s) => s.Cleared >= 1;
 
         /// <summary>是否需要首登直入第 1 关导演战斗。</summary>
         public static bool ShouldAutoStartFirstBattle(SaveData s) =>

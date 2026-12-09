@@ -55,7 +55,8 @@ namespace Liangshan
         float _guideAnimT;
         int _guideStep = -1;
         int _guideRecShown = -1;
-        bool _guideStep3Logged;
+        bool _guideStep1Logged, _guideStep2Logged, _guideStep3Logged, _g3HintUpgraded;
+        float _g3WaitSec;
         RectTransform _speedRoot;
         GameObject _speedAdMark;
         bool _hadSpeedBoost;
@@ -556,7 +557,7 @@ namespace Liangshan
             });
         }
 
-        /// <summary>仅第 1 关教学期锁 1×；教学结束第 1 关免费试玩 1.5×；第 2 关起回 1×，看广告解锁 15 分钟 2.0×（当日看 2 次升全天，可自由切 1×/1.5×/2×）。</summary>
+        /// <summary>v1.0.12 P0-2：仅第 1 关教学期锁 1×；教学结束后全关卡永久免费 1.5×，第 3 关起可看广告升 2.0× 极速（15 分钟/2次全天）。</summary>
         bool SpeedLocked() => _v.Auto == null && _v.Tutorial;
 
         void ToggleSpeed()
@@ -565,43 +566,34 @@ namespace Liangshan
             {
                 _v.Speed = 1f;
                 Sfx.Play(Snd.Deny);
-                Ui.Toast("完成当前新手引导后即可加速", 200);
+                Ui.Toast("完成当前新手引导后自动开启 1.5 倍速", 200);
                 return;
             }
             var s = Profile.S;
-            bool freeTrial = Meta.IsStage1FreeSpeedTrial(s, B.Stage);
+            bool canAd2x = Meta.IsSpeed2AdAvailable(B.Stage);
             bool boosted = Meta.HasSpeedBoost(s, Profile.Today, Profile.Now) || _v.Auto != null;
 
-            // 1) 首关免费试玩阶段：1× ↔ 1.5× 自由切换，零广告护航首通
-            if (freeTrial && !boosted)
-            {
-                bool fromSpeedGuide = _speedGuide != null;
-                if (_v.Speed < 1.2f)
-                {
-                    _v.Speed = 1.5f;
-                    if (fromSpeedGuide)
-                    {
-                        ClearSpeedGuide();
-                        Analytics.GuideStep("battle_g6_speed15_toggled", Profile.S.GuideStage);
-                        Ui.Toast("首关免费 1.5 倍速已开启！畅快清场", 220);
-                    }
-                }
-                else
-                {
-                    _v.Speed = 1f;
-                }
-                return;
-            }
-
-            // 2) 第 2 关起未激活极速特权：弹出「极速战斗特权」确认卡，看 1 次视频即升 2.0×（15 分钟），当日第 2 次升今日全天
+            // 1) 未激活 2.0× 特权时：全关卡永久免费 1.0× ↔ 1.5×；第 3 关起在 1.5× 态再点弹出 2.0× 极速特权确认卡
             if (!boosted)
             {
                 if (_speedGuide != null) ClearSpeedGuide();
+                if (_v.Speed < 1.2f)
+                {
+                    _v.Speed = 1.5f;
+                    PlayerPrefs.SetInt("battle_spd_free", 1);
+                    return;
+                }
+                if (!canAd2x)
+                {
+                    _v.Speed = 1f;
+                    PlayerPrefs.SetInt("battle_spd_free", 0);
+                    return;
+                }
                 OpenSpeedUnlockModal();
                 return;
             }
 
-            // 3) 极速特权生效期：自由循环切换 1.0× → 1.5× → 2.0× → 1.0×，兼顾手速偏好并记住选择
+            // 2) 2.0× 极速特权生效期：自由循环切换 1.0× → 1.5× → 2.0× → 1.0×，兼顾手速偏好并记住选择
             if (_v.Speed < 1.2f)
             {
                 _v.Speed = 1.5f;
@@ -688,6 +680,7 @@ namespace Liangshan
             {
                 FakeAd("speed2", () =>
                 {
+                    if (this == null || _v == null || B == null || !_root) return;
                     bool fullDay = Meta.GrantSpeedBoostAd(Profile.S, Profile.Today, Profile.Now);
                     Profile.Save();
                     _hadSpeedBoost = true;
@@ -702,10 +695,14 @@ namespace Liangshan
             }, 39, "ic_ad", Pal.Hex("542F06"));
             Tween.Pop(cta, 0.24f, 0.08f);
 
-            // 4. 下方克制次级退路（体面清晰、不与主按钮平级争焦）
-            var cancelLbl = Ui.Label(card, "暂不需要，保持 1×", 25, Pal.Hex("7E8C9A"), new Vector2(0, -234), new Vector2(340, 48), TextAnchor.MiddleCenter);
+            // 4. 下方克制次级退路（保持永久免费的 1.5×，绝不逼回 1×！）
+            var cancelLbl = Ui.Label(card, "暂不需要，保持免费 1.5×", 25, Pal.Hex("7E8C9A"), new Vector2(0, -234), new Vector2(360, 48), TextAnchor.MiddleCenter);
             cancelLbl.raycastTarget = true;
-            Ui.Tap(cancelLbl, () => CloseModal(), null, false);
+            Ui.Tap(cancelLbl, () =>
+            {
+                if (_v != null && _v.Speed < 1.4f) _v.Speed = 1.5f;
+                CloseModal();
+            }, null, false);
 
             Tween.Pop(card, 0.24f);
         }
@@ -722,17 +719,18 @@ namespace Liangshan
             _timer.text = $"{sec / 60}:{sec % 60:00}";
             var sv = Profile.S;
             bool spdLocked = SpeedLocked();
-            bool freeTrial = Meta.IsStage1FreeSpeedTrial(sv, B.Stage);
+            bool canAd2x = Meta.IsSpeed2AdAvailable(B.Stage);
             int remSec = Meta.SpeedBoostRemainSec(sv, Profile.Today, Profile.Now);
             bool boosted = remSec > 0 || _v.Auto != null;
             if (spdLocked && _v.Speed > 1.01f) _v.Speed = 1f;
-            else if (!spdLocked && !freeTrial && !boosted && _v.Speed > 1.01f)
+            else if (!spdLocked && !boosted && _v.Speed > 1.75f)
             {
-                _v.Speed = 1f;
+                // 15 分钟 2× 到期温和回落到永久免费的 1.5×，不再强行打回 1.0×！
+                _v.Speed = 1.5f;
                 if (_hadSpeedBoost)
                 {
                     _hadSpeedBoost = false;
-                    Ui.Toast("15 分钟极速已到期，点左侧 ×1 再看 1 次升级今日全天！", 220);
+                    Ui.Toast("15 分钟 2× 极速已到期，已切回免费 1.5×，再看 1 次升级全天 2×！", 220);
                 }
             }
             else if (boosted) _hadSpeedBoost = true;
@@ -742,19 +740,19 @@ namespace Liangshan
             _speedText.text = fast2 ? "×2" : fast ? "×1.5" : "×1";
             _speedHex.color = fast2 ? Pal.Hex("C84828") : fast ? Pal.Hex("D88424") : Pal.Hex("162638").A(0.86f);
             if (_speedAdMark != null)
-                _speedAdMark.SetActive(!spdLocked && !freeTrial && !boosted);
+                _speedAdMark.SetActive(!spdLocked && canAd2x && !boosted);
             if (_speedSub != null)
             {
                 if (spdLocked) _speedSub.text = "";
-                else if (freeTrial && !boosted) { _speedSub.text = "试玩"; _speedSub.color = Pal.Hex("98FFB4"); }
                 else if (boosted)
                 {
                     if (remSec == int.MaxValue || _v.Auto != null) { _speedSub.text = "全天"; _speedSub.color = Pal.Hex("98FFB4"); }
                     else { _speedSub.text = $"{remSec / 60}:{remSec % 60:00}"; _speedSub.color = Pal.Hex("FFE47A"); }
                 }
+                else if (!canAd2x) { _speedSub.text = "免费"; _speedSub.color = Pal.Hex("98FFB4"); }
                 else
                 {
-                    _speedSub.text = sv.AdSpeedDayCount >= 1 ? "升全天" : "2×加速";
+                    _speedSub.text = sv.AdSpeedDayCount >= 1 ? "升全天" : "升2×";
                     _speedSub.color = Pal.Hex("FFE47A");
                 }
             }
@@ -2158,6 +2156,7 @@ namespace Liangshan
             }
             Tween.Run(_root, 0.4f, k => { }, () =>
             {
+                if (!_root || _v == null || B == null) return;
                 CloseModal();
                 B.Pick(i);
                 Ui.Toast((p.Ult ? "解锁大招：" : p.Finisher ? "觉醒奥义：" : p.Star ? "满星技能：" : "获得：") + p.Name, -200);
@@ -2338,6 +2337,7 @@ namespace Liangshan
             // 打开宝箱即自动转动滚轮，利落不拖沓
             Tween.Run(machine, 0.16f, k => { }, () =>
             {
+                if (!machine || !_root || B == null) return;
                 r = B.SpinReels();
                 SpinAnim(icons, peekTops, peekBots, windows, r, showAfterSpin);
             });
@@ -2424,7 +2424,7 @@ namespace Liangshan
                 if (doTick) tick = 0.055f;
                 for (int i = 0; i < cnt; i++)
                 {
-                    if (stopped[i]) continue;
+                    if (stopped[i] || !icons[i] || !peekTops[i] || !peekBots[i]) continue;
                     float stopAt = 0.68f + i * 0.24f;
                     if (t >= stopAt)
                     {
@@ -2981,9 +2981,17 @@ namespace Liangshan
             return "首领来之前多攒合成\n狂暴波前记得加固寨墙";
         }
 
-        // ---------------- 模拟广告 ----------------
+        // ---------------- 激励视频统一防呆入口 ----------------
 
-        void FakeAd(string scene, Action done) => Ads.Show(scene, done);
+        void FakeAd(string scene, Action done)
+        {
+            var host = _root;
+            Ads.Show(scene, () =>
+            {
+                if (!host || _v == null || B == null) return;
+                done?.Invoke();
+            });
+        }
 
         // ---------------- 导演级局内新手引导（6 步心流 + 慢动作保护 + 双格发光箭轨） ----------------
 
@@ -3073,21 +3081,41 @@ namespace Liangshan
                     else if (_guide == null && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot())
                     {
                         ShowGuide();
-                        Analytics.GuideStep("battle_g2_summon2", Profile.S.GuideStage);
+                        if (!_guideStep1Logged)
+                        {
+                            _guideStep1Logged = true;
+                            Analytics.GuideStep("battle_g2_summon2", Profile.S.GuideStage);
+                        }
                     }
                     else if (_guide != null && (B.SpendableCoins < B.SummonCost || !B.HasEmptySlot())) ClearBattleGuide();
                     break;
                 case 2:
-                    // G3：场上有一对相同 1 星好汉时，慢动作 + 双格发光箭轨引导拖拽合成
+                    // G3：场上有一对相同 1 星好汉时，双格发光箭轨引导拖拽合成（停留 ≥4s 补充「依次点击两位同名好汉」无障碍提示）
                     if (_v.MergesDone > 0) NextGuide();
                     else if (_v.FindMergePair(out _, out _))
                     {
                         if (_guide == null)
                         {
+                            _g3WaitSec = 0f;
+                            _g3HintUpgraded = false;
                             ShowGuide();
-                            Analytics.GuideStep("battle_g3_merge", Profile.S.GuideStage);
+                            if (!_guideStep2Logged)
+                            {
+                                _guideStep2Logged = true;
+                                Analytics.GuideStep("battle_g3_merge", Profile.S.GuideStage);
+                            }
                         }
-                        else MoveMergeGhost();
+                        else
+                        {
+                            MoveMergeGhost();
+                            _g3WaitSec += Time.unscaledDeltaTime;
+                            if (!_g3HintUpgraded && _g3WaitSec >= 4.0f)
+                            {
+                                _g3HintUpgraded = true;
+                                var msgT = _guide.Find("guideCard/msg")?.GetComponent<Text>();
+                                if (msgT) msgT.text = "拖到同名好汉上，或<color=#C94028>依次点击两位相同好汉</color>即可升星！";
+                            }
+                        }
                     }
                     else
                     {
@@ -3236,24 +3264,40 @@ namespace Liangshan
                 if (Profile.S.GuideStage < Meta.GuideBattleDone) Profile.S.GuideStage = Meta.GuideBattleDone;
                 Profile.Save();
                 Analytics.GuideStep("battle_guide_done", Profile.S.GuideStage);
-                // 教学收尾后等倍速按钮弹入完成（0.32s），再以非阻挡聚光引导指明左侧「×1」倍速按钮（默认 1.0x，点一下切 1.5x）
+                // v1.0.12 P0-1/P0-2：教学结束自动开启永久免费 1.5× 倍速，丝滑衔接爽快割草，零打断零降速！
                 _coachCd = 5.5f;
                 _coachIdleT = 0f;
-                if (_v.Auto == null && _v.Speed < 1.15f && Meta.IsStage1FreeSpeedTrial(Profile.S, B.Stage) && _speedRoot != null && !_speedGuideShown)
+                if (_v.Auto == null && _v.Speed < 1.2f)
                 {
-                    Tween.Run(_root, 0.32f, _ => { }, () =>
-                    {
-                        if (_root && _v != null && B != null && B.Phase == Phase.Running && !Blocking
-                            && _v.Speed < 1.15f && _speedRoot != null && !_speedGuideShown)
-                            ShowSpeedGuide();
-                    });
+                    _v.Speed = 1.5f;
+                    PlayerPrefs.SetInt("battle_spd_free", 1);
+                    Analytics.GuideStep("battle_g6_speed15_toggled", Profile.S.GuideStage);
+                    Ui.Toast("教学完成！已自动开启免费 1.5 倍速，畅快清场！", 230);
                 }
                 else
-                    Ui.Toast("引导完成！点左侧 ×1 可随时加速战斗", 220);
+                    Ui.Toast("引导完成！左侧按钮可随时切换倍速", 220);
                 return;
             }
-            if (_guideStep == 1 && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot()) ShowGuide();
-            else if (_guideStep == 2 && _v.FindMergePair(out _, out _)) ShowGuide();
+            if (_guideStep == 1 && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot())
+            {
+                ShowGuide();
+                if (!_guideStep1Logged)
+                {
+                    _guideStep1Logged = true;
+                    Analytics.GuideStep("battle_g2_summon2", Profile.S.GuideStage);
+                }
+            }
+            else if (_guideStep == 2 && _v.FindMergePair(out _, out _))
+            {
+                _g3WaitSec = 0f;
+                _g3HintUpgraded = false;
+                ShowGuide();
+                if (!_guideStep2Logged)
+                {
+                    _guideStep2Logged = true;
+                    Analytics.GuideStep("battle_g3_merge", Profile.S.GuideStage);
+                }
+            }
             else if (_guideStep == 3 && !SummonedEnough() && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot())
             {
                 ShowGuide();
@@ -3316,7 +3360,7 @@ namespace Liangshan
                 _guideAnimT = 0f;
                 var holeRect = new Rect(center.x - 122f, center.y - 122f, 244f, 244f);
                 _guideSpotRig = GuideVisuals.CreateSpotlight(
-                    _guide, holeRect, 122f, _guideStep == 3 ? 0.36f : 0.60f, false, true);
+                    _guide, holeRect, 122f, _guideStep == 3 ? 0.24f : 0.30f, false, true);
                 Hand(prop + new Vector2(8, -6), false);
                 string badge = _guideStep == 0 ? "战场指引 · 1/5"
                     : _guideStep == 1 ? "战场指引 · 2/5"
@@ -3438,15 +3482,15 @@ namespace Liangshan
         }
 
         /// <summary>
-        /// v1.0.8 第 2~3 关开场温和提醒 ×2.0 极速特权：
-        /// 零暗幕、零阻挡、每日最多提醒 1 次、8 秒自动淡出；把已验证 100% 完播率的极速入口优雅亮给刚从 L1 试玩切回 1× 的玩家。
+        /// v1.0.12 P0-2 第 3~4 关开场温和提醒 ×2.0 极速特权（L1-L2 保持永久免费 1.5× 零广告阻力）：
+        /// 零暗幕、零阻挡、每日最多提醒 1 次、8 秒自动淡出。
         /// </summary>
         void MaybeShowSpeedAdCoach()
         {
             if (_speedAdCoachShown || _speedGuide != null || _v == null || B == null) return;
             if (_v.Tutorial || _v.Auto != null || Blocking || InfoOpen || B.Phase != Phase.Running) return;
-            if (B.Stage.Mode != StageMode.Main || B.Stage.No < 2 || B.Stage.No > 3) return;
-            if (B.Time < 5.5f || _v.Speed > 1.15f) return;
+            if (B.Stage.Mode != StageMode.Main || B.Stage.No < 3 || B.Stage.No > 4) return;
+            if (B.Time < 5.5f || _v.Speed > 1.75f) return;
             if (Meta.HasSpeedBoost(Profile.S, Profile.Today, Profile.Now)) return;
             if (PlayerPrefs.GetInt("speed2_coach_day", 0) == Profile.Today) { _speedAdCoachShown = true; return; }
 
@@ -3530,7 +3574,7 @@ namespace Liangshan
         void UpdateSpeedGuide(float dt)
         {
             if (_speedGuide == null) return;
-            if (Blocking || B.Phase != Phase.Running || _v.Speed > 1.15f)
+            if (Blocking || B.Phase != Phase.Running || _v.Speed > 1.75f)
             {
                 ClearSpeedGuide();
                 return;

@@ -17,12 +17,17 @@ namespace Liangshan
     public static class Analytics
     {
         const string GameKey = "biehuang";
+        /// <summary>单次连续前台会话上限（1 小时），彻底消除微信切后台跨夜挂机造成的 39.5 小时异常会话时长污染。</summary>
+        public const float MaxForegroundSessionSec = 3600f;
 
         static bool _ready;
         static bool _sessionStarted;
         static bool _bootTracked;
         static bool _attributionTracked;
         static float _bootRealtime = -1f;
+        static float _fgStartAt = -1f;
+        static float _pausedAt = -1f;
+        static float _lastShowAt = -10f;
         static string _userId = "";
         static int _levelId;
         static string _levelName = "";
@@ -70,6 +75,8 @@ namespace Liangshan
                 return;
             }
             _sessionStarted = true;
+            _fgStartAt = Time.realtimeSinceStartup;
+            _pausedAt = -1f;
             PublishSdk.Analytics.TrackSessionStart("main_boot", string.IsNullOrEmpty(_userId) ? "anon" : "ok");
             Flush();
         }
@@ -222,16 +229,35 @@ namespace Liangshan
             PublishSdk.Analytics.TrackAppError(msg, "caught_guard", e.StackTrace ?? "");
         }
 
+        /// <summary>计算单次前台活跃会话毫秒数并钳制在 [0, MaxForegroundSessionSec]，彻底杜绝后台睡眠跨夜计时污染。</summary>
+        public static long ComputeSafeSessionMs(float elapsedSec) => Liangshan.Sim.Meta.ClampForegroundSessionMs(elapsedSec);
+
         public static void OnHide(string reason)
         {
             if (Silent || !_ready || !_sessionStarted) return;
-            if (Time.realtimeSinceStartup - _lastEndAt < 1f)
+            float now = Time.realtimeSinceStartup;
+            if (now - _lastEndAt < 1f)
             {
                 Flush();
                 return;
             }
-            _lastEndAt = Time.realtimeSinceStartup;
-            PublishSdk.Analytics.TrackSessionEnd(string.IsNullOrEmpty(reason) ? "app-hide" : reason);
+            _lastEndAt = now;
+            if (_pausedAt < 0f) _pausedAt = now;
+            long fgMs = ComputeSafeSessionMs(_fgStartAt >= 0f ? now - _fgStartAt : 0f);
+            PublishSdk.Analytics.TrackSessionEnd(string.IsNullOrEmpty(reason) ? "app-hide" : reason, fgMs);
+        }
+
+        /// <summary>从微信后台/锁屏切回前台时必须重置前台计时起点并上报 app_show，防止下次 hide 累算整段后台挂机时长。</summary>
+        public static void OnShow()
+        {
+            if (Silent || !_ready || !_sessionStarted) return;
+            float now = Time.realtimeSinceStartup;
+            if (now - _lastShowAt < 0.8f) return;
+            _lastShowAt = now;
+            long bgMs = _pausedAt >= 0f ? (long)Mathf.Max(0f, Mathf.Round((now - _pausedAt) * 1000f)) : 0L;
+            _pausedAt = -1f;
+            _fgStartAt = now;
+            PublishSdk.Analytics.TrackAppShow(bgMs);
         }
 
         public static void Flush()
@@ -320,6 +346,7 @@ namespace Liangshan
             void OnApplicationPause(bool paused)
             {
                 if (paused) OnHide("app-hide");
+                else OnShow();
             }
 
             void OnApplicationQuit()

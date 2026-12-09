@@ -398,13 +398,75 @@ namespace Liangshan
                 }
 
             const float gStep = 146f;
-            var content = ScrollList(p, 748f, bodyTop, bodyBot, dayGoals.Count * gStep + 14f, 84f, true);
+            const float loginCardH = 148f;
+            var content = ScrollList(p, 748f, bodyTop, bodyBot, loginCardH + dayGoals.Count * gStep + 18f, 84f, true);
+
             bool boundGoalClaim = false;
+            // 顶部：当日「无条件登录直领」迎新豪礼横条（零肝门槛，直接拉高次留与 7 留！）
+            {
+                bool lgTaken = Meta.LoginGiftTaken(S, day);
+                bool lgCan = Meta.CanClaimLoginGift(S, day, today);
+                var lgRow = TopChild(content, "loginGift_" + day, -76f, new Vector2(734f, 136f));
+                Ui.Skin(lgRow, lgCan ? "gacha_dock_gold" : "row", new Vector2(734f, 136f), Vector2.zero, lgCan ? 0.68f : 1f, null, "lgBg").raycastTarget = false;
+
+                var lgItems = Meta.LoginGiftRewards(day);
+                for (int k = 0; k < lgItems.Length && k < 2; k++)
+                    ItemTile(lgRow, lgItems[k], new Vector2(-304f + k * 96f, 0f), 84f, false, layer);
+
+                float txtX = lgItems.Length > 1 ? 26f : -20f;
+                float txtW = lgItems.Length > 1 ? 304f : 386f;
+                if (lgCan)
+                {
+                    Fit(Ui.Outlined(lgRow, Meta.LoginGiftTitle(day), 25, Pal.Hex("FFE99C"),
+                        new Vector2(txtX, 24f), new Vector2(txtW, 38f), Pal.Hex("241206"), 1.8f, TextAnchor.MiddleLeft), 19);
+                    var subLg = Ui.Label(lgRow, day == 1 ? "通关第 1 关即可领 · 立刻十连" : "无条件登录直领 · 即刻入伙",
+                        20, Pal.Hex("D2E6F6"), new Vector2(txtX, -22f), new Vector2(txtW, 32f), TextAnchor.MiddleLeft, Fonts.Heavy);
+                    subLg.raycastTarget = false;
+                    Fit(subLg, 16);
+                }
+                else
+                {
+                    Fit(Ui.Label(lgRow, Meta.LoginGiftTitle(day), 25, WarmTitle,
+                        new Vector2(txtX, 24f), new Vector2(txtW, 38f), TextAnchor.MiddleLeft, Fonts.Heavy), 19);
+                    string lgSub = lgTaken ? "今日迎新登录礼已入账"
+                        : !dayOpen ? $"第 {day} 天登录无条件直接领取"
+                        : "通关第 1 关后即可一键领取";
+                    var subLg = Ui.Label(lgRow, lgSub, 20, WarmSub, new Vector2(txtX, -22f), new Vector2(txtW, 32f), TextAnchor.MiddleLeft, Fonts.Heavy);
+                    subLg.raycastTarget = false;
+                    Fit(subLg, 16);
+                }
+
+                int capturedDay = day;
+                if (lgCan)
+                {
+                    var lgBtn = Ui.Btn(lgRow, "立即领取", new Vector2(158f, 66f), new Vector2(268f, 0f), Claim, () =>
+                    {
+                        var got = Meta.ClaimLoginGift(S, capturedDay, today, out var unlock);
+                        if (got == null) return;
+                        if (!Meta.HasGuideFlag(S, Meta.GF_DailyUnlock) && S.Cleared >= 2) GuideCtrl.NotifySoftAction(Meta.GF_DailyUnlock);
+                        Save();
+                        Seven(layer, capturedDay);
+                        if (got.Length > 0 || unlock.HasValue)
+                            ShowRewards(layer, Meta.LoginGiftTitle(capturedDay), new List<Item>(got), unlock);
+                    }, 26, null, Pal.Hex("542F06"));
+                    Dot(lgBtn, new Vector2(70f, 26f));
+                    GuideAnchor.Bind(lgBtn, "quest_claim_btn");
+                    boundGoalClaim = true;
+                }
+                else
+                {
+                    var stLbl = Ui.Box(lgRow, new Vector2(146f, 54f), new Vector2(268f, 0f),
+                        (lgTaken ? Pal.Hex("607284") : Pal.Hex("4D5E70")).A(0.88f), Art.Pill);
+                    stLbl.raycastTarget = false;
+                    Ui.Outlined(stLbl.transform, lgTaken ? "已领取" : !dayOpen ? $"第{day}天领" : "待通1关",
+                        22, Color.white, Vector2.zero, new Vector2(138f, 44f), Pal.Ink, 1.5f);
+                }
+            }
             for (int rIdx = 0; rIdx < dayGoals.Count; rIdx++)
             {
                 int i = dayGoals[rIdx];
                 var g = Meta.Goals[i];
-                var r = TopChild(content, "goal" + i, -74f - rIdx * gStep, new Vector2(734, 134));
+                var r = TopChild(content, "goal" + i, -loginCardH - 74f - rIdx * gStep, new Vector2(734, 134));
                 int idx = i;
                 var st = !dayOpen ? RowState.Locked : Meta.GoalTaken(S, i) ? RowState.Taken : Meta.GoalDone(S, i) ? RowState.Claim : RowState.Go;
                 string anchor = (st == RowState.Claim && !boundGoalClaim) ? "quest_claim_btn" : null;
@@ -736,52 +798,155 @@ namespace Liangshan
             Fit(Ui.Label(r, sub, 22, WarmSub, new Vector2(textLeft + textW * 0.5f, -20f), new Vector2(textW, 34f), TextAnchor.MiddleLeft, Fonts.Heavy), 18);
         }
 
-        // ---------------- 明日登录大奖预告卡（V9-3，首日通第3关回城轻弹一次） ----------------
+        // ---------------- 七日迎新直领弹框（v1.0.12 P0-3：首日通 L2 领免费十连 / 次日回流直领武松！） ----------------
+
+        public static void LoginWelcome(Transform layer, int qaForceDay = 0)
+        {
+            int today = Profile.Today;
+            int claimDay = qaForceDay > 0 ? qaForceDay : Meta.NextClaimableLoginGiftDay(S, today);
+            if (claimDay <= 0) return;
+
+            bool isDay1TenPull = claimDay == 1;
+            var rewards = Meta.LoginGiftRewards(claimDay);
+            var m = Modal(layer, "login_welcome", isDay1TenPull ? "首日十连礼" : $"第{claimDay}天迎新礼",
+                new Vector2(780f, 760f), out var p, Pal.Gold, 12f);
+
+            // 1. 顶部宋风鎏金深蓝展示台
+            var stage = Ui.Rect(p, "welcomeStage");
+            stage.sizeDelta = new Vector2(696f, 224f);
+            stage.anchoredPosition = new Vector2(0f, 188f);
+            Ui.Skin(stage, "gacha_dock_gold", new Vector2(696f, 224f), Vector2.zero, 0.82f, null, "stageBg").raycastTarget = false;
+
+            var halo = Ui.Icon(stage, "ui/fx_halo_ring", 198f, new Vector2(-216f, 0f), "halo");
+            halo.color = Pal.Gold.A(0.52f);
+            halo.raycastTarget = false;
+
+            HeroId? featuredHero = null;
+            foreach (var it in rewards) if (it.Cur == Cur.Shard) { featuredHero = it.Hero; break; }
+            if (featuredHero.HasValue)
+            {
+                var hd = Defs.Hero(featuredHero.Value);
+                var frames = Art.Frames(hd.Art);
+                var hImg = Ui.Icon(stage, hd.Art, 168f, new Vector2(-216f, -4f), "heroIcon");
+                if (frames != null && frames.Length > 0) hImg.sprite = frames[0];
+                hImg.raycastTarget = false;
+            }
+            else
+            {
+                var drum = Ui.Icon(stage, isDay1TenPull ? "ic_token" : "ic_chest_gold", 142f, new Vector2(-216f, 2f), "giftIcon");
+                drum.raycastTarget = false;
+            }
+
+            Ui.Outlined(stage, isDay1TenPull ? "恭喜破敌 · 赠免费十连" : $"欢迎归来 · 第 {claimDay} 天直领",
+                36, Pal.Hex("FFE99C"), new Vector2(96f, 56f), new Vector2(446f, 48f), Pal.Hex("241206"), 2.2f, TextAnchor.MiddleLeft);
+            var subWel = Ui.Label(stage, isDay1TenPull
+                    ? "立领 10 枚招募令 · 五幕十连必出史诗"
+                    : "无条件登录即领 · 七日再领传说关胜",
+                21, Pal.Hex("D2E2F2"), new Vector2(96f, 4f), new Vector2(446f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            subWel.raycastTarget = false;
+            Fit(subWel, 17);
+
+            var cap = Ui.Skin(stage, "h_capsule", new Vector2(436f, 44f), new Vector2(90f, -52f), -1f, null, "tipCap");
+            cap.raycastTarget = false;
+            string capTxt = claimDay < Meta.LoginGiftDays
+                ? $"次日第 {claimDay + 1} 天预告：{Meta.LoginGiftTitle(claimDay + 1)}"
+                : "七日终极大奖已就位 · 关胜即刻入伙！";
+            Fit(Ui.Outlined(cap.transform, capTxt, 20, Pal.Hex("98FFB4"),
+                new Vector2(0f, 1f), new Vector2(418f, 36f), Pal.Hex("121E2C"), 1.5f), 16);
+
+            // 2. 分割线 + 实发奖励陈列
+            var div = Ui.Box(p, new Vector2(620f, 22f), new Vector2(0f, 44f), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
+            div.raycastTarget = false;
+
+            Ui.Label(p, Meta.LoginGiftTitle(claimDay), 26, Pal.Hex("8A4E16"),
+                new Vector2(0f, 8f), new Vector2(560f, 36f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            ItemRow(p, new List<Item>(rewards), new Vector2(0f, -92f), 120f, true);
+
+            // 3. 金色主行动钮
+            string ctaText = isDay1TenPull ? "领 10 令 · 立刻去十连" : "立即免费领取";
+            var cta = Ui.Btn(p, ctaText, new Vector2(520f, 102f), new Vector2(0f, -244f), Pal.Gold, () =>
+            {
+                var got = Meta.ClaimLoginGift(S, claimDay, today, out var unlock);
+                Close(m);
+                if (got == null) return;
+                Save();
+                Sfx.Play(Snd.Reward, 0.92f);
+                if (isDay1TenPull)
+                {
+                    Game.I?.Home?.SetTab(HomeScreen.TabShop);
+                    Ui.Toast("已领 10 招募令！点下方【擂鼓十连】必出史诗好汉！", 260);
+                    return;
+                }
+                if (got.Length > 0 || unlock.HasValue)
+                    ShowRewards(layer, Meta.LoginGiftTitle(claimDay), new List<Item>(got), unlock);
+            }, 38, null, Pal.Hex("542F06"));
+            Dot(cta, new Vector2(242f, 40f));
+            Tween.Pop(cta, 0.24f, 0.08f);
+
+            string botTip = isDay1TenPull
+                ? "明日登录再白拿史诗猛将【武松】+ 5 招募令，记得回来领！"
+                : "完整七日登录礼与积分宝箱均可随时在主城「七日」查看";
+            Ui.Label(p, botTip, 21, WarmSub,
+                new Vector2(0f, -326f), new Vector2(690f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+        }
+
+        // ---------------- 明日登录大奖预告卡（v1.0.12 P0-3：首日通第 2 关回城轻弹一次，直指次日白拿武松 + 5令 + 下拉100元宝） ----------------
 
         public static void TomorrowPreview(Transform layer)
         {
             Meta.MarkTomorrowPreviewShown(S, Profile.Today);
             Save();
 
-            var m = Modal(layer, "tomorrow_preview", "明日豪礼", new Vector2(780f, 740f), out var p, Pal.Gold, 12f);
+            var hd = Defs.Hero(Meta.LoginDay2Hero);
+            var m = Modal(layer, "tomorrow_preview", "明日豪礼", new Vector2(780f, 760f), out var p, Pal.Gold, 12f);
 
-            // 1. 顶部宋风鎏金深蓝展示台（gacha_dock_gold + 光环 + 金宝箱 + 香槟金排版 + h_capsule）
+            // 1. 顶部宋风鎏金深蓝展示台（展示明日无条件直领的史诗猛将【武松】立绘！）
             var stage = Ui.Rect(p, "tomorrowStage");
-            stage.sizeDelta = new Vector2(696f, 218f);
-            stage.anchoredPosition = new Vector2(0f, 180f);
-            Ui.Skin(stage, "gacha_dock_gold", new Vector2(696f, 218f), Vector2.zero, 0.82f, null, "stageBg").raycastTarget = false;
+            stage.sizeDelta = new Vector2(696f, 224f);
+            stage.anchoredPosition = new Vector2(0f, 188f);
+            Ui.Skin(stage, "gacha_dock_gold", new Vector2(696f, 224f), Vector2.zero, 0.82f, null, "stageBg").raycastTarget = false;
 
             var halo = Ui.Icon(stage, "ui/fx_halo_ring", 198f, new Vector2(-216f, 0f), "halo");
-            halo.color = Pal.Gold.A(0.52f);
+            halo.color = Pal.Gold.A(0.54f);
             halo.raycastTarget = false;
-            var chest = Ui.Icon(stage, "ic_chest_gold", 142f, new Vector2(-216f, 2f), "chest");
-            chest.raycastTarget = false;
-            Tween.Run(chest, 999f, t => { if (chest) chest.rectTransform.anchoredPosition = new Vector2(-216f, 2f + 4.5f * Mathf.Sin(t * 999f * 3.4f)); });
+            var frames = Art.Frames(hd.Art);
+            var heroImg = Ui.Icon(stage, hd.Art, 168f, new Vector2(-216f, -4f), "heroArt");
+            if (frames != null && frames.Length > 0) heroImg.sprite = frames[0];
+            heroImg.raycastTarget = false;
+            Tween.Run(heroImg, 999f, t => { if (heroImg) heroImg.rectTransform.anchoredPosition = new Vector2(-216f, -4f + 4.5f * Mathf.Sin(t * 999f * 3.4f)); });
 
-            Ui.Outlined(stage, "明日登录 · 豪礼已备齐", 38, Pal.Hex("FFE99C"),
-                new Vector2(96f, 52f), new Vector2(442f, 52f), Pal.Hex("241206"), 2.2f, TextAnchor.MiddleLeft);
-            Ui.Label(stage, "次日签到 + 福利 + 微信下拉复访齐发", 22, Pal.Hex("D2E2F2"),
-                new Vector2(96f, 2f), new Vector2(442f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy).raycastTarget = false;
+            Ui.Outlined(stage, $"明日登录 · 直领史诗{hd.Name}", 36, Pal.Hex("FFE99C"),
+                new Vector2(96f, 56f), new Vector2(446f, 48f), Pal.Hex("241206"), 2.2f, TextAnchor.MiddleLeft);
+            var subTom = Ui.Label(stage, "免任务白拿猛将 · 附赠 5 令 + 挂机 2.5×", 21, Pal.Hex("D2E2F2"),
+                new Vector2(96f, 4f), new Vector2(446f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            subTom.raycastTarget = false;
+            Fit(subTom, 17);
 
-            var tipCap = Ui.Skin(stage, "h_capsule", new Vector2(426f, 44f), new Vector2(88f, -52f), -1f, null, "tipCap");
+            var tipCap = Ui.Skin(stage, "h_capsule", new Vector2(432f, 44f), new Vector2(90f, -52f), -1f, null, "tipCap");
             tipCap.raycastTarget = false;
             Ui.Outlined(tipCap.transform, "微信下拉进入 · 额外加赠 100 元宝", 21, Pal.Hex("98FFB4"),
-                new Vector2(0f, 1f), new Vector2(408f, 36f), Pal.Hex("121E2C"), 1.5f);
+                new Vector2(0f, 1f), new Vector2(414f, 36f), Pal.Hex("121E2C"), 1.5f);
 
             // 2. 手绘分割线 + 真实次日保底奖励阵列
-            var div = Ui.Box(p, new Vector2(620f, 22f), new Vector2(0f, 40f), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
+            var div = Ui.Box(p, new Vector2(620f, 22f), new Vector2(0f, 44f), Color.white.A(0.88f), Art.Img("ui/codex_divider"), "divider");
             div.raycastTarget = false;
 
-            Ui.Label(p, "明日登录保底可领", 25, Pal.Hex("8A4E16"),
-                new Vector2(0f, 6f), new Vector2(420f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
-            ItemRow(p, new List<Item>(Meta.TomorrowPreviewRewards()), new Vector2(0f, -90f), 116f, true);
+            Ui.Label(p, "明日上线即可无条件领取", 25, Pal.Hex("8A4E16"),
+                new Vector2(0f, 8f), new Vector2(460f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            ItemRow(p, new List<Item>(Meta.TomorrowPreviewRewards()), new Vector2(0f, -90f), 118f, true);
 
-            // 3. 唯一全宽金色行动钮 + 温和收藏提示
-            var cta = Ui.Btn(p, "明日必来领取", new Vector2(520f, 100f), new Vector2(0f, -244f), Pal.Gold, () => Close(m), 38, null, Pal.Hex("542F06"));
+            // 3. 唯一全宽金色行动钮 + 可点直达「添加到我的小程序」复访礼攻略
+            var cta = Ui.Btn(p, "明日必来领武松", new Vector2(520f, 100f), new Vector2(0f, -242f), Pal.Gold, () => Close(m), 38, null, Pal.Hex("542F06"));
             Tween.Pop(cta, 0.24f, 0.08f);
 
-            Ui.Label(p, "点右上角「···」添加到我的小程序，明日一点即领", 21, WarmSub,
-                new Vector2(0f, -322f), new Vector2(680f, 32f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            var revisitLink = Ui.Label(p, "点此查看「添加我的小程序」多领 100 元宝攻略 ›", 22, Pal.Hex("226C9A"),
+                new Vector2(0f, -324f), new Vector2(660f, 42f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            revisitLink.raycastTarget = true;
+            Ui.Tap(revisitLink, () =>
+            {
+                Close(m);
+                RevisitGift(layer);
+            }, null, false);
         }
     }
 }

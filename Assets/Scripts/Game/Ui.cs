@@ -1063,6 +1063,13 @@ namespace Liangshan
             });
         }
 
+        static bool IsAlive(UnityEngine.Object o)
+        {
+            if (o == null) return false;
+            if (o is Component c && (c == null || c.gameObject == null)) return false;
+            return true;
+        }
+
         void Update()
         {
             if (_add.Count > 0) { _jobs.AddRange(_add); _add.Clear(); }
@@ -1070,7 +1077,7 @@ namespace Liangshan
             for (int i = _jobs.Count - 1; i >= 0; i--)
             {
                 var j = _jobs[i];
-                if (j.Owner == null) { _jobs.RemoveAt(i); continue; }
+                if (!IsAlive(j.Owner)) { _jobs.RemoveAt(i); continue; }
                 if (j.Delay > 0) { j.Delay -= dt; continue; }
                 j.T += dt;
                 float k = Mathf.Clamp01(j.T / j.Dur);
@@ -1086,6 +1093,7 @@ namespace Liangshan
                 }
                 if (k < 1f) continue;
                 _jobs.RemoveAt(i);
+                if (!IsAlive(j.Owner)) continue;
                 try { j.Done?.Invoke(); }
                 catch (Exception e) { Analytics.ReportCaughtException("Tween.Done:" + j.OwnerName, e); }
             }

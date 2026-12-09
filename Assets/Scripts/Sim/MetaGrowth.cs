@@ -186,12 +186,13 @@ namespace Liangshan.Sim
             return got.ToArray();
         }
 
-        /// <summary>全部目标和宝箱都领完后收起入口。</summary>
-        public static bool SevenFinished(SaveData s) => s.SevenBox == (1 << SevenBoxNeed.Length) - 1;
+        /// <summary>全部目标、宝箱和七日迎新登录礼都领完后收起入口。</summary>
+        public static bool SevenFinished(SaveData s) =>
+            s.SevenBox == (1 << SevenBoxNeed.Length) - 1 && s.LoginGiftBits == (1 << LoginGiftDays) - 1;
 
         public static int SevenBadge(SaveData s, int today)
         {
-            int n = 0;
+            int n = LoginGiftBadge(s, today);
             for (int i = 0; i < Goals.Length; i++) if (CanGoal(s, i, today)) n++;
             for (int k = 0; k < SevenBoxNeed.Length; k++) if (CanSevenBox(s, k)) n++;
             return n;
@@ -199,9 +200,108 @@ namespace Liangshan.Sim
 
         public static int DayBadge(SaveData s, int day, int today)
         {
-            int n = 0;
+            int n = CanClaimLoginGift(s, day, today) ? 1 : 0;
             for (int i = 0; i < Goals.Length; i++) if (Goals[i].Day == day && CanGoal(s, i, today)) n++;
             return n;
+        }
+
+        // ---------------- 梁山七日迎新签到（v1.0.12 P0-3：无条件登录直领 + 首日免费十连 + 次日直领武松） ----------------
+
+        public const int LoginGiftDays = 7;
+        public const HeroId LoginDay2Hero = HeroId.WuSong;
+        public const HeroId LoginDay7Hero = HeroId.GuanSheng;
+
+        public static string LoginGiftTitle(int day)
+        {
+            switch (day)
+            {
+                case 1: return "首日迎新 · 免费十连招募令";
+                case 2: return "次日登录 · 直领史诗【武松】";
+                case 3: return "三日登录 · 双神兵宝箱";
+                case 4: return "四日登录 · 梁山军饷礼";
+                case 5: return "五日登录 · 招贤纳士礼";
+                case 6: return "六日登录 · 神兵铸造礼";
+                default: return "七日登录 · 传说大将【关胜】";
+            }
+        }
+
+        public static Item[] LoginGiftRewards(int day)
+        {
+            switch (day)
+            {
+                case 1: return new[] { Tk(10) };
+                case 2: return new[] { new Item(Cur.Shard, 30, LoginDay2Hero), Tk(5) };
+                case 3: return new[] { new Item(Cur.GearBox, 2), Tk(5) };
+                case 4: return new[] { Ig(200), Fe(60) };
+                case 5: return new[] { Tk(8), Cp(6000) };
+                case 6: return new[] { new Item(Cur.GearBox, 3), Ig(200) };
+                default: return new[] { new Item(Cur.Shard, 30, LoginDay7Hero), Tk(10) };
+            }
+        }
+
+        public static bool LoginGiftTaken(SaveData s, int day)
+            => s != null && day >= 1 && day <= LoginGiftDays && (s.LoginGiftBits & (1 << (day - 1))) != 0;
+
+        public static bool CanClaimLoginGift(SaveData s, int day, int today)
+        {
+            if (s == null || day < 1 || day > LoginGiftDays) return false;
+            if (LoginGiftTaken(s, day)) return false;
+            if (day > DayNo(s, today)) return false;
+            if (day == 1 && s.Cleared < 1) return false;
+            return true;
+        }
+
+        public static int NextClaimableLoginGiftDay(SaveData s, int today)
+        {
+            if (s == null) return 0;
+            int now = Math.Min(LoginGiftDays, Math.Max(1, DayNo(s, today)));
+            for (int d = 1; d <= now; d++)
+                if (CanClaimLoginGift(s, d, today)) return d;
+            return 0;
+        }
+
+        public static int LoginGiftBadge(SaveData s, int today)
+        {
+            if (s == null) return 0;
+            int n = 0;
+            int now = Math.Min(LoginGiftDays, Math.Max(1, DayNo(s, today)));
+            for (int d = 1; d <= now; d++)
+                if (CanClaimLoginGift(s, d, today)) n++;
+            return n;
+        }
+
+        public static Item[] ClaimLoginGift(SaveData s, int day, int today, out HeroId? unlock)
+        {
+            unlock = null;
+            if (!CanClaimLoginGift(s, day, today)) return null;
+            s.LoginGiftBits |= 1 << (day - 1);
+            var raw = LoginGiftRewards(day);
+            var got = new List<Item>();
+            foreach (var it in raw)
+            {
+                if (it.Cur == Cur.Shard && s.HeroLv[(int)it.Hero] == 0)
+                {
+                    s.HeroLv[(int)it.Hero] = 1;
+                    unlock = it.Hero;
+                    continue;
+                }
+                Give(s, it);
+                got.Add(it);
+            }
+            return got.ToArray();
+        }
+
+        /// <summary>
+        /// 迎新直领自动弹框门禁（每次会话最多弹 1 次）：
+        /// - Day 2+ 回流玩家：只要当日或之前有未领登录礼，上线即弹直领正反馈；
+        /// - Day 1 新手玩家：通关第 2 关回城即弹首日十连迎新礼（送 10 招募令直接去体验十连抽高潮！）。
+        /// </summary>
+        public static bool ShouldShowLoginGiftPopup(SaveData s, int today)
+        {
+            if (s == null) return false;
+            int dayNo = DayNo(s, today);
+            if (dayNo >= 2) return NextClaimableLoginGiftDay(s, today) > 0;
+            return s.Cleared >= 2 && CanClaimLoginGift(s, 1, today);
         }
 
         // ---------------- 招募冲刺 ----------------
@@ -424,17 +524,17 @@ namespace Liangshan.Sim
             return true;
         }
 
-        // ---------------- 明日登录大奖预告卡（V9-3，D0 通第3关回城轻弹一次） ----------------
+        // ---------------- 明日登录大奖预告卡（v1.0.12 P0-3：首日通第 2 关回城轻弹一次，直指次日白拿史诗武松+5令+下拉100元宝） ----------------
 
-        /// <summary>次日登录保底可领总览（次日签到2令 + 每日福利1令20体 + 微信下拉复访100元宝20体）。</summary>
+        /// <summary>次日登录保底可领总览（次日无条件直领武松+5令 + 微信下拉复访100元宝）。</summary>
         public static Item[] TomorrowPreviewRewards() => new[]
         {
-            Tk(3), Ig(100), new Item(Cur.Stamina, 40),
+            new Item(Cur.Shard, 30, LoginDay2Hero), Tk(5), Ig(100),
         };
 
-        /// <summary>仅首日（Day 1）通关第 3 关回城且未弹出过时展示一次，为次日留存植入高价值记忆锚点。</summary>
+        /// <summary>仅首日（Day 1）通关第 2 关回城且未弹出过时展示一次，把次日留存心锚前移覆盖 2.5 倍新玩家。</summary>
         public static bool ShouldShowTomorrowPreview(SaveData s, int today) =>
-            s != null && s.Cleared >= 3 && s.TomorrowPreviewDay == 0 && DayNo(s, today) == 1;
+            s != null && s.Cleared >= 2 && s.TomorrowPreviewDay == 0 && DayNo(s, today) == 1;
 
         public static void MarkTomorrowPreviewShown(SaveData s, int today)
         {

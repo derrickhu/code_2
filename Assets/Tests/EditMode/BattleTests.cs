@@ -221,17 +221,17 @@ namespace Liangshan.Tests
             CollectionAssert.AreEqual(new[] { 100, 200, 400, 600, 1000, 1500, 1800, 2500, 3000 }, Enumerable.Range(0, 9).Select(Defs.EnhanceCost).ToArray());
             Assert.AreEqual(3000, Defs.EnhanceCost(9));
             Assert.AreEqual(3000, Defs.EnhanceCost(15));
-            // 开局 100 银两固定召唤 3 人（10+20+30=60，余 40 < 第 4 抽 45）
-            var open = new Battle(1, Lineup);
+            // 普通关开局 100 银两固定召唤 3 人（10+20+30=60，余 40 < 第 4 抽 45）；第 1 关新手保底 165 银两防 20s 干等
+            var open = new Battle(1, Lineup, Defs.Level(2));
             Assert.AreEqual(100, open.Coins);
             for (int i = 0; i < 3; i++) Assert.IsNotNull(open.Summon());
-            Assert.IsFalse(open.CanSummon, "开局保持固定召唤 3 人不变");
+            Assert.IsFalse(open.CanSummon, "普通关开局保持固定召唤 3 人不变");
         }
 
         [Test]
         public void FlyingCoinsStayUnspendableUntilReleased()
         {
-            var b = new Battle(1, Lineup);
+            var b = new Battle(1, Lineup, Defs.Level(2));
             for (int i = 0; i < 3; i++) Assert.IsNotNull(b.Summon());
             Assert.AreEqual(40, b.SpendableCoins);
             b.Coins += 20;
@@ -470,7 +470,7 @@ namespace Liangshan.Tests
                 else
                 {
                     Assert.AreEqual(0, st.BossWave, st.Name + " 普通关不出大首领，由精英挑大梁");
-                    int[] expectedElites = st.No == 1 ? new[] { 4 } : st.No == 2 ? new[] { 4, 7 } : st.No == 3 ? new[] { 4, 8 } : new[] { 4, 9 };
+                    int[] expectedElites = st.No <= 2 ? new[] { 4 } : st.No == 3 ? new[] { 4, 6 } : st.No == 4 ? new[] { 4, 7 } : new[] { 4, 9 };
                     CollectionAssert.AreEqual(expectedElites, st.EliteWaves, st.Name);
                 }
                 foreach (var ek in st.EliteKinds) seenElites.Add(ek);
@@ -1313,7 +1313,7 @@ namespace Liangshan.Tests
                 Balance.Apply(custom);
                 Assert.AreEqual(baseHp10 * 0.85f, Defs.StageHp(10), 1e-3f, "GlobalHpMul 总推杆应按精确比例缩放全关卡怪血");
                 Assert.AreEqual(baseAtk10 * 0.90f, Defs.StageAtk(10), 1e-3f, "GlobalAtkMul 总推杆应按精确比例缩放全关卡拆墙伤害");
-                Assert.AreEqual(155, new Battle(1, Lineup).Coins);
+                Assert.AreEqual(155, new Battle(1, Lineup, Defs.Level(2)).Coins);
                 Assert.AreEqual(66, Defs.EnhanceCost(0));
                 Assert.AreEqual(2.22f, Defs.Heroes[0].Coef, 1e-4f);
                 Assert.AreEqual(3f, HeroKits.Of(HeroId.XieZhen).SigV, 1e-4f, "数值表要能改绝技数值");
@@ -1323,7 +1323,7 @@ namespace Liangshan.Tests
             {
                 Balance.ResetToDefault();
             }
-            Assert.AreEqual(100, new Battle(1, Lineup).Coins);
+            Assert.AreEqual(100, new Battle(1, Lineup, Defs.Level(2)).Coins);
             Assert.AreEqual(100, Defs.EnhanceCost(0));
         }
 
@@ -1834,21 +1834,25 @@ namespace Liangshan.Tests
         [Test]
         public void EarlyStagesLv1AndLv2PacingAndDailyStageBalanceHold()
         {
-            // 1) 1-3 关黄金三分钟减波提速：第 1 关 5 波、第 2 关 7 波、第 3 关 8 波、第 4 关起恢复完整 10 波
+            // 1) v1.0.12 1-4 关阶梯减波提速：第 1 关 5 波、第 2 关 5 波、第 3 关 6 波、第 4 关 7 波、第 5 关起恢复完整 10 波
             var lv1 = Defs.Level(1);
             var lv2 = Defs.Level(2);
             var lv3 = Defs.Level(3);
             var lv4 = Defs.Level(4);
+            var lv5 = Defs.Level(5);
             Assert.AreEqual(5, lv1.Waves, "第 1 关应压缩为 5 波，将首局耗时拉进 ~80~95 秒黄金窗口");
             Assert.AreEqual(5, lv1.RageWave);
             CollectionAssert.AreEqual(new[] { 4 }, lv1.EliteWaves);
-            Assert.AreEqual(7, lv2.Waves, "第 2 关应为 7 波，承接花荣首抽与 1.5x 倍速");
-            Assert.AreEqual(6, lv2.RageWave);
-            CollectionAssert.AreEqual(new[] { 4, 7 }, lv2.EliteWaves);
-            Assert.AreEqual(8, lv3.Waves, "第 3 关精炼为 8 波，将耗时压进 155s 内助力跨越通3关留存魔法线");
-            Assert.AreEqual(7, lv3.RageWave);
-            CollectionAssert.AreEqual(new[] { 4, 8 }, lv3.EliteWaves);
-            Assert.AreEqual(10, lv4.Waves, "第 4 关起保持完整 10 波");
+            Assert.AreEqual(5, lv2.Waves, "第 2 关压缩为 5 波，配合永久免费 1.5x 极速爽感承接花荣首抽");
+            Assert.AreEqual(5, lv2.RageWave);
+            CollectionAssert.AreEqual(new[] { 4 }, lv2.EliteWaves);
+            Assert.AreEqual(6, lv3.Waves, "第 3 关精炼为 6 波，快速跨越通 3 关留存魔法线");
+            Assert.AreEqual(5, lv3.RageWave);
+            CollectionAssert.AreEqual(new[] { 4, 6 }, lv3.EliteWaves);
+            Assert.AreEqual(7, lv4.Waves, "第 4 关平滑过渡为 7 波");
+            Assert.AreEqual(6, lv4.RageWave);
+            CollectionAssert.AreEqual(new[] { 4, 7 }, lv4.EliteWaves);
+            Assert.AreEqual(10, lv5.Waves, "第 5 关起保持完整 10 波");
 
             // 2) 第 1 关纯新号实测通关率与单局战斗时长验证：连休闲操作 Bot(1) 都应 5/5 稳过且高血量！
             float lv1TimeSum = 0f, lv1WallPctSum = 0f;

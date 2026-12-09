@@ -220,8 +220,9 @@ namespace Liangshan
 
         /// <summary>首通解锁的新好汉：回到主页后全屏揭晓一次。</summary>
         HeroId? _pendingReveal;
-        /// <summary>登录集中展示「巡山奖励（挂机 + 扫荡）」：每次启动会话只自动弹出一次。</summary>
+        /// <summary>登录集中展示「巡山奖励」与「七日迎新登录礼」：每次启动会话各最多自动弹出一次，零叠窗。</summary>
         static bool _loginPatrolShown;
+        static bool _loginWelcomeShown;
 
         public void ShowHome(int tab = 2)
         {
@@ -235,7 +236,22 @@ namespace Liangshan
             {
                 var h = _pendingReveal.Value;
                 var home = _home;
-                Tween.Run(home, 0.35f, k => { }, () => MetaFx.HeroReveal(home.Layer, h));
+                Tween.Run(home, 0.35f, k => { }, () =>
+                {
+                    if (home && home == _home && home.Layer != null) MetaFx.HeroReveal(home.Layer, h);
+                });
+            }
+            else if (!_loginWelcomeShown && _shots == null && !Application.isBatchMode && _autoSkill < 0
+                && !Meta.InCoreGuide(Profile.S)
+                && tab == HomeScreen.TabBattle && Meta.ShouldShowLoginGiftPopup(Profile.S, Profile.Today))
+            {
+                _loginWelcomeShown = true;
+                var home = _home;
+                Tween.Run(home, 0.25f, k => { }, () =>
+                {
+                    if (home && home == _home && home.Layer != null && !MetaUi.IsOpen(home.Layer, "login_welcome"))
+                        MetaUi.LoginWelcome(home.Layer);
+                });
             }
             else if (!_loginPatrolShown && _shots == null && !Application.isBatchMode && _autoSkill < 0
                 && !Meta.InCoreGuide(Profile.S)
@@ -245,7 +261,7 @@ namespace Liangshan
                 var home = _home;
                 Tween.Run(home, 0.25f, k => { }, () =>
                 {
-                    if (home && home == _home && !MetaUi.IsOpen(home.Layer, "idle"))
+                    if (home && home == _home && home.Layer != null && !MetaUi.IsOpen(home.Layer, "idle"))
                         MetaUi.Idle(home.Layer);
                 });
             }
@@ -256,7 +272,7 @@ namespace Liangshan
                 var home = _home;
                 Tween.Run(home, 0.30f, k => { }, () =>
                 {
-                    if (home && home == _home && !MetaUi.IsOpen(home.Layer, "tomorrow_preview"))
+                    if (home && home == _home && home.Layer != null && !MetaUi.IsOpen(home.Layer, "tomorrow_preview"))
                         MetaUi.TomorrowPreview(home.Layer);
                 });
             }
@@ -476,18 +492,24 @@ namespace Liangshan
             }
             else
             {
-                // 首关教学免费试玩 1.5x；第 2 关起若未激活倍速特权，一律回到 1.0x（激活 15 分钟/全天特权期间沿用玩家上次自选倍速，默认 2.0x）
+                // v1.0.12 P0-2：仅首关教学期锁 1.0×；教学完成后全关卡永久免费默认 1.5×（绝不在 L2 打回 1.0× 劝退），
+                // 激活 2.0× 极速特权期间沿用玩家上次自选倍速（默认 2.0×）
                 var s = Profile.S;
                 bool inTut = _battle.Tutorial;
                 bool boosted = !inTut && Meta.HasSpeedBoost(s, Profile.Today, Profile.Now);
-                if (!boosted)
+                if (inTut)
                 {
                     _battle.Speed = 1f;
                 }
-                else
+                else if (boosted)
                 {
                     int pref = PlayerPrefs.GetInt("battle_spd", 2);
                     _battle.Speed = pref <= 0 ? 1f : pref == 1 ? 1.5f : 2f;
+                }
+                else
+                {
+                    int freePref = PlayerPrefs.GetInt("battle_spd_free", 1);
+                    _battle.Speed = freePref <= 0 ? 1f : 1.5f;
                 }
             }
             _floatLayer.SetAsFirstSibling();
@@ -1135,11 +1157,30 @@ namespace Liangshan
             WxProfile.QaForceRevisitScene = -1;
             CloseModals();
 
-            // 2c) v1.0.9 明日登录大奖预告卡（首日通第 3 关回城奢华展示卡）
+            // 2c) v1.0.12 明日登录大奖预告卡（首日通第 2 关回城奢华展示卡：次日登录直领史诗武松+5聚义令+100元宝）
             s0.TomorrowPreviewDay = 0;
             Profile.Use(s0);
             yield return ModalShot(() => MetaUi.TomorrowPreview(_home.Layer), "qa_11_tomorrow_preview");
             CloseModals();
+
+            // 2c2) v1.0.12 梁山七日迎新登录礼（首日 10 聚义令十连 / 次日免费直领史诗武松 / 七日豪礼内置迎新登录礼）
+            var sWel = Meta.ExpectedSave(2);
+            sWel.Day = Profile.Today;
+            sWel.Born = Profile.Today;
+            sWel.Cleared = 2;
+            sWel.LoginGiftBits = 0;
+            sWel.GuideFlags = 0xFF;
+            sWel.GuideStage = Meta.GuideLoopDone;
+            sWel.TutorialDone = 1;
+            Profile.Use(sWel);
+            yield return ModalShot(() => MetaUi.LoginWelcome(_home.Layer, 1), "qa_13_login_welcome_d1");
+            sWel.Born = Profile.Today - 1;
+            sWel.LoginGiftBits = 1; // Day 1 已领，Day 2 武松可领
+            Profile.Use(sWel);
+            yield return ModalShot(() => MetaUi.LoginWelcome(_home.Layer, 2), "qa_14_login_welcome_d2");
+            yield return ModalShot(() => MetaUi.Seven(_home.Layer, 2), "qa_15_seven_with_login");
+            CloseModals();
+            Profile.Use(s0);
 
             // 2d) v1.0.9 补充体力 3 行裂变布局（看视频领 + 邀好友助阵分享领 + 元宝换体力）
             s0.Stamina = 25;
@@ -1213,7 +1254,7 @@ namespace Liangshan
             yield return WaitReal(1.0f);
             yield return Snap("qa_04_home_after_l2_clean");
 
-            // 5) 第 2 关实机战斗：非阻挡零暗幕「极速清场」轻引导 + 升级版「极速战斗」确认卡（含底部观影豪礼进度条）
+            // 5) v1.0.12 第 2 关永久免费 1.5× 无广告推销实机战斗 + 第 3 关起 2.0× 极速轻引导与确认卡
             var sBat = Meta.ExpectedSave(2);
             sBat.Day = Profile.Today;
             sBat.Cleared = 1;
@@ -1237,6 +1278,20 @@ namespace Liangshan
             }
             yield return WaitReal(2.2f);
             yield return Snap("qa_05a_l2_battle_clean");
+
+            // 第 3 关：展示 2.0× 极速轻引导与更新后的确认卡（含「暂不需要，保持免费 1.5×」）
+            sBat.Cleared = 2;
+            sBat.Selected = 3;
+            Profile.Use(sBat);
+            Play(Defs.Level(3));
+            while (_battle == null) yield return null;
+            _battle.B.Coins += 260;
+            for (int i = 0; i < 4; i++)
+            {
+                _battle.Hud.PressSummon();
+                yield return WaitReal(0.18f);
+            }
+            yield return WaitReal(1.4f);
             _battle.Hud.ShowSpeedAdCoachForQa();
             yield return WaitReal(0.45f);
             yield return Snap("qa_05b_l2_speed_coach");

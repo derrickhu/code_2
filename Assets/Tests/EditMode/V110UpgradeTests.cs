@@ -78,9 +78,10 @@ namespace Liangshan.Tests
         public void OpeningStagesL1ToL3_TightenInsideFirstThreeMinuteGoldenWindow()
         {
             Assert.AreEqual(5, Defs.Level(1).Waves);
-            Assert.AreEqual(7, Defs.Level(2).Waves);
-            Assert.AreEqual(8, Defs.Level(3).Waves);
-            Assert.AreEqual(10, Defs.Level(4).Waves);
+            Assert.AreEqual(5, Defs.Level(2).Waves);
+            Assert.AreEqual(6, Defs.Level(3).Waves);
+            Assert.AreEqual(7, Defs.Level(4).Waves);
+            Assert.AreEqual(10, Defs.Level(5).Waves);
 
             (int stageNo, float maxClock, bool starter)[] checks =
             {

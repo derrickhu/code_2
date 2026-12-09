@@ -336,16 +336,24 @@ namespace Liangshan
             });
             Backend.HookShow(() =>
             {
+                Analytics.OnShow();
                 if (!_ready && _initDone) RetryLogin();
             });
         }
 
         void OnApplicationPause(bool paused)
         {
-            if (paused && !_hideHooked)
+            if (!_hideHooked)
             {
-                Analytics.OnHide("pause");
-                FlushNow("pause");
+                if (paused)
+                {
+                    Analytics.OnHide("pause");
+                    FlushNow("pause");
+                }
+                else
+                {
+                    Analytics.OnShow();
+                }
             }
         }
 

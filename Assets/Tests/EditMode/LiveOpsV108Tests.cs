@@ -217,23 +217,23 @@ namespace Liangshan.Tests
         }
 
         [Test]
-        public void TomorrowPreview_TriggersOnceOnDay1AfterStage3()
+        public void TomorrowPreview_TriggersOnceOnDay1AfterStage2()
         {
             var s = Meta.NewSave(10000);
             Meta.RollDay(s, 50); // Born = 51 -> DayNo(50) == 1
 
-            s.Cleared = 2;
-            Assert.IsFalse(Meta.ShouldShowTomorrowPreview(s, 50), "未通第3关不弹明日预告");
+            s.Cleared = 1;
+            Assert.IsFalse(Meta.ShouldShowTomorrowPreview(s, 50), "未通第2关不弹明日预告");
 
-            s.Cleared = 3;
-            Assert.IsTrue(Meta.ShouldShowTomorrowPreview(s, 50), "首日通第3关应轻弹一次明日预告");
+            s.Cleared = 2;
+            Assert.IsTrue(Meta.ShouldShowTomorrowPreview(s, 50), "v1.0.12 首日通第2关即轻弹一次明日武松预告");
             Meta.MarkTomorrowPreviewShown(s, 50);
             Assert.IsFalse(Meta.ShouldShowTomorrowPreview(s, 50), "弹出后永不重复打扰");
 
             // 次日即使未曾弹出也不再弹首日预告
             var sDay2 = Meta.NewSave(10000);
             Meta.RollDay(sDay2, 50);
-            sDay2.Cleared = 3;
+            sDay2.Cleared = 2;
             Assert.IsFalse(Meta.ShouldShowTomorrowPreview(sDay2, 51), "Day 2 老玩家不弹首日明日预告");
         }
     }

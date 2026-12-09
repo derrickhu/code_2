@@ -1689,8 +1689,9 @@ namespace Liangshan.Sim
         static readonly int[] BossStageEliteWaves = { 9 };
         static readonly int[] NormalStageEliteWaves = { 4, 9 };
         static readonly int[] Lv1EliteWaves = { 4 };
-        static readonly int[] Lv2EliteWaves = { 4, 7 };
-        static readonly int[] Lv3EliteWaves = { 4, 8 };
+        static readonly int[] Lv2EliteWaves = { 4 };
+        static readonly int[] Lv3EliteWaves = { 4, 6 };
+        static readonly int[] Lv4EliteWaves = { 4, 7 };
         public static float BossPace => Balance.Current.WaveStage.BossPace;
         static readonly Role[] BuffCycle = { Sim.Role.Mage, Sim.Role.Archer, Sim.Role.Fighter, Sim.Role.Bomber, Sim.Role.Control, Sim.Role.Archer, Sim.Role.Mage, Sim.Role.Fighter };
 
@@ -1837,13 +1838,13 @@ namespace Liangshan.Sim
                     float bossMul = c >= 5 && i == 10
                         ? Enemy(EnemyKind.GaoQiu).Hp * 0.40f / Enemy(wave4Unit).Hp
                         : (wave4Unit == oldKind ? oldMul : Enemy(oldKind).Hp * oldMul / Enemy(wave4Unit).Hp);
-                    int waves = n == 1 ? 5 : n == 2 ? 7 : n == 3 ? 8 : 10;
-                    int rageWave = n == 1 ? 5 : n == 2 ? 6 : n == 3 ? 7 : ws.MainRageWave;
-                    int[] eliteWaves = chBoss ? BossStageEliteWaves : n == 1 ? Lv1EliteWaves : n == 2 ? Lv2EliteWaves : n == 3 ? Lv3EliteWaves : NormalStageEliteWaves;
+                    int waves = n == 1 ? 5 : n == 2 ? 5 : n == 3 ? 6 : n == 4 ? 7 : 10;
+                    int rageWave = n == 1 ? 5 : n == 2 ? 5 : n == 3 ? 5 : n == 4 ? 6 : ws.MainRageWave;
+                    int[] eliteWaves = chBoss ? BossStageEliteWaves : n == 1 ? Lv1EliteWaves : n == 2 ? Lv2EliteWaves : n == 3 ? Lv3EliteWaves : n == 4 ? Lv4EliteWaves : NormalStageEliteWaves;
                     var d = new LevelDef
                     {
                         No = n, Chapter = c + 1, Index = i, Name = ch.Levels[i - 1], Bg = ch.Bg,
-                        Intro = chBoss ? $"首领 {Enemy(boss).Name} 亲至，守住寨墙" : n == 1 ? "击退五波官军，守住寨墙" : n == 2 ? "击退七波官军，检验新将威力" : n == 3 ? "连破八波官军，解锁二倍极速" : ch.Intro,
+                        Intro = chBoss ? $"首领 {Enemy(boss).Name} 亲至，守住寨墙" : n == 1 ? "击退五波官军，守住寨墙" : n == 2 ? "击退五波官军，检验新将威力" : n == 3 ? "连破六波官军，解锁二倍极速特权" : ch.Intro,
                         Waves = waves,
                         BossWave = chBoss ? ws.MainBossWave : 0,
                         RageWave = rageWave,
@@ -1853,7 +1854,8 @@ namespace Liangshan.Sim
                         BossMul = bossMul,
                         HpMul = hpBase * ws.GlobalHpMul, AtkMul = StageAtk(n),
                         WallHp = ws.WallBaseHp,
-                        StartCoins = eco.StartCoins,
+                        // v1.0.12 P0-1：首关初始银两保底 165（3次召唤60 + 首次兵法强化100 = 160），彻底消灭前 30 秒干等银两死区！
+                        StartCoins = n == 1 ? System.Math.Max(eco.StartCoins, 165) : eco.StartCoins,
                         CountMul = System.Math.Min(1.46f, 1f + 0.006f * System.Math.Min(49, n - 1) + 0.002f * System.Math.Min(50, System.Math.Max(0, n - 50)) + 0.001f * System.Math.Max(0, n - 100)) + (i == 10 ? 0.06f : 0f),
                     };
                     if (n > 1)

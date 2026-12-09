@@ -39,8 +39,9 @@ namespace Liangshan
         int _coinsFlying;
         float _hitSfxGap, _bowGap;
 
-        // 拖拽
+        // 拖拽（v1.0.12：补充依次点击两位同名好汉二合的无障碍兜底）
         int _dragFrom = -1;
+        int _tapMergeSrc = -1;
         bool _pressing;
         Vector2 _pressPos;
         float _pressTime;
@@ -2002,9 +2003,37 @@ namespace Liangshan
                 Hud.HideMergePreview();
                 if (!wasDrag && Time.unscaledTime - _pressTime < 0.4f)
                 {
+                    if (_tapMergeSrc >= 0 && _tapMergeSrc != from && _tapMergeSrc < B.Slots.Count && B.CanMerge(_tapMergeSrc, from))
+                    {
+                        int src = _tapMergeSrc;
+                        _tapMergeSrc = -1;
+                        foreach (var s in _slots) s.Highlight(0);
+                        B.Drop(src, from);
+                        return;
+                    }
+                    bool hasPartner = false;
+                    for (int k = 0; k < B.Slots.Count; k++)
+                        if (k != from && B.CanMerge(from, k)) { hasPartner = true; break; }
+                    if (hasPartner)
+                    {
+                        _tapMergeSrc = from;
+                        for (int k = 0; k < _slots.Count; k++)
+                            _slots[k].Highlight(k == from ? 1 : B.CanMerge(from, k) ? 2 : 0);
+                        if (Tutorial && MergesDone == 0)
+                        {
+                            Ui.Toast("再点一下另一位发光同名好汉即可升星！", 200);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        _tapMergeSrc = -1;
+                        foreach (var s in _slots) s.Highlight(0);
+                    }
                     Hud.SlotInfo(B.Slots[from]);
                     return;
                 }
+                _tapMergeSrc = -1;
                 if (to >= 0 && to != from)
                 {
                     bool merge = B.CanMerge(from, to);

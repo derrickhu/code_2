@@ -214,6 +214,8 @@ namespace Liangshan.Tests
             Assert.IsNotNull(Meta.OpenSevenBox(s, Meta.SevenBoxNeed.Length - 1, out var hero));
             Assert.AreEqual(Meta.SevenHero, hero);
             Assert.IsTrue(Meta.Owned(s, Meta.SevenHero));
+            Assert.IsFalse(Meta.SevenFinished(s), "7日迎新登录礼尚未领完前不能提前收起入口");
+            s.LoginGiftBits = (1 << Meta.LoginGiftDays) - 1;
             Assert.IsTrue(Meta.SevenFinished(s));
         }
 
