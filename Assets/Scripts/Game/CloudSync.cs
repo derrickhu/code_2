@@ -337,6 +337,7 @@ namespace Liangshan
             Backend.HookShow(() =>
             {
                 Analytics.OnShow();
+                Sfx.OnAppResume();
                 if (!_ready && _initDone) RetryLogin();
             });
         }

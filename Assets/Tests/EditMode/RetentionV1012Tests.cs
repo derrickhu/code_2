@@ -144,5 +144,50 @@ namespace Liangshan.Tests
             // 模拟微信切后台挂机 39.5 小时（142161s）——必须安全钳制在 3600s (3,600,000ms) 以内
             Assert.AreEqual(3600000L, Meta.ClampForegroundSessionMs(142161f));
         }
+
+        [Test]
+        public void P03_Day2ReturningPlayerAfterStage1_SeesSideDocksAndGetsWuSongPopup()
+        {
+            // 复现首日仅通第 1 关、次日回流的真实流失风险人群（Cleared=1, GuideStage=60 < 100）
+            var s = Meta.NewSave(10000);
+            int d1 = 200;
+            Meta.RollDay(s, d1);
+            s.Cleared = 1;
+            s.GuideStage = Meta.GuideTotemDone;
+            Assert.IsFalse(Meta.GuideShowSideDocks(s), "首日通第1关尚在首抽/出征闭环，侧栏先隐藏防干扰");
+
+            int d2 = d1 + 1;
+            Meta.RollDay(s, d2);
+            Assert.AreEqual(2, Meta.DayNo(s, d2));
+            Assert.IsTrue(Meta.GuideShowSideDocks(s), "次日回流即使只通第1关，也必须亮出七日/签到侧栏");
+            Assert.IsTrue(Meta.ShouldShowLoginGiftPopup(s, d2), "次日回流必须直接弹出第2天武松直领弹窗");
+            Assert.IsTrue(Meta.CanClaimLoginGift(s, 2, d2));
+        }
+
+        [Test]
+        public void P01_CasualNewbieBot_ClearsStage1AndStage2With100PctWinRate()
+        {
+            for (int lv = 1; lv <= 2; lv++)
+            {
+                var st = Defs.Level(lv);
+                for (int seed = 1; seed <= 5; seed++)
+                {
+                    var s = lv == 1 ? Meta.NewSave(10000) : Meta.ExpectedSave(2);
+                    var b = new Battle(5000 + lv * 10 + seed, Meta.Lineup(s), st, Meta.BuildLoadout(s))
+                    {
+                        ScriptedTutorial = lv == 1,
+                    };
+                    var casualBot = new Bot(1);
+                    const float dt = 1f / 30f;
+                    for (int step = 0; step < 30 * 240 && b.Phase != Phase.Victory && b.Phase != Phase.Defeat; step++)
+                    {
+                        casualBot.Step(b, dt);
+                        b.Update(dt);
+                    }
+                    Assert.AreEqual(Phase.Victory, b.Phase, $"休闲新手 Bot(1) 在第 {lv} 关 seed={seed} 必须 100% 稳过");
+                    Assert.Greater(b.Wall / b.WallMax, 0.35f, $"休闲新手第 {lv} 关通关血量应健康无窒息感");
+                }
+            }
+        }
     }
 }

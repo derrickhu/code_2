@@ -1952,6 +1952,7 @@ namespace Liangshan
             if (!can)
             {
                 if (_dragFrom >= 0) CancelDrag();
+                if (_tapMergeSrc >= 0) { _tapMergeSrc = -1; foreach (var s in _slots) s.Highlight(0); }
                 _pressing = false;
                 return;
             }
@@ -1970,6 +1971,7 @@ namespace Liangshan
                 }
                 else
                 {
+                    if (_tapMergeSrc >= 0) { _tapMergeSrc = -1; foreach (var s in _slots) s.Highlight(0); }
                     var en = EnemyAt(p);
                     if (en != null)
                     {
@@ -2011,16 +2013,23 @@ namespace Liangshan
                         B.Drop(src, from);
                         return;
                     }
+                    if (_tapMergeSrc == from)
+                    {
+                        _tapMergeSrc = -1;
+                        foreach (var s in _slots) s.Highlight(0);
+                        Hud.SlotInfo(B.Slots[from]);
+                        return;
+                    }
                     bool hasPartner = false;
                     for (int k = 0; k < B.Slots.Count; k++)
                         if (k != from && B.CanMerge(from, k)) { hasPartner = true; break; }
                     if (hasPartner)
                     {
                         _tapMergeSrc = from;
-                        for (int k = 0; k < _slots.Count; k++)
-                            _slots[k].Highlight(k == from ? 1 : B.CanMerge(from, k) ? 2 : 0);
                         if (Tutorial && MergesDone == 0)
                         {
+                            for (int k = 0; k < _slots.Count; k++)
+                                _slots[k].Highlight(k == from ? 1 : B.CanMerge(from, k) ? 2 : 0);
                             Ui.Toast("再点一下另一位发光同名好汉即可升星！", 200);
                             return;
                         }

@@ -447,7 +447,20 @@ namespace Liangshan
                         Save();
                         Seven(layer, capturedDay);
                         if (got.Length > 0 || unlock.HasValue)
-                            ShowRewards(layer, Meta.LoginGiftTitle(capturedDay), new List<Item>(got), unlock);
+                        {
+                            Action afterUnlock = null;
+                            if (unlock.HasValue && Array.IndexOf(S.Lineup, (int)unlock.Value) < 0)
+                            {
+                                var uh = unlock.Value;
+                                afterUnlock = () =>
+                                {
+                                    if (layer == null) return;
+                                    HeroDetail(layer, uh);
+                                    Ui.Toast($"获得猛将【{Defs.Hero(uh).Name}】！点击下方【上阵】立刻出战！", 260);
+                                };
+                            }
+                            ShowRewards(layer, Meta.LoginGiftTitle(capturedDay), new List<Item>(got), unlock, afterUnlock);
+                        }
                     }, 26, null, Pal.Hex("542F06"));
                     Dot(lgBtn, new Vector2(70f, 26f));
                     GuideAnchor.Bind(lgBtn, "quest_claim_btn");
@@ -873,12 +886,26 @@ namespace Liangshan
                 Sfx.Play(Snd.Reward, 0.92f);
                 if (isDay1TenPull)
                 {
-                    Game.I?.Home?.SetTab(HomeScreen.TabShop);
-                    Ui.Toast("已领 10 招募令！点下方【擂鼓十连】必出史诗好汉！", 260);
+                    var home = Game.I?.Home;
+                    if (home != null) home.SetShopSubTab(0);
+                    Ui.Toast("已领 10 招募令！点下方【十连招募】必出史诗好汉！", 260);
                     return;
                 }
                 if (got.Length > 0 || unlock.HasValue)
-                    ShowRewards(layer, Meta.LoginGiftTitle(claimDay), new List<Item>(got), unlock);
+                {
+                    Action afterUnlock = null;
+                    if (unlock.HasValue && Array.IndexOf(S.Lineup, (int)unlock.Value) < 0)
+                    {
+                        var uh = unlock.Value;
+                        afterUnlock = () =>
+                        {
+                            if (layer == null) return;
+                            HeroDetail(layer, uh);
+                            Ui.Toast($"获得猛将【{Defs.Hero(uh).Name}】！点击下方【上阵】立刻出战！", 260);
+                        };
+                    }
+                    ShowRewards(layer, Meta.LoginGiftTitle(claimDay), new List<Item>(got), unlock, afterUnlock);
+                }
             }, 38, null, Pal.Hex("542F06"));
             Dot(cta, new Vector2(242f, 40f));
             Tween.Pop(cta, 0.24f, 0.08f);

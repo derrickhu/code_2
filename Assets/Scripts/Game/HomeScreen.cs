@@ -79,6 +79,21 @@ namespace Liangshan
             _swap = null;
             Sfx.Play(Snd.Tab, 0.8f);
             Rebuild(true);
+            // v1.0.12：首日通 L2 领完「首日十连礼」去商城爽抽十连、再切回出征页时，恰好轻弹一次「明日登录直领武松」留存钩子！
+            if (t == TabBattle && !Profile.Volatile && !Application.isBatchMode
+                && !Meta.InCoreGuide(S) && Meta.LoginGiftTaken(S, 1)
+                && Meta.ShouldShowTomorrowPreview(S, Profile.Today)
+                && Layer != null && !MetaUi.IsOpen(Layer, "tomorrow_preview") && !MetaUi.IsOpen(Layer, "login_welcome"))
+            {
+                var self = this;
+                Tween.Run(self, 0.30f, _ => { }, () =>
+                {
+                    if (self && self._tab == TabBattle && self.Layer != null
+                        && Meta.ShouldShowTomorrowPreview(S, Profile.Today)
+                        && !MetaUi.IsOpen(self.Layer, "tomorrow_preview"))
+                        MetaUi.TomorrowPreview(self.Layer);
+                });
+            }
         }
 
         /// <summary>任务“前往”：跳到能完成该任务的地方。</summary>

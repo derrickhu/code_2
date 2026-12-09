@@ -256,8 +256,9 @@ namespace Liangshan.Sim
         /// <summary>是否开放底部第 5 页签「山寨」：通第 3 关或完成核心闭环且已过第 2 关后展示（3关前隐藏减少新手认知负担）。</summary>
         public static bool GuideShowFortTab(SaveData s) => s.Cleared >= 3 || (s.GuideStage >= GuideLoopDone && s.Cleared >= 2);
 
-        /// <summary>是否展示主城出征页左右核心补给圆章（签到/福利/聚义宴/星级箱 + 任务/七日/冲刺）：完成局外核心闭环或通第 2 关后亮出。</summary>
-        public static bool GuideShowSideDocks(SaveData s) => s.Cleared >= 2 || s.GuideStage >= GuideLoopDone;
+        /// <summary>是否展示主城出征页左右核心补给圆章（签到/福利/聚义宴/星级箱 + 任务/七日/冲刺）：完成局外核心闭环、通第 2 关，或通 1 关次日回流时亮出。</summary>
+        public static bool GuideShowSideDocks(SaveData s) =>
+            s.Cleared >= 2 || s.GuideStage >= GuideLoopDone || (s.Cleared >= 1 && s.Born > 0 && s.Day >= s.Born);
 
         /// <summary>是否展示次要社交/排行入口（游戏圈/排行榜）：通第 2 关后出现，首日早期零干扰。</summary>
         public static bool GuideShowSocialSides(SaveData s) => s.Cleared >= 2;

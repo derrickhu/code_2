@@ -56,11 +56,20 @@ namespace Liangshan
         public static bool On = true;
         public static bool Music = true;
 
-        /// <summary>微信全屏广告播放期间静音游戏音源，回到前台后平滑恢复。</summary>
+        /// <summary>微信全屏广告播放期间静音游戏音源，回到前台后平滑恢复（顺带清除可能滞留的系统中断标记）。</summary>
         public static void SetAdMute(bool muted)
         {
             if (_i == null) return;
             _i._adMuted = muted;
+            if (!muted) _i._sysInterrupted = false;
+            _i.ApplyMuteState();
+        }
+
+        /// <summary>微信 WX.OnShow 回到前台时强制解除静音并续播 BGM，兜底部分机型不触发 OnApplicationPause(false)。</summary>
+        public static void OnAppResume()
+        {
+            if (_i == null) return;
+            _i._sysInterrupted = false;
             _i.ApplyMuteState();
         }
 

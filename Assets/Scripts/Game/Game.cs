@@ -242,7 +242,7 @@ namespace Liangshan
                 });
             }
             else if (!_loginWelcomeShown && _shots == null && !Application.isBatchMode && _autoSkill < 0
-                && !Meta.InCoreGuide(Profile.S)
+                && (!Meta.InCoreGuide(Profile.S) || (Meta.DayNo(Profile.S, Profile.Today) >= 2 && (Profile.S.Cleared >= 1 || Profile.S.Battles >= 1)))
                 && tab == HomeScreen.TabBattle && Meta.ShouldShowLoginGiftPopup(Profile.S, Profile.Today))
             {
                 _loginWelcomeShown = true;

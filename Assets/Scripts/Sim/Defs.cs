@@ -1783,6 +1783,8 @@ namespace Liangshan.Sim
                 + 0.014f * System.Math.Min(50, System.Math.Max(0, n - 50))
                 + 0.010f * System.Math.Max(0, n - 100);
             float a = Meta.ExpectedWall(n) * slope * ws.GlobalAtkMul;
+            // v1.0.12 第2关压缩至 5 波爽局：拆墙伤害微调 0.86×，确保首抽花荣后的休闲新手稳健高血量通关直奔首日十连
+            if (n == 2) a *= 0.86f;
             // 第4关移速放慢后，白板号会靠多出来的走位时间滚起阵容。拆墙伤害略抬，让摸到寨墙的官军能把这关压回去。
             if (n == 4) a *= 1.22f;
             return a;
