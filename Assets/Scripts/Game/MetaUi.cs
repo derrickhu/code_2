@@ -211,11 +211,11 @@ namespace Liangshan
         public static Image EqCard(Transform p, int q, Vector2 size, Vector2 pos) =>
             Ui.Skin(p, QualityEqCard(q), size, pos, size.x / 200f, null, "eqcard");
 
-        /// <summary>按颜色挑高清按钮皮做小徽章（职业、稀有度、等级标签）。</summary>
+        /// <summary>工作室高定雕金珐琅小徽章（职业、稀有度、等级与状态标签）。</summary>
         public static Image Badge(Transform p, string text, Color c, Vector2 size, Vector2 pos, int font)
         {
-            var b = Ui.Skin(p, Ui.BtnSkin(c), size, pos, Mathf.Min(1f, size.y / 84f), null, "badge");
-            Ui.Outlined(b.transform, text, font, Color.white, new Vector2(0, 1), size, Pal.Ink, 1.5f);
+            var b = Ui.Pill(p, new Vector2(size.x + 12f, Mathf.Max(32f, size.y)), pos, Ui.PillStyleFor(c), "badge");
+            Ui.Outlined(b.transform, text, font, Color.white, new Vector2(0, 1), new Vector2(size.x - 4f, size.y), Pal.Ink, 1.6f);
             return b;
         }
 
@@ -546,7 +546,8 @@ namespace Liangshan
 
         public static void SignIn(Transform layer)
         {
-            Modal(layer, "sign", "七日签到", new Vector2(940, 1020), out var p, Pal.Gold);
+            Modal(layer, "sign", "七日签到", new Vector2(940, 1020), out var p, Pal.Gold, 24f);
+            WelfareBottomTabs(p, layer, 510f, 3);
             int day = Profile.Today;
             bool can = Meta.CanSign(S, day);
             Ui.Skin(p, "modal_well", new Vector2(864, 790), new Vector2(0, 26), 1f);
@@ -754,10 +755,9 @@ namespace Liangshan
 
             void RatePill(float x, string icon, string val)
             {
-                var pill = Ui.Box(wrap, new Vector2(342f, 52f), new Vector2(x, 254f), Pal.Hex("4D6E8F"), Art.Pill, "ratePill");
-                Ui.Box(pill.transform, new Vector2(332f, 22f), new Vector2(0f, 12f), new Color(1f, 1f, 1f, 0.12f), Art.Pill, "hi");
-                Ui.Icon(pill.transform, icon, 58f, new Vector2(-146f, 1f), "ic");
-                Ui.Outlined(pill.transform, val, 27, Color.white, new Vector2(18f, 1f), new Vector2(256f, 42f), Pal.Hex("1A3550"), 1.9f);
+                var pill = Ui.Pill(wrap, new Vector2(348f, 54f), new Vector2(x, 254f), Ui.PillStyle.Azure, "ratePill");
+                Ui.Icon(pill.transform, icon, 56f, new Vector2(-142f, 1f), "ic");
+                Ui.Outlined(pill.transform, val, 26, Color.white, new Vector2(18f, 1f), new Vector2(244f, 42f), Pal.Hex("1A3550"), 1.9f);
             }
             RatePill(-188f, "ic_coins", $"+{Meta.IdleCopperPerHour(S)}/小时");
             RatePill(188f, "ic_anyshard", $"+{Meta.IdleShardPerHour(S):0.#}/小时");
@@ -945,11 +945,10 @@ namespace Liangshan
                 }
 
                 var b25 = Ui.Rect(claim25Btn, "x25Bubble");
-                b25.sizeDelta = new Vector2(106f, 54f);
-                b25.anchoredPosition = new Vector2(154f, btnH * 0.48f);
-                Ui.Box(b25, new Vector2(106f, 54f), Vector2.zero, Pal.Hex("7C1B10"), Art.Pill, "rim");
-                Ui.Box(b25, new Vector2(98f, 46f), new Vector2(0f, 1f), Pal.Hex("E84830"), Art.Pill, "fill");
-                Ui.Outlined(b25, "×2.5", 26, Pal.Hex("FFF6C8"), new Vector2(0f, 1f), new Vector2(96f, 42f), Pal.Hex("5E1208"), 1.8f);
+                b25.sizeDelta = new Vector2(118f, 50f);
+                b25.anchoredPosition = new Vector2(150f, btnH * 0.48f);
+                Ui.Pill(b25, new Vector2(118f, 50f), Vector2.zero, Ui.PillStyle.Crimson, "fill");
+                Ui.Outlined(b25, "×2.5", 25, Pal.Hex("FFF6C8"), new Vector2(0f, 1f), new Vector2(96f, 42f), Pal.Hex("5E1208"), 1.8f);
                 Tween.Run(b25, 999f, _ =>
                 {
                     float sPulse = 1f + 0.05f * Mathf.Sin(Time.unscaledTime * 4.0f + 0.9f);
@@ -961,11 +960,10 @@ namespace Liangshan
                     new Vector2(-198f, -378f), new Vector2(366f, 34f), TextAnchor.MiddleCenter, Fonts.Bold);
 
                 var freeBtn = Ui.Rect(wrap, "freeClaimBtn");
-                freeBtn.sizeDelta = new Vector2(316f, 46f);
+                freeBtn.sizeDelta = new Vector2(326f, 48f);
                 freeBtn.anchoredPosition = new Vector2(198f, -378f);
-                Ui.Box(freeBtn, new Vector2(316f, 46f), Vector2.zero, Pal.Hex("96AEBF"), Art.Pill, "rim");
-                var freeFace = Ui.Box(freeBtn, new Vector2(310f, 40f), Vector2.zero, Pal.Hex("F2EBE0"), Art.Pill, "face");
-                Ui.Label(freeBtn, "普通领取（1倍）", 23, Pal.Hex("4E5E6E"), new Vector2(0f, 1f), new Vector2(296f, 36f), TextAnchor.MiddleCenter, Fonts.Heavy);
+                var freeFace = Ui.Pill(freeBtn, new Vector2(326f, 48f), Vector2.zero, Ui.PillStyle.Ivory, "face");
+                Ui.Label(freeBtn, "普通领取（1倍）", 23, Pal.Hex("4A3B28"), new Vector2(0f, 1f), new Vector2(286f, 36f), TextAnchor.MiddleCenter, Fonts.Heavy);
                 Ui.Tap(freeFace, () =>
                 {
                     var got = Meta.CollectIdle(S, Profile.Now, 1f);
@@ -1618,9 +1616,9 @@ namespace Liangshan
             }, 36);
             if (canInviteReward)
             {
-                var pill = Ui.Box(invBtn, new Vector2(142, 34), new Vector2(118, 46), Pal.Red, Art.Pill, "invRewardPill");
+                var pill = Ui.Pill(invBtn, new Vector2(158, 38), new Vector2(114, 48), Ui.PillStyle.Crimson, "invRewardPill");
                 pill.raycastTarget = false;
-                Ui.Outlined(pill.transform, $"+{Meta.ShareBragIngots}元宝", 20, Color.white, Vector2.zero, new Vector2(138, 32), Pal.RedDeep, 1.5f).raycastTarget = false;
+                Ui.Outlined(pill.transform, $"+{Meta.ShareBragIngots}元宝", 19, Color.white, Vector2.zero, new Vector2(138, 32), Pal.RedDeep, 1.5f).raycastTarget = false;
             }
 
             _versionLabel = Ui.Label(p, AppVersionInfo.FormatFooter("宋江别慌张", GameManage.PlayerCode), 24, WarmSub, new Vector2(0, -488), new Vector2(780, 44));

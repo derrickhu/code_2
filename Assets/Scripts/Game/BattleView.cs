@@ -376,10 +376,16 @@ namespace Liangshan
             WorldFx.Spr(_world, Art.Img("b_pedestal"), p, w, 60, null, "pedestal");
         }
 
+        public void SyncAllSlotsForQa()
+        {
+            foreach (var s in _slots) s.Sync(false);
+        }
+
         SlotView AddSlotView(Slot s, bool animate)
         {
             var v = new SlotView(this, s, _world);
             _slots.Add(v);
+            if (s.Unit != null) v.Sync(false);
             if (animate)
             {
                 Tween.Pop(v.Root, 0.4f);
@@ -390,6 +396,8 @@ namespace Liangshan
 
         // ---------------- 主循环 ----------------
 
+        float _awakenSlowT;
+
         void Update()
         {
             if (B == null) return;
@@ -397,10 +405,12 @@ namespace Liangshan
             TickRange();
             TickMark();
             foreach (var d in _doors) d?.Tick();
-            bool frozen = Paused || Hud.Blocking;
+            bool frozen = Paused || (Hud != null && Hud.Blocking);
             bool running = B.Phase == Phase.Running && !frozen;
+            if (!frozen && _awakenSlowT > 0f) _awakenSlowT = Mathf.Max(0f, _awakenSlowT - Time.unscaledDeltaTime);
             float guideMul = Hud != null ? Hud.GuideSlowMo : 1f;
-            Time.timeScale = frozen ? 0f : Speed * SlowMo() * guideMul;
+            float awakenMul = _awakenSlowT > 0f ? 0.22f : 1f;
+            Time.timeScale = frozen ? 0f : Speed * SlowMo() * guideMul * awakenMul;
             if (running)
             {
                 float dt = Mathf.Min(Time.deltaTime, 0.05f);
@@ -486,7 +496,19 @@ namespace Liangshan
                         fx.LightPool(p + new Vector2(0, -0.3f), full ? 3.2f : 2.4f, c.A(0.85f), 0.55f, 159);
                         fx.Sparks(Art.Img("fx_star"), p + new Vector2(0, 0.3f), full ? 14 : 8, 0.32f, 3.4f, Color.white, 0.6f, 9100, 2f, true);
                         Jolt(p + new Vector2(0, 1.2f), full ? 3.4f : 1.9f, full ? 1.5f : 0.9f, Vector2.up);
-                        if (full) fx.Shake(0.12f, 0.25f);
+                        if (full)
+                        {
+                            fx.Shake(0.14f, 0.28f);
+                            if (Defs.HasStar4Form(e.Hero))
+                            {
+                                // v1.2.0 B2：前 8 位主 C 满星觉醒 0.25s 史诗定格变身演出 + 觉醒水墨切镜
+                                TriggerStar4AwakenShow(e.Hero, p);
+                            }
+                            else
+                            {
+                                Hud?.ShowCutIn(e.Hero, Defs.Star4Title(e.Hero), "满 星 觉 醒 变 身");
+                            }
+                        }
                         fx.Say(p + new Vector2(0, 0.95f), StarText(e.Value), WorldFx.Tx.Buff, c, 1.3f);
                         var trait = StarTraits.At(Defs.Hero(e.Hero), e.Value);
                         if (trait != null) fx.Say(p + new Vector2(0, 1.55f), $"解锁「{trait.Name}」", WorldFx.Tx.Skill, Pal.Hex("FFC63A"), 0.85f);
@@ -851,6 +873,17 @@ namespace Liangshan
                 if (d.Rarity >= 3) fx.GroundWave(sp + new Vector2(0, -0.3f), d.Rarity >= 4 ? 1.45f : 1.18f, c, 0.48f, 159, 0.4f);
                 fx.Flash(sp + new Vector2(0, 0.75f), d.Rarity >= 4 ? 1.15f : 0.88f, c.A(0.5f), 0.26f);
             }
+        }
+
+        /// <summary>v1.2.0 Sprint B2：4★ 满星觉醒 0.25s 史诗定格变身演出（统一走 Update 单一真源 _awakenSlowT，零协程抢写 timeScale）。</summary>
+        void TriggerStar4AwakenShow(HeroId h, Vector2 pos)
+        {
+            var fx = WorldFx.I;
+            fx.Flash(pos + new Vector2(0, 0.4f), 4.2f, Pal.Gold.A(0.75f), 0.36f);
+            fx.Ring(pos + new Vector2(0, 0.45f), 4.6f, Pal.Hex("FFE678").A(0.92f), 0.48f, 9200);
+            fx.Sparks(Art.Img("fx_star"), pos + new Vector2(0, 0.4f), 18, 0.36f, 4.4f, Pal.Hex("FFF098"), 0.65f, 9210, 2.2f, true);
+            Hud?.ShowCutIn(h, Defs.Star4Title(h), "★ 满星觉醒变身", true);
+            if (!Application.isBatchMode) _awakenSlowT = 0.25f;
         }
 
         static string StarText(int star) => star >= 4 ? "满星!" : new string('★', star);
@@ -2121,7 +2154,7 @@ namespace Liangshan
             readonly List<SpriteRenderer> _bodies = new List<SpriteRenderer>();
             readonly List<Vector2> _home = new List<Vector2>();
             readonly List<float> _sizes = new List<float>();
-            SpriteRenderer _crown, _stunStar;
+            SpriteRenderer _crown, _stunStar, _star4Aura, _allyBadge;
             Transform _blessSigilWrap;
             SpriteRenderer _blessSigilDeep, _blessSigilAdd;
             RectTransform _buffBar;
@@ -2190,21 +2223,32 @@ namespace Liangshan
                 _home.Clear();
                 _sizes.Clear();
                 _crown = null;
+                _star4Aura = null;
+                _allyBadge = null;
                 if (u == null)
                 {
                     _ring.color = new Color(1, 1, 1, 0);
                     return;
                 }
-                _anim = Art.Frames(u.Def.Art);
-                if (!ArtPack.Ready(u.Def.Art))
+                string s4Art = u.Star >= 4 ? Defs.Star4Art(u.Hero) : null;
+                bool useStar4Art = !string.IsNullOrEmpty(s4Art) && Art.Has(s4Art);
+                if (useStar4Art)
                 {
-                    string art = u.Def.Art;
-                    Art.Late(Root, art, () =>
+                    _anim = new[] { Art.Img(s4Art) };
+                }
+                else
+                {
+                    _anim = Art.Frames(u.Def.Art);
+                    if (!ArtPack.Ready(u.Def.Art))
                     {
-                        if (_shownId != id) return;
-                        _shownId = -1; // 4帧图包到达后重排一次，确保 FrameBox 从静态紧裁图平滑切到帧画布锚点
-                        Sync(false);
-                    });
+                        string art = u.Def.Art;
+                        Art.Late(Root, art, () =>
+                        {
+                            if (_shownId != id) return;
+                            _shownId = -1; // 4帧图包到达后重排一次，确保 FrameBox 从静态紧裁图平滑切到帧画布锚点
+                            Sync(false);
+                        });
+                    }
                 }
                 var sprite = _anim[0];
                 Vector2[] pos;
@@ -2214,21 +2258,25 @@ namespace Liangshan
                     case 1: pos = new[] { new Vector2(0, 0) }; size = 1.02f; break;
                     case 2: pos = new[] { new Vector2(-0.22f, 0.02f), new Vector2(0.22f, -0.02f) }; size = 0.86f; break;
                     case 3: pos = new[] { new Vector2(0, 0.13f), new Vector2(-0.23f, -0.05f), new Vector2(0.23f, -0.07f) }; size = 0.76f; break;
-                    default: pos = new[] { new Vector2(0, 0) }; size = 1.28f; break;
+                    default: pos = new[] { new Vector2(0, 0) }; size = useStar4Art ? 1.46f : 1.28f; break;
                 }
                 // 对齐石垛顶面凹槽正中（frame 在 -0.10 时顶面凹槽从 y=-0.22 到 y=+0.34，中心 +0.06；feet=-0.06 让鞋底稳踩在凹槽石心 y=1014，绝不压前沿蓝线）。
                 float feet = -0.06f;
+                if (useStar4Art)
+                {
+                    _star4Aura = WorldFx.Spr(_figs, Art.SoftDot, new Vector2(0f, feet + size * 0.44f), size * 1.45f, 0, Pal.Hex("FFD84A").A(0.45f), "s4aura");
+                }
                 for (int i = 0; i < pos.Length; i++)
                 {
-                    var box = Art.FrameBox(u.Def.Art, size);
+                    var box = useStar4Art ? (Size: size, CenterY: size * 0.49f) : Art.FrameBox(u.Def.Art, size);
                     // AnimMeta.Info 按 ArtCdn 4帧画布测算；若当前回退的是 Resources Tight 静态单图，按原图高计算避免偏北悬浮。
-                    if (_anim.Length <= 1) box = (size, size * 0.5f);
-                    float cx = pos[i].x + HeroXBias(u.Def.Art) * size;
+                    if (!useStar4Art && _anim.Length <= 1) box = (size, size * 0.5f);
+                    float cx = pos[i].x + (useStar4Art ? 0f : HeroXBias(u.Def.Art) * size);
                     var home = new Vector2(cx, feet + pos[i].y + box.CenterY);
                     var sh = WorldFx.Spr(_figs, Art.GroundShadow, new Vector2(pos[i].x, feet + pos[i].y + 0.01f), size * 0.7f, 0, new Color(0.06f, 0.09f, 0.14f, 0.46f), "sh");
                     sh.transform.localScale = new Vector3(size * 0.68f, size * 0.21f, 1);
                     var body = Bend.Use(WorldFx.Spr(_figs, sprite, home, box.Size, 0, null, "fig"));
-                    _bend = Bend.Meta(u.Def.Art);
+                    _bend = useStar4Art ? default : Bend.Meta(u.Def.Art);
                     // 对标《永远的蔚蓝星球》实机：2星双人、3星三人保持同一朝向整齐列队，绝不镜像翻转导致兵器对撞糊成一团。
                     body.flipX = false;
                     _bodies.Add(body);
@@ -2244,10 +2292,14 @@ namespace Liangshan
                 }
                 if (u.Star >= 4)
                 {
-                    _crown = WorldFx.Spr(_figs, Art.Img("ic_crown"), new Vector2(0, feet + size + 0.05f), 0.44f, 0, null, "crown");
+                    _crown = WorldFx.Spr(_figs, Art.Img("ic_crown"), new Vector2(0, feet + size + 0.05f), 0.46f, 0, null, "crown");
                 }
-                var c = Pal.Star[u.Star - 1];
-                _ring.color = c.A(u.Star == 1 ? 0.0f : 0.5f);
+                if (u.IsAlly)
+                {
+                    _allyBadge = WorldFx.Spr(_figs, Art.Img("ic_flag"), new Vector2(0.42f, feet + 0.24f), 0.38f, 0, Color.white, "ally");
+                }
+                var c = u.IsAlly ? Pal.Hex("3EE68A") : Pal.Star[u.Star - 1];
+                _ring.color = c.A(u.Star == 1 && !u.IsAlly ? 0.0f : 0.62f);
                 ApplyOrder(false);
             }
 
@@ -2259,7 +2311,7 @@ namespace Liangshan
                 {
                     var sr = c.GetComponent<SpriteRenderer>();
                     float y = c.localPosition.y;
-                    sr.sortingOrder = baseOrder + (c.name == "sh" ? 0 : 5) + Mathf.RoundToInt(-y * 20f) + (c.name == "crown" ? 40 : 0);
+                    sr.sortingOrder = baseOrder + (c.name == "sh" ? 0 : c.name == "s4aura" ? 2 : 5) + Mathf.RoundToInt(-y * 20f) + (c.name == "crown" || c.name == "ally" ? 40 : 0);
                     n++;
                 }
             }

@@ -56,8 +56,9 @@ namespace Liangshan
             // 兽首大图标（嵌于对应品质雕花方框内）+ 品质角标
             Slot(left, TotemSlot(t.Rarity), 116, new Vector2(-156, lh * 0.5f - 74));
             Ui.Icon(left, Meta.TotemIcon(t), 84, new Vector2(-156, lh * 0.5f - 72));
-            var rTag = Ui.Box(left, new Vector2(96, 34), new Vector2(-156, lh * 0.5f - 132), rStroke.A(0.88f), Art.Pill);
-            Ui.Outlined(rTag.transform, Meta.TotemRarityNames[t.Rarity], 22, QualGlow(t.Rarity), new Vector2(0, 1), new Vector2(96, 34), Pal.Ink, 1.4f);
+            var rTag = Ui.Pill(left, new Vector2(108, 36), new Vector2(-156, lh * 0.5f - 132),
+                t.Rarity >= 4 ? Ui.PillStyle.Crimson : t.Rarity == 3 ? Ui.PillStyle.Gold : Ui.PillStyle.Azure, "rTag");
+            Ui.Outlined(rTag.transform, Meta.TotemRarityNames[t.Rarity], 21, Color.white, new Vector2(0, 1), new Vector2(92, 34), Pal.Ink, 1.5f);
 
             Ui.Outlined(left, Meta.TotemFullName(t), 33, Color.white, new Vector2(44, lh * 0.5f - 48), new Vector2(280, 46), rStroke, 2.2f, TextAnchor.MiddleLeft);
 
@@ -75,9 +76,9 @@ namespace Liangshan
 
             // 部位 + 基础攻击条
             var subBar = new Vector2(46, lh * 0.5f - 104);
-            Ui.Box(left, new Vector2(276, 40), subBar, new Color(0, 0, 0, 0.22f), Art.Pill);
-            Ui.Icon(left, Meta.Equips[t.Slot].Icon, 32, subBar + new Vector2(-112, 0));
-            Ui.Outlined(left, $"{Meta.Equips[t.Slot].Name}    攻击 +{Meta.TotemAtk(t)}", 24, Color.white, subBar + new Vector2(14, 1), new Vector2(236, 38), Pal.Ink, 1.5f, TextAnchor.MiddleLeft);
+            Ui.Pill(left, new Vector2(286, 42), subBar, Ui.PillStyle.Obsidian, "subBar");
+            Ui.Icon(left, Meta.Equips[t.Slot].Icon, 32, subBar + new Vector2(-108, 0));
+            Ui.Outlined(left, $"{Meta.Equips[t.Slot].Name}    攻击 +{Meta.TotemAtk(t)}", 23, Color.white, subBar + new Vector2(14, 1), new Vector2(236, 38), Pal.Ink, 1.5f, TextAnchor.MiddleLeft);
 
             // 图腾效果内框
             Ui.Box(left, new Vector2(lw - 44, 212), new Vector2(0, -20), Pal.Hex("EFECE4"), Art.RoundedSmall);
@@ -95,11 +96,11 @@ namespace Liangshan
                 // v1.1.0 洗炼吉运保底进度条（满 15 次直接免费自选心仪词条！）
                 int luck = Mathf.Clamp(S.TotemRefineLuck, 0, Meta.TotemRefineLuckMax);
                 bool luckFull = Meta.CanClaimRefineLuckPick(S, t);
-                var luckPill = Ui.Box(left, new Vector2(228, 36), new Vector2(104, -86),
-                    luckFull ? Pal.Hex("E89A1C") : Pal.Hex("DCD6C8"), Art.Pill, "luckPill");
+                var luckPill = Ui.Pill(left, new Vector2(240, 40), new Vector2(102, -86),
+                    luckFull ? Ui.PillStyle.Gold : Ui.PillStyle.Ivory, "luckPill");
                 var luckTx = Ui.Outlined(luckPill.transform, luckFull ? "吉运满 · 点此自选" : $"吉运自选 {luck}/{Meta.TotemRefineLuckMax}",
-                    18, luckFull ? Pal.Hex("FFFBE0") : Pal.Hex("5E564A"), Vector2.zero, new Vector2(216, 34),
-                    luckFull ? Pal.Hex("4A2404") : Color.clear, luckFull ? 1.4f : 0f);
+                    18, luckFull ? Pal.Hex("FFFBE0") : Pal.Hex("4A3B28"), Vector2.zero, new Vector2(214, 34),
+                    luckFull ? Pal.Hex("4A2404") : Color.clear, luckFull ? 1.5f : 0f);
                 luckTx.verticalOverflow = VerticalWrapMode.Overflow;
                 if (luckFull)
                 {
@@ -227,7 +228,7 @@ namespace Liangshan
             Ui.Outlined(head.transform, $"{Meta.TotemFullName(t)} · 不满意可保留原词条", 27, Pal.Hex("FFE99C"),
                 new Vector2(36f, 22f), new Vector2(610f, 38f), Pal.Hex("241206"), 1.8f, TextAnchor.MiddleLeft);
             int luck = Mathf.Clamp(S.TotemRefineLuck, 0, Meta.TotemRefineLuckMax);
-            Bar(head.transform, new Vector2(36f, -24f), new Vector2(560f, 24f),
+            Bar(head.transform, new Vector2(36f, -24f), new Vector2(560f, 30f),
                 (float)luck / Meta.TotemRefineLuckMax, Pal.Gold,
                 luck >= Meta.TotemRefineLuckMax ? $"吉运已满 {luck}/{Meta.TotemRefineLuckMax} · 可免费自选词条！" : $"吉运自选保底：{luck}/{Meta.TotemRefineLuckMax}");
 
@@ -241,8 +242,8 @@ namespace Liangshan
             leftCard.anchoredPosition = new Vector2(-206f, 20f);
             Ui.Box(leftCard, new Vector2(382f, 292f), new Vector2(0f, -4f), Pal.Shadow, Art.Rounded);
             Ui.Box(leftCard, new Vector2(376f, 286f), Vector2.zero, Pal.Hex("EFECE4"), Art.Rounded);
-            var oldTag = Ui.Box(leftCard, new Vector2(168f, 40f), new Vector2(0f, 102f), Pal.Hex("647486"), Art.Pill);
-            Ui.Outlined(oldTag.transform, "当前原词条", 23, Color.white, Vector2.zero, new Vector2(160f, 36f), Pal.Ink, 1.5f);
+            var oldTag = Ui.Pill(leftCard, new Vector2(198f, 44f), new Vector2(0f, 102f), Ui.PillStyle.Azure, "oldTag");
+            Ui.Outlined(oldTag.transform, "当前原词条", 22, Color.white, Vector2.zero, new Vector2(168f, 36f), Pal.Ink, 1.6f);
             var oldEff = Ui.Label(leftCard, Meta.TotemEffectText(oldTmp, true), 27, Pal.Hex("2B333C"),
                 new Vector2(0f, -12f), new Vector2(326f, 148f), TextAnchor.MiddleCenter, Fonts.Heavy);
             oldEff.lineSpacing = 1.24f;
@@ -257,8 +258,8 @@ namespace Liangshan
             Ui.Box(rightCard, new Vector2(382f, 292f), new Vector2(0f, -4f), Pal.Shadow, Art.Rounded);
             Ui.Box(rightCard, new Vector2(376f, 286f), Vector2.zero, newRare ? Pal.Hex("D88418") : Pal.Hex("3C9E62"), Art.Rounded);
             Ui.Box(rightCard, new Vector2(368f, 278f), Vector2.zero, newRare ? Pal.Hex("FFF9EA") : Pal.Hex("F4FCF6"), Art.Rounded);
-            var newTag = Ui.Box(rightCard, new Vector2(196f, 40f), new Vector2(0f, 102f), newRare ? Pal.Hex("D96B14") : Pal.Hex("2E9654"), Art.Pill);
-            Ui.Outlined(newTag.transform, newRare ? "稀有新词条！" : "新洗出词条", 23, Color.white, Vector2.zero, new Vector2(190f, 36f), Pal.Ink, 1.5f);
+            var newTag = Ui.Pill(rightCard, new Vector2(220f, 44f), new Vector2(0f, 102f), newRare ? Ui.PillStyle.Gold : Ui.PillStyle.Jade, "newTag");
+            Ui.Outlined(newTag.transform, newRare ? "稀有新词条！" : "新洗出词条", 22, Color.white, Vector2.zero, new Vector2(188f, 36f), Pal.Hex("3E1C04"), 1.6f);
             var newEff = Ui.Label(rightCard, Meta.TotemEffectText(newTmp, true), 27, Pal.Hex("1D2A24"),
                 new Vector2(0f, -12f), new Vector2(326f, 148f), TextAnchor.MiddleCenter, Fonts.Heavy);
             newEff.lineSpacing = 1.2f;

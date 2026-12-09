@@ -86,7 +86,7 @@ namespace Liangshan.Sim
         public float Dps => Buff.HasValue ? 0 : Coef * Count * (Chan > 0 ? Chan / Tick : 1f) / System.Math.Max(Interval, Chan + 0.1f);
     }
 
-    public enum StageMode { Main, Daily, Escort }
+    public enum StageMode { Main, Daily, Escort, Coop }
 
     /// <summary>一波的兵种配比：累计阈值，Base + Grow × 波次，From 波起出现。</summary>
     public struct TroopMix
@@ -2003,6 +2003,70 @@ namespace Liangshan.Sim
                 EliteKinds = b.EliteKinds, Troops = Mix1, HpMul = b.HpMul * 0.9f, AtkMul = b.AtkMul, CountMul = 0.6f,
                 WallHp = ws.WallBaseHp, StartCoins = eco.StartCoins,
                 Mode = StageMode.Escort,
+            };
+        }
+
+        /// <summary>v1.2.0 Sprint B2：前 8 位高频主 C 专属 4 星满星觉醒大形态贴图名（无则返回 null）。</summary>
+        public static string Star4Art(HeroId h)
+        {
+            switch (h)
+            {
+                case HeroId.HuaRong:   return "hero_huarong_s4";
+                case HeroId.WuSong:    return "hero_wusong_s4";
+                case HeroId.LinChong:  return "hero_linchong_s4";
+                case HeroId.GuanSheng: return "hero_guansheng_s4";
+                case HeroId.LingZhen:  return "hero_lingzhen_s4";
+                case HeroId.GongSun:   return "hero_gongsun_s4";
+                case HeroId.LuZhiShen: return "hero_luzhishen_s4";
+                case HeroId.YanQing:   return "hero_yanqing_s4";
+                default: return null;
+            }
+        }
+
+        public static bool HasStar4Form(HeroId h) => Star4Art(h) != null;
+
+        public static string Star4Title(HeroId h)
+        {
+            switch (h)
+            {
+                case HeroId.HuaRong:   return "金翎神臂 · 满星觉醒";
+                case HeroId.WuSong:    return "醉拳伏虎 · 满星觉醒";
+                case HeroId.LinChong:  return "风雪枪神 · 满星觉醒";
+                case HeroId.GuanSheng: return "青龙武圣 · 满星觉醒";
+                case HeroId.LingZhen:  return "轰天雷尊 · 满星觉醒";
+                case HeroId.GongSun:   return "紫微雷尊 · 满星觉醒";
+                case HeroId.LuZhiShen: return "金刚禅师 · 满星觉醒";
+                case HeroId.YanQing:   return "天巧金弩 · 满星觉醒";
+                default: return "天罡满星觉醒";
+            }
+        }
+
+        /// <summary>v1.2.0 Sprint B1：双寨联防异步合作本（6 波高密精英 + 借兄台两位 2★ 王牌直守右翼）。</summary>
+        public static LevelDef CoopStage(int cleared, string allyName = "梁山兄台")
+        {
+            int n = System.Math.Max(5, System.Math.Min(LevelCount, cleared));
+            var b = Level(n);
+            var ws = Balance.Current.WaveStage;
+            var eco = Balance.Current.Economy;
+            return new LevelDef
+            {
+                No = n, Chapter = b.Chapter, Index = b.Index,
+                Name = "双寨联防 · 借兄助阵", Bg = b.Bg,
+                Intro = "借兄台王牌双核守满 6 波，赢神兵箱与洗炼石",
+                Waves = 6, BossWave = 6, RageWave = 5,
+                EliteWaves = new[] { 2, 4, 5 },
+                EliteKinds = b.EliteKinds,
+                Troops = b.Troops,
+                BossKind = BossOrder[(n % BossOrder.Length + BossOrder.Length) % BossOrder.Length],
+                BossMul = 1.05f,
+                HpMul = b.HpMul * 1.02f,
+                AtkMul = b.AtkMul,
+                CountMul = b.CountMul + 0.14f,
+                WallHp = ws.WallBaseHp * 1.15f,
+                StartCoins = eco.StartCoins + 40,
+                BuffRole = BuffCycle[(n % BuffCycle.Length + BuffCycle.Length) % BuffCycle.Length],
+                BuffPct = 0.35f,
+                Mode = StageMode.Coop,
             };
         }
 

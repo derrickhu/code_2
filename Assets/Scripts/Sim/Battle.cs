@@ -21,6 +21,8 @@ namespace Liangshan.Sim
         public bool Wild;
         /// <summary>该单位累计普攻轮次（用于三合一觉醒「每3轮额外流星齐射/刀气乱舞」节拍触发）。</summary>
         public int Casts;
+        /// <summary>v1.2.0 双寨联防：是否为借调兄台预置助阵的 2★ 王牌友军。</summary>
+        public bool IsAlly;
         public HeroDef Def => Defs.Hero(Hero);
     }
 
@@ -305,6 +307,17 @@ namespace Liangshan.Sim
                 _bondFlyCav += bd.FlyCav;
             }
             for (int i = 0; i < Layout.BaseSlots; i++) AddSlot();
+            // v1.2.0 双寨联防：右翼预置兄台 2 位 2★ 王牌助阵好汉（0 秒即开战，支持倍速/暂停）
+            if (Stage.Mode == StageMode.Coop && Lo.CoopAllyHeroes != null && Lo.CoopAllyHeroes.Length > 0)
+            {
+                int count = Math.Min(2, Lo.CoopAllyHeroes.Length);
+                int startSlot = Math.Max(0, Slots.Count - count);
+                for (int i = 0; i < count; i++)
+                {
+                    var sl = Slots[startSlot + i];
+                    sl.Unit = new Unit { Id = _nextId++, Hero = Lo.CoopAllyHeroes[i], Star = 2, IsAlly = true };
+                }
+            }
             foreach (var id in Lo.StartPerks)
             {
                 var p = Defs.Perk(id);

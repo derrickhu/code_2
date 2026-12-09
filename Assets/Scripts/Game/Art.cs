@@ -117,7 +117,10 @@ namespace Liangshan
         public static Sprite Chevron => Get("chevron", () => ChevronTex(96));
         /// <summary>怪物头顶利落微圆角扁框（对标参考图紧致直角感矩形条，杜绝肥厚大圆胶囊）。</summary>
         public static Sprite HpBarRect => Get("hpbar_rect", () => RoundRect(128, 12, 0));
-        public static Sprite Pill => Get("pill", () => RoundRect(256, 126, 0));
+        public static bool Has(string name) => !string.IsNullOrEmpty(name) && Resources.Load<Sprite>("Art/" + name) != null;
+
+        /// <summary>工作室高定雕金珐琅 9-Slice 胶囊兜底贴图（全面禁绝程序裸画单色椭圆）。</summary>
+        public static Sprite Pill => Get("pill", () => Has("ui/pill_neutral") ? Skin("pill_neutral") : RoundRect(256, 126, 0));
         public static Sprite Circle => Get("circle", () => Disc(256, 0.02f));
         public static Sprite SoftDot => Get("softdot", () => Disc(128, 1f));
         /// <summary>上实下透的竖向渐变，用来做窄边的柔和过渡。</summary>
@@ -539,6 +542,7 @@ namespace Liangshan
         /// <summary>左、下、右、上。横条类上下为 0，配合按高度缩放使用。</summary>
         static Vector4 SkinBorder(string n)
         {
+            if (n.StartsWith("pill_")) return new Vector4(48, 0, 48, 0);
             if (n.EndsWith("_lip") && n.StartsWith("btn_")) return new Vector4(46, 46, 46, 46);
             if (n.EndsWith("_well") && n.StartsWith("btn_")) return new Vector4(22, 22, 22, 22);
             if (n.StartsWith("btn_")) return new Vector4(38, 38, 38, 38);

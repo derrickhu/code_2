@@ -352,12 +352,19 @@ namespace Liangshan
         bool _guideLv2Debut;
         bool _spentStaminaThisRun;
         bool _escortRecordOnly;
+        CoopAllySnapshot _coopAlly;
 
         public void StartDaily() => Play(Defs.DailyStage(Profile.S.Cleared, Profile.Today));
 
         public void StartEscort() => Play(Defs.EscortStage(Profile.S.Cleared));
 
-        /// <summary>出征检查体力和次数：主线耗体力，校场演武与生辰纲免体力（生辰纲次数用完后仍可纯冲刺最高挑担纪录）。</summary>
+        public void StartCoop(CoopAllySnapshot ally)
+        {
+            _coopAlly = ally;
+            if (!Play(Defs.CoopStage(Profile.S.Cleared, ally?.Name ?? "梁山兄台"))) _coopAlly = null;
+        }
+
+        /// <summary>出征检查体力和次数：主线耗体力，校场演武、生辰纲与双寨联防免体力。</summary>
         public bool Play(LevelDef st)
         {
             var s = Profile.S;
@@ -365,6 +372,8 @@ namespace Liangshan
             int maxDaily = Meta.DailyTriesMax + s.AdDailyTries;
             int maxEscort = Meta.EscortTriesMax + s.AdEscortTries;
             if (st.Mode == StageMode.Daily && s.DailyTries >= maxDaily && !auto) { Ui.Toast("今日挑战次数已用完", 200); return false; }
+            if (st.Mode == StageMode.Coop && Meta.CoopTriesLeft(s) <= 0 && !auto) { Ui.Toast("今日双寨联防次数已用完", 200); return false; }
+            if (st.Mode != StageMode.Coop) _coopAlly = null;
             bool freeFirstGuide = st.Mode == StageMode.Main && st.No == 1 && s.Cleared == 0 && s.Battles == 0 && s.GuideStage == Meta.GuideNone;
             bool needStamina = st.Mode == StageMode.Main && !freeFirstGuide;
             if (!auto && needStamina && !Meta.Spend(s, Cur.Stamina, Meta.BattleStamina))
@@ -397,6 +406,10 @@ namespace Liangshan
                 if (s.EscortTries < maxEscort) s.EscortTries++;
                 else _escortRecordOnly = !auto;
                 if (!Meta.HasGuideFlag(s, Meta.GF_EscortUnlock)) Meta.SetGuideFlag(s, Meta.GF_EscortUnlock);
+            }
+            if (st.Mode == StageMode.Coop)
+            {
+                if (!auto) s.CoopTries++;
             }
             if (st.Mode == StageMode.Main) s.Selected = st.No;
             Profile.Save();
@@ -446,7 +459,18 @@ namespace Liangshan
             _stage = st;
             _settled = false;
             var lo = Meta.BuildLoadout(Profile.S, null, _gearTrial);
-            var need = BattleArt(st, lo.Lineup);
+            if (st.Mode == StageMode.Coop && _coopAlly != null)
+            {
+                Meta.ApplyCoopAllyLoadout(lo, Profile.S, _coopAlly);
+            }
+            var artLineup = lo.Lineup;
+            if (lo.CoopAllyHeroes != null && lo.CoopAllyHeroes.Length > 0)
+            {
+                var merged = new List<HeroId>(lo.Lineup);
+                foreach (var ah in lo.CoopAllyHeroes) if (!merged.Contains(ah)) merged.Add(ah);
+                artLineup = merged.ToArray();
+            }
+            var need = BattleArt(st, artLineup);
             ArtPack.Keep(need);
             WithArt(need, () => Begin(st, lo));
         }
@@ -512,7 +536,7 @@ namespace Liangshan
             }
             _floatLayer.SetAsFirstSibling();
             Sfx.PlayMusic(st.Mode == StageMode.Main && st.IsChapterBoss ? Bgm.Boss : Bgm.Battle);
-            string mode = st.Mode == StageMode.Daily ? "daily" : st.Mode == StageMode.Escort ? "escort" : "main";
+            string mode = st.Mode == StageMode.Daily ? "daily" : st.Mode == StageMode.Escort ? "escort" : st.Mode == StageMode.Coop ? "coop" : "main";
             Analytics.LevelStart(st.No, st.Title, mode);
         }
 
@@ -536,6 +560,7 @@ namespace Liangshan
             var r = Compute(b, win);
             Meta.Give(s, r);
             Meta.FinishMain(s, b.Stage, win, r, b.PortersKilled);
+            if (b.Stage.Mode == StageMode.Coop && win) s.CoopClears++;
             if (b.Stage.Mode == StageMode.Escort && b.PortersKilled > prevPorters)
                 Ui.Toast($"刷新生辰纲最高纪录：{b.PortersKilled} 担！", 230);
             Meta.MarkSeen(s, b.Seen);
@@ -1562,8 +1587,137 @@ namespace Liangshan
             yield return WaitReal(0.25f);
         }
 
+        /// <summary>v1.2.0 Sprint B + 工作室高定雕金胶囊全套实机自检截图（双分辨 9:16 + 19.5:9）。</summary>
+        IEnumerator SprintBQaShots()
+        {
+            Sfx.On = false;
+            Sfx.Music = false;
+            Sfx.VoiceOn = false;
+            var s = Meta.ExpectedSave(12);
+            s.Cleared = 11;
+            s.Selected = 12;
+            s.TutorialDone = 1;
+            s.GuideStage = Meta.GuideLoopDone;
+            s.GuideFlags = ~0;
+            s.CoopTries = 0;
+            s.AdCoopTries = 0;
+            s.ChivalryRentDay = 0;
+            s.CoopClears = 3;
+            s.RefineStones = 18;
+            s.TotemRefineLuck = 11;
+            s.Totems.Clear();
+            var rng = new Rng(20261209);
+            var t1 = Meta.RollTotem(s, 3, rng, 0);
+            t1.Beast = 0; t1.Kind = 2;
+            var t2 = Meta.RollTotem(s, 4, rng, 0);
+            t2.Beast = 5; t2.Kind = 14;
+            Meta.ToggleInlayTotem(s, t1.Id); // 故意留更高品质图腾在背包，触发「一键最优」红点
+            s.HeroLv[(int)HeroId.HuaRong] = 8;
+            s.HeroLv[(int)HeroId.WuSong] = 8;
+            s.HeroLv[(int)HeroId.LinChong] = 8;
+            s.HeroLv[(int)HeroId.LingZhen] = 8;
+            s.Lineup = new[] { (int)HeroId.WuSong, (int)HeroId.HuaRong, (int)HeroId.LinChong, (int)HeroId.LingZhen };
+            Profile.Use(s);
+
+            // 1. 精简后主城出征页（左右 3 vs 3 呼吸侧翼 + 高定雕金道路/羁绊/扫荡铭牌）
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(0.75f);
+            yield return Snap("sb_01_home_clean");
+
+            // 1b. 福利 5 页签无缝互切验收（福利 + 七日签到 + 聚义宴底页签）
+            MetaUi.Welfare(_home.Layer);
+            yield return WaitReal(0.45f);
+            yield return Snap("sb_10_welfare_5tabs");
+            Ui.Discard(_home.Layer.Find("modal_welfare"));
+            MetaUi.SignIn(_home.Layer);
+            yield return WaitReal(0.45f);
+            yield return Snap("sb_11_signin_5tabs");
+            Ui.Discard(_home.Layer.Find("modal_sign"));
+            MetaUi.Meals(_home.Layer);
+            yield return WaitReal(0.45f);
+            yield return Snap("sb_12_meals_5tabs");
+            Ui.Discard(_home.Layer.Find("modal_meals"));
+
+            // 2. 山寨地图（全新第 6 英雄地标「双寨联防」）
+            ShowHome(HomeScreen.TabFort);
+            yield return WaitReal(0.65f);
+            yield return Snap("sb_02_fort_map");
+
+            // 3. 「双寨联防 · 借兄台一战」轻社交合作大厅（含侠义分红 + 5 位兄台王牌快照 + 摇人助战）
+            MetaUi.CoopHub(_home.Layer);
+            yield return WaitReal(0.55f);
+            yield return Snap("sb_03_coop_hub");
+
+            // 4. 寨主装备图腾页（全新翡翠「一键最优」按钮与「强化」齐平 + 雕金图腾计数铭牌）
+            ShowHome(HomeScreen.TabForge);
+            yield return WaitReal(0.60f);
+            yield return Snap("sb_06_forge_optimal");
+
+            // 5. 洗炼词条二选一（验证高定雕金珐琅胶囊替换前后对比）
+            MetaUi.TotemRefineCompare(_home.Layer, t1.Id, t1.Kind, 14);
+            yield return WaitReal(0.50f);
+            yield return Snap("sb_09_refine_luxury");
+
+            // 6. 双寨联防实战（右翼 2 位兄台 2★ 王牌助阵 + 高定雕金波次/银两/增益铭牌）
+            var ally = Meta.CoopAllies(s, Profile.Today)[0];
+            StartCoop(ally);
+            while (_battle == null) yield return null;
+            var b = _battle.B;
+            var hud = _battle.Hud;
+            b.Wave = 3;
+            b.Coins = 280;
+            b.BoonOffered = true;
+            b.BoonPending = false;
+            b.Slots[0].Unit = new Unit { Id = 9301, Hero = HeroId.HuaRong, Star = 2, Cd = 0.4f };
+            b.Slots[1].Unit = new Unit { Id = 9302, Hero = HeroId.LinChong, Star = 2, Cd = 0.5f };
+            _battle.SyncAllSlotsForQa();
+            var sold = Defs.Enemy(EnemyKind.Soldier);
+            var cav = Defs.Enemy(EnemyKind.Cavalry);
+            b.Enemies.Clear();
+            for (int i = 0; i < 8; i++)
+                b.Enemies.Add(new Enemy { Id = 9400 + i, Def = i % 2 == 0 ? cav : sold, Hp = 6000, MaxHp = 6000, Pos = new V2(-2.1f + (i % 4) * 1.4f, 1.3f + (i / 4) * 1.6f) });
+            yield return WaitReal(0.55f);
+            yield return Snap("sb_04_coop_battle");
+
+            // 7. 智多星锦囊（验证 3D 立体釉面「立即施计」钮替换平面椭圆）
+            hud.OpenBoonModalForQa();
+            yield return WaitReal(0.50f);
+            yield return Snap("sb_08_boon_luxury");
+            hud.ClosePanel();
+            yield return WaitReal(0.25f);
+
+            // 8. 4★ 满星觉醒大形态上墙（武松/花荣/林冲/关胜全员 4★ 专属觉醒形态 + 金色觉醒切镜！）
+            b.Slots[0].Unit = new Unit { Id = 9501, Hero = HeroId.HuaRong, Star = 4, Cd = 0.5f };
+            b.Slots[1].Unit = new Unit { Id = 9502, Hero = HeroId.WuSong, Star = 4, Cd = 0.5f };
+            b.Slots[2].Unit = new Unit { Id = 9503, Hero = HeroId.LinChong, Star = 4, Cd = 0.5f };
+            b.Slots[3].Unit = new Unit { Id = 9504, Hero = HeroId.GuanSheng, Star = 4, Cd = 0.5f };
+            _battle.SyncAllSlotsForQa();
+            yield return WaitReal(0.45f);
+            hud.ShowCutInForQa(HeroId.WuSong, Defs.Star4Title(HeroId.WuSong), "★ 满星觉醒变身");
+            yield return WaitReal(0.36f);
+            yield return Snap("sb_05_star4_form");
+            yield return WaitReal(1.20f);
+
+            // 9. 胜利结算「梁山今日功劳簿」趣味战报卡 + 晒功劳簿 CTA
+            b.DamageBy[(int)HeroId.WuSong] = 285000f;
+            b.DamageBy[(int)HeroId.HuaRong] = 88000f;
+            b.DamageBy[(int)HeroId.LinChong] = 52000f;
+            b.DamageBy[(int)HeroId.LingZhen] = 31000f;
+            b.LordDamage = 18000f;
+            hud.ForceEndForQa(true);
+            yield return WaitReal(0.95f);
+            yield return Snap("sb_07_victory_merit");
+            yield return WaitReal(0.25f);
+        }
+
         IEnumerator SelfCheck()
         {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sprintbqa") >= 0)
+            {
+                yield return SprintBQaShots();
+                Application.Quit(0);
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sprintaqa") >= 0)
             {
                 yield return SprintAQaShots();

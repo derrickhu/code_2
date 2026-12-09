@@ -218,6 +218,8 @@ namespace Liangshan
             _v.Paused = false;
         }
 
+        public void ForceEndForQa(bool win) => GmEnd(win);
+
         void GmWin() => GmEnd(true);
 
         void GmLose() => GmEnd(false);
@@ -235,25 +237,23 @@ namespace Liangshan
 
         void BuildTop()
         {
-            var title = TopRt(0, 60, new Vector2(720, 80), "title");
-            _title = Ui.Outlined(title, B.Stage.Title, 50, Color.white, Vector2.zero, new Vector2(720, 80), Pal.Hex("102236"), 3.5f);
-            _wavePill = TopRt(0, 126, new Vector2(276, 54), "wave");
-            Ui.Box(_wavePill, new Vector2(276, 54), Vector2.zero, Pal.Hex("5E82A4").A(0.55f), Art.Pill);
-            Ui.Box(_wavePill, new Vector2(270, 48), Vector2.zero, Pal.Hex("132232").A(0.84f), Art.Pill);
-            _wave = Ui.Outlined(_wavePill, $"波次：1/{B.Stage.Waves}", 32, Pal.Cream, new Vector2(0, 1), new Vector2(270, 48), Pal.Hex("0D1824"), 2f);
+            var title = TopRt(0, 60, new Vector2(760, 76), "title");
+            _title = Ui.Outlined(title, B.Stage.Title, 48, Color.white, Vector2.zero, new Vector2(760, 66), Pal.Hex("102236"), 3.5f);
+            MetaUi.Fit(_title, 32);
+            _wavePill = TopRt(0, 126, new Vector2(292, 54), "wave");
+            Ui.Pill(_wavePill, new Vector2(292, 54), Vector2.zero, Ui.PillStyle.Obsidian, "waveBg");
+            _wave = Ui.Outlined(_wavePill, $"波次：1/{B.Stage.Waves}", 31, Pal.Cream, new Vector2(0, 1), new Vector2(268, 48), Pal.Hex("0D1824"), 2f);
             if (B.Stage.BuffRole.HasValue)
             {
-                var buff = TopRt(-276, 126, new Vector2(228, 48), "buff");
-                Ui.Box(buff, new Vector2(228, 46), Vector2.zero, Pal.Hex("1F523A").A(0.88f), Art.Pill);
-                Ui.Outlined(buff, B.Stage.BuffText, 24, Pal.Hex("C8FFB8"), new Vector2(0, 1), new Vector2(222, 46), Pal.Ink, 1.5f);
+                var buff = TopRt(-282, 126, new Vector2(246, 48), "buff");
+                Ui.Pill(buff, new Vector2(246, 48), Vector2.zero, Ui.PillStyle.Jade, "buffBg");
+                Ui.Outlined(buff, B.Stage.BuffText, 23, Pal.Hex("EEFFDC"), new Vector2(0, 1), new Vector2(218, 44), Pal.Hex("0C2C1A"), 1.6f);
             }
 
-            // 狂暴后挂在波次下面的红色提示条
-            _rageTag = TopRt(0, 184, new Vector2(300, 52), "rageTag");
-            Ui.Box(_rageTag, new Vector2(300, 48), new Vector2(0, -3), Pal.Shadow, Art.Pill);
-            Ui.Box(_rageTag, new Vector2(300, 48), Vector2.zero, Pal.Hex("5A1410"), Art.Pill);
-            Ui.Box(_rageTag, new Vector2(290, 38), Vector2.zero, Pal.Hex("C5352A"), Art.Pill);
-            Ui.Icon(_rageTag, "ic_rage", 62, new Vector2(-122, 6));
+            // 狂暴后挂在波次下面的朱砂雕金提示条
+            _rageTag = TopRt(0, 184, new Vector2(316, 52), "rageTag");
+            Ui.Pill(_rageTag, new Vector2(316, 52), Vector2.zero, Ui.PillStyle.Crimson, "rageBg");
+            Ui.Icon(_rageTag, "ic_rage", 58, new Vector2(-124, 5));
             Ui.Outlined(_rageTag, "敌军进入狂暴", 28, Color.white, new Vector2(18, 1), new Vector2(240, 44), Pal.Hex("5A1410"), 2f);
             _rageTag.gameObject.SetActive(false);
 
@@ -332,16 +332,12 @@ namespace Liangshan
             _hpText = Ui.Outlined(_hpBar, "6000", 36, Color.white, new Vector2(416, 44), new Vector2(160, 48), Pal.Hex("0E1A28"), 2.6f, TextAnchor.MiddleLeft);
             heart.rectTransform.anchoredPosition = new Vector2(315, 44);
 
-            // 银两：紧贴血条左下方，深靛鎏金双层胶囊 + 亮银祥云币（数字字号与下方强化/召唤价格统一 36 号）。
-            _coinPill = Ui.Bottom(_root, -444, Ui.FromBottom(-7.22f), new Vector2(198, 68), "coins");
-            Ui.Box(_coinPill, new Vector2(174, 54), new Vector2(14, -4), Pal.Shadow, Art.Pill);
-            Ui.Box(_coinPill, new Vector2(174, 54), new Vector2(14, 0), Pal.Hex("0E1A28"), Art.Pill);
-            Ui.Box(_coinPill, new Vector2(166, 46), new Vector2(14, 0), Pal.Hex("6B8EAD"), Art.Pill);
-            Ui.Box(_coinPill, new Vector2(158, 38), new Vector2(14, 0), Pal.Hex("17293D"), Art.Pill);
-            Ui.Box(_coinPill, new Vector2(144, 15), new Vector2(14, 9), Pal.Hex("233D58"), Art.Pill);
-            Ui.Box(_coinPill, new Vector2(72, 72), new Vector2(-62, -2), Color.black.A(0.28f), Art.Circle);
-            Ui.Box(_coinPill, new Vector2(68, 68), new Vector2(-62, 1), Color.white, Art.Coin);
-            _coins = Ui.Outlined(_coinPill, "100", 36, Color.white, new Vector2(28, 1), new Vector2(132, 50), Pal.Hex("0C1622"), 2.5f);
+            // 银两：紧贴血条左下方，高定玄墨雕金 9-Slice 铭牌 + 亮银祥云币（数字字号与下方强化/召唤价格统一 36 号）。
+            _coinPill = Ui.Bottom(_root, -444, Ui.FromBottom(-7.22f), new Vector2(204, 68), "coins");
+            Ui.Pill(_coinPill, new Vector2(184, 54), new Vector2(14, 0), Ui.PillStyle.Obsidian, "coinBg");
+            Ui.Box(_coinPill, new Vector2(72, 72), new Vector2(-64, -2), Color.black.A(0.28f), Art.Circle);
+            Ui.Box(_coinPill, new Vector2(68, 68), new Vector2(-64, 1), Color.white, Art.Coin);
+            _coins = Ui.Outlined(_coinPill, "100", 36, Color.white, new Vector2(26, 1), new Vector2(132, 50), Pal.Hex("0C1622"), 2.5f);
 
             // 底部按钮：严格镜像对称，上下分栏铭牌，价格字号全栏统一 36 号。
             if (_v.Book)
@@ -352,10 +348,10 @@ namespace Liangshan
             _enhBtn = BottomButton(-304, "强化", out _enhLabel, out _enhCost, out _enhGlow, out _enhRim, out _enhFace, out _enhBevel, () => TryEnhance(), _v.Book);
             _sumBtn = BottomButton(304, "召唤", out _sumLabel, out _sumCost, out _sumGlow, out _sumRim, out _sumFace, out _sumBevel, () => TrySummon(), _v.Drum);
 
-            // 召唤进度刻在点将碉台下层条石正中（对齐蔚蓝星球无黑丸刻字质感）。
+            // 召唤进度刻在点将碉台下层条石正中（高定玄墨雕金铭牌）。
             var leader = Ui.Bottom(_root, 0, 32, new Vector2(150, 44), "leader");
-            Ui.Box(leader, new Vector2(124, 34), Vector2.zero, Pal.Hex("0E1A28").A(0.52f), Art.Pill);
-            _leaderText = Ui.Outlined(leader, "0/5", 32, Pal.Hex("8CE0FF"), new Vector2(0, 1), new Vector2(148, 44), Pal.Hex("0B1520"), 2.4f);
+            Ui.Pill(leader, new Vector2(136, 38), Vector2.zero, Ui.PillStyle.Obsidian, "leaderBg", new Color(1f, 1f, 1f, 0.90f));
+            _leaderText = Ui.Outlined(leader, "0/5", 30, Pal.Hex("8CE0FF"), new Vector2(0, 1), new Vector2(140, 40), Pal.Hex("0B1520"), 2.2f);
             var leaderHit = Ui.Bottom(_root, 0, 158, new Vector2(236, 236), "leaderHit").gameObject.AddComponent<Image>();
             leaderHit.color = new Color(0, 0, 0, 0);
             Ui.Tap(leaderHit, () => LordInfo(), null, false);
@@ -1074,10 +1070,8 @@ namespace Liangshan
             {
                 _mergeTip = Ui.Rect(_root, "mergePreview");
                 _mergeTip.sizeDelta = new Vector2(360, 56);
-                Ui.Box(_mergeTip, new Vector2(360, 54), new Vector2(0, -3), Pal.Shadow, Art.Pill);
-                Ui.Box(_mergeTip, new Vector2(356, 50), Vector2.zero, Pal.Hex("FFE066"), Art.Pill);
-                Ui.Box(_mergeTip, new Vector2(348, 42), Vector2.zero, Pal.Hex("122436"), Art.Pill);
-                _mergeTipText = Ui.Outlined(_mergeTip, "", 24, Color.white, new Vector2(0, 1), new Vector2(340, 40), Pal.Ink, 1.5f);
+                Ui.Pill(_mergeTip, new Vector2(380, 56), Vector2.zero, Ui.PillStyle.Obsidian, "mergeBg");
+                _mergeTipText = Ui.Outlined(_mergeTip, "", 24, Color.white, new Vector2(0, 1), new Vector2(336, 40), Pal.Ink, 1.5f);
             }
             int nextStar = to.Unit.Star + 1;
             bool wild = from.Unit.Wild || to.Unit.Wild;
@@ -1103,7 +1097,8 @@ namespace Liangshan
         {
             if (_v.Auto != null || !_flashedNew.Add(d.Kind)) return;
             if (_newEnemyCard) Destroy(_newEnemyCard.gameObject);
-            var card = TopRt(292, 286, new Vector2(420, 108), "newEnemyFlash");
+            float cardX = _mechBtns != null && _mechBtns.Count > 0 ? 184f : 292f;
+            var card = TopRt(cardX, 286, new Vector2(420, 108), "newEnemyFlash");
             _newEnemyCard = card;
             var cg = card.gameObject.AddComponent<CanvasGroup>();
             cg.blocksRaycasts = false;
@@ -2169,30 +2164,30 @@ namespace Liangshan
                 if (note != null)
                 {
                     var kc = p.RoleGeneric ? Pal.Hex("1C8A62") : KindColor(p.Kind);
-                    Ui.Box(card, new Vector2(cw - 52f, 34f), new Vector2(0, foot), kc.A(0.12f), Art.Pill);
-                    var nt = Ui.Label(card, note, 20, kc, new Vector2(0, foot), new Vector2(cw - 64f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
-                    nt.fontSize = 20;
+                    Ui.Pill(card, new Vector2(cw - 44f, 38f), new Vector2(0, foot), p.RoleGeneric ? Ui.PillStyle.Jade : Ui.PillStyle.Ivory, "noteBg");
+                    var nt = Ui.Label(card, note, 19, p.RoleGeneric ? Pal.Hex("F2FFF4") : kc, new Vector2(0, foot + 0.5f), new Vector2(cw - 72f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+                    nt.fontSize = 19;
                     nt.resizeTextForBestFit = true;
-                    nt.resizeTextMinSize = 16;
-                    nt.resizeTextMaxSize = 20;
+                    nt.resizeTextMinSize = 15;
+                    nt.resizeTextMaxSize = 19;
                     nt.horizontalOverflow = HorizontalWrapMode.Wrap;
                     nt.verticalOverflow = VerticalWrapMode.Truncate;
                 }
                 else if (p.Max > 1)
                 {
-                    Ui.Box(card, new Vector2(148f, 32f), new Vector2(0, foot), Pal.Hex("7A8A9A").A(0.10f), Art.Pill);
-                    var lvTag = Ui.Label(card, $"等级 {B.Level(p.Id)} → {B.Level(p.Id) + 1}", 20, Pal.Hex("687A8C"), new Vector2(0, foot), new Vector2(140f, 32f), TextAnchor.MiddleCenter, Fonts.Heavy);
-                    lvTag.fontSize = 20;
+                    Ui.Pill(card, new Vector2(166f, 36f), new Vector2(0, foot), Ui.PillStyle.Ivory, "lvBg");
+                    var lvTag = Ui.Label(card, $"等级 {B.Level(p.Id)} → {B.Level(p.Id) + 1}", 19, Pal.Hex("4E5C6A"), new Vector2(0, foot + 0.5f), new Vector2(144f, 32f), TextAnchor.MiddleCenter, Fonts.Heavy);
+                    lvTag.fontSize = 19;
                 }
                 int idx = i;
                 Ui.Tap(face, () => PickCard(idx, cards), card);
                 if (tutRec || firstFinTag)
                 {
-                    var recPill = Ui.Box(card, new Vector2(tutRec ? 156f : 186f, 40f), new Vector2(0f, chh * 0.5f + 12f),
-                        tutRec ? Pal.Hex("D93C2B") : Pal.Hex("D67E18"), Art.Pill, "recTag");
+                    var recPill = Ui.Pill(card, new Vector2(tutRec ? 172f : 204f, 42f), new Vector2(0f, chh * 0.5f + 12f),
+                        tutRec ? Ui.PillStyle.Crimson : Ui.PillStyle.Gold, "recTag");
                     recPill.raycastTarget = false;
-                    Ui.Outlined(recPill.transform, tutRec ? "★ 推荐强卡" : "★ 5级觉醒必选", 22, Pal.Hex("FFFBE0"),
-                        new Vector2(0f, 1f), new Vector2(180f, 36f), Pal.Hex("5A140C"), 1.8f).raycastTarget = false;
+                    Ui.Outlined(recPill.transform, tutRec ? "★ 推荐强卡" : "★ 5级觉醒必选", 21, Pal.Hex("FFFBE0"),
+                        new Vector2(0f, 1f), new Vector2(182f, 36f), Pal.Hex("5A140C"), 1.8f).raycastTarget = false;
                 }
                 Tween.Pop(card, 0.32f, 0.05f + i * 0.07f);
                 cards.Add(card);
@@ -2347,15 +2342,18 @@ namespace Liangshan
             Ui.Box(heroNode, new Vector2(270, 270), Vector2.zero, Pal.Gold.A(0.52f), Art.SoftDot).raycastTarget = false;
             Ui.Box(heroNode, new Vector2(198, 198), Vector2.zero, Pal.Hex("F5C44E"), Art.Circle).raycastTarget = false;
             Ui.Box(heroNode, new Vector2(184, 184), Vector2.zero, Pal.Hex("15283C"), Art.Circle).raycastTarget = false;
-            Ui.Icon(heroNode, hd.Art, 224, new Vector2(0, 8)).raycastTarget = false;
+            string cutArt = (tag.Contains("觉醒") && Defs.HasStar4Form(h) && Art.Has(Defs.Star4Art(h))) ? Defs.Star4Art(h) : hd.Art;
+            Ui.Icon(heroNode, cutArt, 232, new Vector2(0, 8)).raycastTarget = false;
 
             // 3. 右侧鎏金印章标签 + 超大墨金招式名 + 流光刀锋线
             var textNode = Ui.Rect(root, "textNode");
             textNode.sizeDelta = new Vector2(720, 160);
             textNode.anchoredPosition = new Vector2(132, 0);
-            var pill = Ui.Box(textNode, new Vector2(268, 38), new Vector2(-176, 46), Pal.Hex("C83A22"), Art.Pill);
+            var pill = Ui.Pill(textNode, new Vector2(288, 44), new Vector2(-166, 46), tag.Contains("觉醒") ? Ui.PillStyle.Gold : Ui.PillStyle.Crimson, "cutTag");
             pill.raycastTarget = false;
-            Ui.Outlined(pill.transform, tag, 23, Pal.Hex("FFF4C8"), new Vector2(0, 1), new Vector2(256, 36), Pal.Hex("4A1008"), 1.8f).raycastTarget = false;
+            var cutTagTxt = Ui.Outlined(pill.transform, tag, 23, Pal.Hex("FFFBE0"), new Vector2(0, 1), new Vector2(246, 36), Pal.Hex("4A1606"), 1.8f);
+            cutTagTxt.raycastTarget = false;
+            MetaUi.Fit(cutTagTxt, 18);
             var title = Ui.Outlined(textNode, $"{hd.Name} · {skillName}", 50, Pal.Hex("FFF2B0"), new Vector2(0, -10), new Vector2(680, 72), Pal.Hex("5A2606"), 3.6f, TextAnchor.MiddleLeft);
             title.raycastTarget = false;
             MetaUi.Fit(title, 34);
@@ -2448,13 +2446,9 @@ namespace Liangshan
                 Ui.Box(card, new Vector2(cw - 60, 2), new Vector2(0, -18), Pal.Hex("DCD4C4"), Art.White);
                 RenderPerkRows(card, b.Desc, -124f, cw - 36f, 168f, 27, false);
 
-                // 底部行动按钮
-                var btn = Ui.Box(card, new Vector2(cw - 56, 68), new Vector2(0, -top + 60), hc, Art.Pill);
-                Ui.Outlined(btn.transform, "立即施计", 30, Color.white, new Vector2(0, 1), new Vector2(cw - 64, 52), hc.Mul(0.4f), 2.0f);
-
                 var kind = b.Kind;
                 var bName = b.Name;
-                Ui.Tap(face, () =>
+                Action pickBoon = () =>
                 {
                     if (_modalKind != "boon") return;
                     _modalKind = "boon_picked";
@@ -2468,7 +2462,12 @@ namespace Liangshan
                             Ui.Toast("智多星锦囊生效：" + bName, -200);
                         });
                     });
-                }, card);
+                };
+
+                // 底部行动按钮：升级为高定立体 3D 釉面按钮（全面告别扁平程序椭圆）
+                Ui.Btn(card, "立即施计", new Vector2(cw - 56, 74), new Vector2(0, -top + 64), hc, pickBoon, 30,
+                    null, i == 1 ? Pal.Hex("542F06") : Color.white);
+                Ui.Tap(face, pickBoon, card);
                 Tween.Pop(card, 0.30f, 0.06f + i * 0.08f);
             }
 
@@ -2494,7 +2493,7 @@ namespace Liangshan
             _rescueCdText = Ui.Outlined(_rescueRoot, "", 24, Pal.Hex("FFE69E"), new Vector2(0, 12), new Vector2(84, 34), Pal.Ink, 2f);
             _rescueCdText.raycastTarget = false;
 
-            _rescuePill = Ui.Box(_rescueRoot, new Vector2(120, 32), new Vector2(0, -44), Pal.Hex("C8481C"), Art.Pill, "pill");
+            _rescuePill = Ui.Pill(_rescueRoot, new Vector2(132, 36), new Vector2(0, -44), Ui.PillStyle.Crimson, "pill");
             _rescuePill.raycastTarget = false;
             var adIc = Ui.Icon(_rescuePill.transform, "ic_ad", 22, new Vector2(-42, 0), "ad");
             adIc.raycastTarget = false;
@@ -2524,7 +2523,8 @@ namespace Liangshan
             if (freeReady)
             {
                 _rescueRim.color = Pal.Hex("FFC244");
-                _rescuePill.color = Pal.Hex("D6521C");
+                _rescuePill.sprite = Art.Skin("pill_crimson");
+                _rescuePill.color = Color.white;
                 _rescueLabel.rectTransform.anchoredPosition = Vector2.zero;
                 _rescueLabel.text = "天火·免费";
                 _rescueGlow.color = Pal.Hex("FF9628").A(0.42f + 0.24f * Mathf.Sin(Time.unscaledTime * 6.5f));
@@ -2532,7 +2532,8 @@ namespace Liangshan
             else if (adReady)
             {
                 _rescueRim.color = Pal.Hex("5CE688");
-                _rescuePill.color = Pal.Hex("1E7C48");
+                _rescuePill.sprite = Art.Skin("pill_jade");
+                _rescuePill.color = Color.white;
                 _rescueLabel.rectTransform.anchoredPosition = new Vector2(11, 0);
                 _rescueLabel.text = "天火+35%";
                 _rescueGlow.color = Pal.Hex("58E888").A(0.32f + 0.18f * Mathf.Sin(Time.unscaledTime * 5f));
@@ -2540,7 +2541,8 @@ namespace Liangshan
             else
             {
                 _rescueRim.color = Pal.Hex("6B7E92");
-                _rescuePill.color = Pal.Hex("2B3B4C");
+                _rescuePill.sprite = Art.Skin("pill_obsidian");
+                _rescuePill.color = Color.white;
                 _rescueLabel.rectTransform.anchoredPosition = Vector2.zero;
                 _rescueLabel.text = "装填中";
                 _rescueGlow.color = Color.clear;
@@ -3011,7 +3013,16 @@ namespace Liangshan
         List<DmgRow> DmgRows()
         {
             var rows = new List<DmgRow>();
-            foreach (var h in B.Lineup) rows.Add(new DmgRow(Defs.Hero(h).Name, Defs.Hero(h).Art, B.DamageBy[(int)h], RoleColor(h)));
+            var added = new HashSet<HeroId>();
+            foreach (var h in B.Lineup)
+            {
+                if (added.Add(h)) rows.Add(new DmgRow(Defs.Hero(h).Name, Defs.Hero(h).Art, B.DamageBy[(int)h], RoleColor(h)));
+            }
+            if (B.Lo.CoopAllyHeroes != null)
+            {
+                foreach (var h in B.Lo.CoopAllyHeroes)
+                    if (added.Add(h)) rows.Add(new DmgRow($"友·{Defs.Hero(h).Name}", Defs.Hero(h).Art, B.DamageBy[(int)h], Pal.Hex("46E288")));
+            }
             string lordArt = Meta.LordSkins[Mathf.Clamp(B.Lo.LordSkin, 0, Meta.LordSkinCount - 1)].Portrait;
             rows.Add(new DmgRow("宋江", lordArt, B.LordDamage, Pal.Gold));
             rows.Sort((a, b) => b.Dmg.CompareTo(a.Dmg));
@@ -3100,10 +3111,28 @@ namespace Liangshan
                 }
                 if (r.First)
                 {
-                    var tag = Ui.Box(band, new Vector2(130, 48), new Vector2(300, 390), Pal.Red, Art.Pill);
-                    Ui.Outlined(tag.transform, "首通", 28, Color.white, Vector2.zero, new Vector2(130, 48), Pal.RedDeep, 2f);
+                    var tag = Ui.Pill(band, new Vector2(142, 48), new Vector2(300, 390), Ui.PillStyle.Crimson, "firstTag");
+                    Ui.Outlined(tag.transform, "首通", 27, Color.white, Vector2.zero, new Vector2(124, 42), Pal.RedDeep, 2f);
                 }
-                SectionTitle(band, B.Stage.Mode == StageMode.Escort ? $"截获生辰纲 {B.PortersKilled} 担" : "通关奖励", -110);
+
+                // v1.2.0 Sprint B3：「梁山今日功劳簿」趣味水浒战报卡（高定玄墨雕金铭牌 + 1 键病毒分享文案）
+                HeroId mvpHero = B.Lineup[0];
+                float bestHeroDmg = 0f, totalDmg = Mathf.Max(1f, B.LordDamage);
+                for (int hi = 0; hi < B.DamageBy.Length; hi++)
+                {
+                    totalDmg += B.DamageBy[hi];
+                    if (B.DamageBy[hi] > bestHeroDmg) { bestHeroDmg = B.DamageBy[hi]; mvpHero = (HeroId)hi; }
+                }
+                float mvpShare = bestHeroDmg > 0f ? bestHeroDmg / totalDmg : 0.45f;
+                string meritQuote = Meta.BuildMeritQuote(mvpHero, mvpShare, B.Stage, B.Lo.CoopAllyName);
+                var meritPill = Ui.Pill(band, new Vector2(972f, 56f), new Vector2(0f, -64f), Ui.PillStyle.Obsidian, "meritScroll");
+                var meritTag = Ui.Pill(meritPill.transform, new Vector2(124f, 38f), new Vector2(-404f, 0f), Ui.PillStyle.Gold, "meritTag");
+                Ui.Outlined(meritTag.transform, "功劳簿", 21, Pal.Hex("FFFBE0"), Vector2.zero, new Vector2(104f, 32f), Pal.Hex("4A2404"), 1.6f);
+                var meritTxt = Ui.Label(meritPill.transform, meritQuote, 23, Pal.Hex("FFF6D8"),
+                    new Vector2(64f, 0.5f), new Vector2(784f, 44f), TextAnchor.MiddleLeft, Fonts.Heavy);
+                MetaUi.Fit(meritTxt, 18);
+
+                SectionTitle(band, B.Stage.Mode == StageMode.Escort ? $"截获生辰纲 {B.PortersKilled} 担" : B.Stage.Mode == StageMode.Coop ? "双寨联防赏赐" : "通关奖励", -118);
                 float itemTopY = -162f - rewardSize * 0.5f;
                 MetaUi.ItemWrap(band, r.Items, new Vector2(0, itemTopY), rewardSize, rewardWidth);
                 if (dropShown > 0)
@@ -3150,12 +3179,12 @@ namespace Liangshan
                     bool canBragReward = Meta.CanClaimShareBragReward(Profile.S, Profile.Today);
                     RectTransform shareBtn = null;
                     Image bragPill = null;
-                    shareBtn = Ui.Btn(c, "炫耀战绩", new Vector2(296, 124), new Vector2(0, btnY), Pal.Gold, () =>
+                    shareBtn = Ui.Btn(c, "晒功劳簿", new Vector2(296, 124), new Vector2(0, btnY), Pal.Gold, () =>
                     {
-                        string title = $"我在《宋江别慌张》通关了第{B.Stage.No}关「{B.Stage.Name}」，敢来比比吗？";
+                        string title = meritQuote;
                         WxProfile.SharePromo("stage_brag", title, Meta.ShareBragCreativeId, false, ok =>
                         {
-                            if (!ok) { Ui.Toast("分享战绩给好友即可领每日好礼", 200); return; }
+                            if (!ok) { Ui.Toast("分享功劳簿给好友即可领每日好礼", 200); return; }
                             var srw = Meta.ClaimShareBragReward(Profile.S, Profile.Today);
                             if (srw != null)
                             {
@@ -3163,19 +3192,19 @@ namespace Liangshan
                                 Sfx.Play(Snd.Jackpot, 0.6f);
                                 if (bragPill) bragPill.gameObject.SetActive(false);
                                 Ui.SetBtnText(shareBtn, "已分享");
-                                Ui.Toast($"战绩已分享，获赠 {Meta.ShareBragIngots} 元宝！", 210);
+                                Ui.Toast($"功劳簿已分享，获赠 {Meta.ShareBragIngots} 元宝！", 210);
                             }
                             else
                             {
-                                Ui.Toast("战绩已分享给好友！", 200);
+                                Ui.Toast("功劳簿已分享给好友！", 200);
                             }
                         });
                     }, 38, null, Pal.Hex("542F06"));
                     if (canBragReward)
                     {
-                        bragPill = Ui.Box(shareBtn, new Vector2(146, 36), new Vector2(88, 58), Pal.Red, Art.Pill, "winSharePill");
+                        bragPill = Ui.Pill(shareBtn, new Vector2(162, 38), new Vector2(82, 58), Ui.PillStyle.Crimson, "winSharePill");
                         bragPill.raycastTarget = false;
-                        Ui.Outlined(bragPill.transform, $"+{Meta.ShareBragIngots}元宝", 20, Color.white, Vector2.zero, new Vector2(142, 34), Pal.RedDeep, 1.5f).raycastTarget = false;
+                        Ui.Outlined(bragPill.transform, $"+{Meta.ShareBragIngots}元宝", 19, Color.white, Vector2.zero, new Vector2(140, 32), Pal.RedDeep, 1.5f).raycastTarget = false;
                     }
                 }
 
@@ -3263,9 +3292,9 @@ namespace Liangshan
                         subLbl.resizeTextMaxSize = hints.Count == 3 ? 19 : 22;
                         subLbl.raycastTarget = false;
 
-                        var goPill = Ui.Box(hc, new Vector2(118f, 32f), new Vector2(0f, -cardH * 0.5f + 22f), Pal.Green, Art.Pill);
+                        var goPill = Ui.Pill(hc, new Vector2(128f, 34f), new Vector2(0f, -cardH * 0.5f + 22f), Ui.PillStyle.Jade, "goPill");
                         goPill.raycastTarget = false;
-                        Ui.Outlined(goPill.transform, "前往 →", 19, Color.white, new Vector2(0f, 1f), new Vector2(110f, 28f), Pal.GreenDeep, 1.4f).raycastTarget = false;
+                        Ui.Outlined(goPill.transform, "前往 →", 19, Color.white, new Vector2(0f, 1f), new Vector2(106f, 28f), Pal.GreenDeep, 1.4f).raycastTarget = false;
 
                         var captured = hItem;
                         Ui.Tap(hFace, () => LeaveToHint(captured), hc);
@@ -3358,9 +3387,9 @@ namespace Liangshan
                 }, 31);
                 if (canAssistReward)
                 {
-                    assistPill = Ui.Box(assistBtn, new Vector2(124, 32), new Vector2(316, 40), Pal.Red, Art.Pill, "defeatSharePill");
+                    assistPill = Ui.Pill(assistBtn, new Vector2(138, 36), new Vector2(310, 42), Ui.PillStyle.Crimson, "defeatSharePill");
                     assistPill.raycastTarget = false;
-                    Ui.Outlined(assistPill.transform, "每日1次", 19, Color.white, Vector2.zero, new Vector2(120, 30), Pal.RedDeep, 1.4f).raycastTarget = false;
+                    Ui.Outlined(assistPill.transform, "每日1次", 19, Color.white, Vector2.zero, new Vector2(118, 30), Pal.RedDeep, 1.4f).raycastTarget = false;
                 }
                 if (_v.Auto != null) Tween.Run(c, 3f, k => { }, () => { Game.I.Settle(B, false); Game.I.OnAutoDone(false); });
             }
@@ -3609,7 +3638,7 @@ namespace Liangshan
                 fillRt.anchorMax = new Vector2(0f, 1f);
                 fillRt.offsetMin = fillRt.offsetMax = Vector2.zero;
                 var fillImg = fillRt.gameObject.AddComponent<Image>();
-                fillImg.sprite = Art.Pill;
+                fillImg.sprite = Art.HpBarRect;
                 fillImg.color = Pal.Hex("FFD85A");
                 fillImg.raycastTarget = false;
                 _guideWaitFill = fillRt;
@@ -4268,18 +4297,16 @@ namespace Liangshan
 
             float side = portraitRight ? 1 : -1;
             float badgeX = onDismiss != null ? -side * 34f : -side * 116f;
-            var bgPill = Ui.Box(box, new Vector2(256f, 38f), new Vector2(badgeX, boxH * 0.5f - 2f), Pal.Hex("1D344C"), Art.Pill);
-            bgPill.raycastTarget = false;
-            var inPill = Ui.Box(box, new Vector2(250f, 32f), new Vector2(badgeX, boxH * 0.5f - 2f), softTone ? Pal.Hex("2A8A78") : Pal.Hex("D68C1E"), Art.Pill);
+            var inPill = Ui.Pill(box, new Vector2(276f, 42f), new Vector2(badgeX, boxH * 0.5f - 2f), softTone ? Ui.PillStyle.Jade : Ui.PillStyle.Gold, "badgePill");
             inPill.raycastTarget = false;
-            Ui.Outlined(inPill.transform, badge, 21, Color.white, new Vector2(0, 1), new Vector2(242f, 32f), Pal.Hex("1B2838"), 1.6f).raycastTarget = false;
+            Ui.Outlined(inPill.transform, badge, 21, Color.white, new Vector2(0, 1), new Vector2(246f, 34f), Pal.Hex("1B2838"), 1.6f).raycastTarget = false;
 
             float faceX = side * (boxW * 0.5f - 92f);
             Ui.Box(box, new Vector2(146f, 146f), new Vector2(faceX, 14f), Pal.Gold.A(0.24f), Art.SoftDot).raycastTarget = false;
             var face = Ui.Icon(box, "lord_songjiang", 172, new Vector2(faceX, 24));
             face.raycastTarget = false;
             if (portraitRight) face.rectTransform.localScale = new Vector3(-1, 1, 1);
-            var tag = Ui.Box(box, new Vector2(102, 34), new Vector2(faceX, -60), Pal.Hex("B83B28"), Art.Pill);
+            var tag = Ui.Pill(box, new Vector2(116, 38), new Vector2(faceX, -60), Ui.PillStyle.Crimson, "nameTag");
             tag.raycastTarget = false;
             Ui.Outlined(tag.transform, "宋江", 22, Color.white, new Vector2(0, 1), new Vector2(96, 32), Pal.Hex("54160E"), 1.6f).raycastTarget = false;
             var lbl = Ui.Label(box, s, 31, Pal.Hex("1E2D3D"), new Vector2(-side * 76f, -4f), new Vector2(boxW - 220f, 114f), TextAnchor.MiddleLeft, Fonts.Heavy);
@@ -4290,7 +4317,7 @@ namespace Liangshan
             if (onDismiss != null)
             {
                 float okX = -side * (boxW * 0.5f - 82f);
-                var okBg = Ui.Box(box, new Vector2(126f, 40f), new Vector2(okX, boxH * 0.5f - 2f), Pal.Hex("2B88C4"), Art.Pill, "okBtn");
+                var okBg = Ui.Pill(box, new Vector2(138f, 44f), new Vector2(okX, boxH * 0.5f - 2f), Ui.PillStyle.Azure, "okBtn");
                 okBg.raycastTarget = true;
                 Ui.Outlined(okBg.transform, "知道了", 21, Color.white, new Vector2(0f, 1f), new Vector2(118f, 34f), Pal.Ink, 1.5f).raycastTarget = false;
                 Ui.Tap(okBg, onDismiss, okBg.rectTransform);

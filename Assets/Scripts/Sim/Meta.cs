@@ -37,6 +37,9 @@ namespace Liangshan.Sim
         public int[] MechIds = new int[0];
         public int[] MechLvs = new int[0];
         public int StartCoins;
+        /// <summary>v1.2.0 双寨联防：借调兄台的 2 位 2★ 王牌好汉及兄台名号（常规模式为 null）。</summary>
+        public HeroId[] CoopAllyHeroes;
+        public string CoopAllyName;
         public readonly List<string> StartPerks = new List<string>();
 
         public static Loadout Plain(HeroId[] lineup)
@@ -83,7 +86,7 @@ namespace Liangshan.Sim
         public int[] ChestClaimed = new int[0];
         public int Day;
         public int[] Task = new int[0];
-        public int TaskClaimed, AdIngots, AdStamina, AdRecruit, AdIdle, DailyTries, EscortTries, ShopStamina;
+        public int TaskClaimed, AdIngots, AdStamina, AdRecruit, AdIdle, DailyTries, EscortTries, CoopTries, ShopStamina;
         public int SignDays, SignDay;
         public long IdleAt;
         public int Speed15, TutorialDone, Wins, Battles;
@@ -128,7 +131,9 @@ namespace Liangshan.Sim
         public int AdSpeedDayCount;
         public long SpeedBoostUntil;
         /// <summary>每日广告扩展计数：兽魂免费寻宝、神兵装备箱免费开启、日常挑战加次、生辰纲加次、每日福利加赠日期、插屏展示次数。</summary>
-        public int AdTotem, AdGearBox, AdDailyTries, AdEscortTries, AdWelfareDay, AdInterstitial;
+        public int AdTotem, AdGearBox, AdDailyTries, AdEscortTries, AdCoopTries, AdWelfareDay, AdInterstitial;
+        /// <summary>v1.2.0 双寨联防：上次领取侠义分红日期、累计领取次数、联防通关次数。</summary>
+        public int ChivalryRentDay, ChivalryRentClaimed, CoopClears;
         /// <summary>最近一次主线战败的关卡号。援军开局只在这一关还没打过时出现。</summary>
         public int LostStage;
         public int[] WeeklyShardBought = new int[0];
@@ -366,9 +371,9 @@ namespace Liangshan.Sim
             s.TaskClaimed = 0;
             s.ActBox = 0;
             s.AdBox = 0;
-            s.AdIngots = s.AdStamina = s.AdRecruit = s.AdIdle = s.DailyTries = s.EscortTries = s.ShopStamina = s.Meals = 0;
+            s.AdIngots = s.AdStamina = s.AdRecruit = s.AdIdle = s.DailyTries = s.EscortTries = s.CoopTries = s.ShopStamina = s.Meals = 0;
             s.FreeRetreats = s.AdStart2Star = s.AdTakeAll = s.RankLikes = 0;
-            s.AdTotem = s.AdGearBox = s.AdDailyTries = s.AdEscortTries = s.AdInterstitial = 0;
+            s.AdTotem = s.AdGearBox = s.AdDailyTries = s.AdEscortTries = s.AdCoopTries = s.AdInterstitial = 0;
             s.MainDoubleUsed = s.SweepUsed = s.AdSweep = 0;
             s.AdTemper = s.AdMeltDouble = s.AdSmithWash = s.AdSmithCraft = s.AdGearTrial = 0;
             s.AdSpeedDayCount = 0;
@@ -1022,6 +1027,23 @@ namespace Liangshan.Sim
                 }
                 return r;
             }
+            if (st.Mode == StageMode.Coop)
+            {
+                float k = win ? 1f : Math.Max(0.30f, (wave - 1) / (float)Math.Max(1, st.Waves));
+                r.Add(Cur.Copper, Math.Max(320, (int)((680 + 110 * n) * k)));
+                r.Add(Cur.ForgeStone, Math.Max(12, (int)((24 + n / 2) * k)));
+                if (win)
+                {
+                    r.Add(Cur.GearBox, 1);
+                    r.Add(Cur.Refine, n >= 15 ? 3 : 2);
+                    r.Add(Cur.Hammer, 1);
+                }
+                else if (wave >= 4)
+                {
+                    r.Add(Cur.Refine, 1);
+                }
+                return r;
+            }
             if (st.Mode == StageMode.Daily)
             {
                 float k = win ? 1f : Math.Max(0.35f, (wave - 1) / (float)st.Waves);
@@ -1132,6 +1154,11 @@ namespace Liangshan.Sim
             }
             s.Wins++;
             Progress(s, Act.Win);
+            if (st.Mode == StageMode.Coop)
+            {
+                if (r != null) r.Drops.Add(DropEquip(s, Math.Max(5, s.Cleared), 1, rr));
+                return;
+            }
             if (st.Mode == StageMode.Daily)
             {
                 s.DailyWonDay = s.Day + 1;

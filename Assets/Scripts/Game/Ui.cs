@@ -229,17 +229,55 @@ namespace Liangshan
             return rt;
         }
 
+        /// <summary>工作室高定 9-Slice 雕金珐琅胶囊 6 大语义色系（见 minigame-ui-ux luxury-9slice-pill-standard）。</summary>
+        public enum PillStyle { Obsidian, Gold, Crimson, Jade, Azure, Ivory }
+
         public static Image Box(Transform parent, Vector2 size, Vector2 pos, Color c, Sprite sprite = null, string name = "box")
         {
             var rt = Rect(parent, name);
             rt.sizeDelta = size;
             rt.anchoredPosition = pos;
             var img = rt.gameObject.AddComponent<Image>();
-            img.sprite = sprite ?? Art.Rounded;
+            var sp = sprite ?? Art.Rounded;
+            // 极细分割线/进度条（h <= 14）自动走紧凑扁框，避免把雕花端帽挤入细线；正常胶囊自动按高度等比缩放 9-Slice 端帽。
+            if (sprite != null && sprite == Art.Pill)
+            {
+                if (size.y <= 14f) sp = Art.HpBarRect;
+                else img.pixelsPerUnitMultiplier = Mathf.Clamp(sp.rect.height / Mathf.Max(14f, size.y), 0.5f, 4f);
+            }
+            img.sprite = sp;
             img.type = img.sprite.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
             img.color = c;
             img.raycastTarget = false;
             return img;
+        }
+
+        /// <summary>高定手绘雕金珐琅 9-Slice 胶囊/铭牌（按高度自动等比缩放 48px 雕花端帽，任意宽度零变形零接缝）。</summary>
+        public static Image Pill(Transform parent, Vector2 size, Vector2 pos, PillStyle style, string name = "pill", Color? tint = null)
+        {
+            string skin;
+            switch (style)
+            {
+                case PillStyle.Gold: skin = "pill_gold"; break;
+                case PillStyle.Crimson: skin = "pill_crimson"; break;
+                case PillStyle.Jade: skin = "pill_jade"; break;
+                case PillStyle.Azure: skin = "pill_azure"; break;
+                case PillStyle.Ivory: skin = "pill_ivory"; break;
+                default: skin = "pill_obsidian"; break;
+            }
+            return Skin(parent, skin, size, pos, -1f, tint ?? Color.white, name);
+        }
+
+        /// <summary>按语义主色自动匹配最契合的高定雕金珐琅胶囊样式。</summary>
+        public static PillStyle PillStyleFor(Color c)
+        {
+            Color.RGBToHSV(c, out float h, out float s, out float v);
+            if (v < 0.36f) return PillStyle.Obsidian;
+            if (s < 0.22f) return v > 0.72f ? PillStyle.Ivory : PillStyle.Obsidian;
+            if (h < 0.05f || h > 0.88f) return PillStyle.Crimson;
+            if (h < 0.19f) return PillStyle.Gold;
+            if (h < 0.48f) return PillStyle.Jade;
+            return PillStyle.Azure;
         }
 
         public static Image Icon(Transform parent, string art, float size, Vector2 pos, string name = "icon")
@@ -777,11 +815,11 @@ namespace Liangshan
                 Pal.Hex("0C1622"), 2.0f, TextAnchor.MiddleLeft, "name");
             if (!string.IsNullOrEmpty(tag))
             {
-                float tagW = Mathf.Max(80f, 22f * tag.Length + 34f);
-                var pill = Box(card, new Vector2(tagW, 34f), new Vector2(textLeft + tagW * 0.5f, headerY - 23f), tagColor, Art.Pill, "tag");
+                float tagW = Mathf.Max(88f, 22f * tag.Length + 44f);
+                var pill = Pill(card, new Vector2(tagW, 36f), new Vector2(textLeft + tagW * 0.5f, headerY - 23f), PillStyleFor(tagColor), "tag");
                 pill.raycastTarget = false;
-                var tagText = Outlined(pill.transform, tag, 19, Color.white, new Vector2(0, 1f), new Vector2(tagW, 34f),
-                    Pal.Ink.A(0.65f), 1.4f, TextAnchor.MiddleCenter, "tagText");
+                var tagText = Outlined(pill.transform, tag, 19, Color.white, new Vector2(0, 1f), new Vector2(tagW - 14f, 34f),
+                    Pal.Ink.A(0.72f), 1.5f, TextAnchor.MiddleCenter, "tagText");
                 tagText.raycastTarget = false;
             }
             if (hasCd)
@@ -995,12 +1033,12 @@ namespace Liangshan
             Color ink;
             if (bg.HasValue)
             {
-                plate = Box(Root, size, new Vector2(0, y), bg.Value, Art.Pill, "toast");
-                ink = Pal.Hex("543006");
+                plate = Pill(Root, size, new Vector2(0, y), PillStyleFor(bg.Value), "toast");
+                ink = PillStyleFor(bg.Value) == PillStyle.Gold || PillStyleFor(bg.Value) == PillStyle.Ivory ? Pal.Hex("4A2806") : Pal.Cream;
             }
             else
             {
-                plate = Skin(Root, "pill", size, new Vector2(0, y), -1f, null, "toast");
+                plate = Pill(Root, size, new Vector2(0, y), PillStyle.Obsidian, "toast");
                 ink = Pal.Cream;
             }
             string shown = hasRich || bg.HasValue ? wrapped : TintNums(wrapped);

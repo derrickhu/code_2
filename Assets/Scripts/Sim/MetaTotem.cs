@@ -337,6 +337,109 @@ namespace Liangshan.Sim
             return true;
         }
 
+        /// <summary>v1.2.0 Sprint B3：「一键最优穿戴」—— 1 键自动穿戴 6 部位最高评分神兵并镶嵌最高品阶/机制优先兽魂图腾。</summary>
+        public static AutoEquipResult AutoEquipOptimal(SaveData s)
+        {
+            var res = new AutoEquipResult { PowerBefore = TeamPower(s), PowerAfter = TeamPower(s) };
+            if (s == null) return res;
+            if (s.TotemEquipped == null || s.TotemEquipped.Length < TotemTotalSockets)
+                s.TotemEquipped = new int[TotemTotalSockets];
+
+            // 1. 6 部位神兵一键换最优
+            if (s.EquipBag != null && s.EquipBag.Count > 0)
+            {
+                for (int slot = 0; slot < Equips.Length; slot++)
+                {
+                    var cur = GetEquipped(s, slot);
+                    int bestScore = EquipItemScore(cur);
+                    EquipData best = null;
+                    for (int i = 0; i < s.EquipBag.Count; i++)
+                    {
+                        var e = s.EquipBag[i];
+                        if (e == null || e.Slot != slot) continue;
+                        int sc = EquipItemScore(e);
+                        if (sc > bestScore)
+                        {
+                            bestScore = sc;
+                            best = e;
+                        }
+                    }
+                    if (best != null && (cur == null || best.Id != cur.Id) && EquipItem(s, best.Id))
+                        res.EquipChanges++;
+                }
+            }
+
+            // 2. 6 部位开放图腾孔一键镶嵌最高品阶 + 稀有机制优先图腾（严格防重复槽位脏写、防同集合无谓重排）
+            if (s.TotemEquipped != null)
+            {
+                var used = new HashSet<int>();
+                for (int slot = 0; slot < Equips.Length; slot++)
+                {
+                    var cands = new List<TotemData>();
+                    if (s.Totems != null)
+                    {
+                        for (int i = 0; i < s.Totems.Count; i++)
+                        {
+                            var t = s.Totems[i];
+                            if (t != null && t.Slot == slot) cands.Add(t);
+                        }
+                    }
+                    cands.Sort((a, b) =>
+                    {
+                        int c = b.Rarity.CompareTo(a.Rarity);
+                        if (c != 0) return c;
+                        c = (IsRareMechTotem(b.Kind) ? 1 : 0).CompareTo(IsRareMechTotem(a.Kind) ? 1 : 0);
+                        if (c != 0) return c;
+                        c = TotemAtk(b).CompareTo(TotemAtk(a));
+                        if (c != 0) return c;
+                        return a.Id.CompareTo(b.Id);
+                    });
+
+                    int baseIdx = slot * TotemSocketsPerSlot;
+                    var desired = new int[TotemSocketsPerSlot];
+                    var desiredSet = new HashSet<int>();
+                    int pick = 0;
+                    for (int k = 0; k < TotemSocketsPerSlot; k++)
+                    {
+                        if (!TotemSocketOpen(s, slot, k)) { desired[k] = 0; continue; }
+                        int targetId = 0;
+                        while (pick < cands.Count)
+                        {
+                            var cand = cands[pick++];
+                            if (used.Add(cand.Id)) { targetId = cand.Id; break; }
+                        }
+                        desired[k] = targetId;
+                        if (targetId > 0) desiredSet.Add(targetId);
+                    }
+
+                    // 校验当前已镶集合：若无重复/越界脏数据且集合已完全等价，则不触发无谓挪槽与假提示
+                    var curSet = new HashSet<int>();
+                    bool dirty = false;
+                    for (int k = 0; k < TotemSocketsPerSlot; k++)
+                    {
+                        int curId = s.TotemEquipped[baseIdx + k];
+                        if (curId <= 0) continue;
+                        if (!TotemSocketOpen(s, slot, k) || FindTotem(s, curId) == null || !curSet.Add(curId))
+                            dirty = true;
+                    }
+                    if (!dirty && curSet.SetEquals(desiredSet)) continue;
+
+                    for (int k = 0; k < TotemSocketsPerSlot; k++)
+                    {
+                        if (s.TotemEquipped[baseIdx + k] != desired[k])
+                        {
+                            s.TotemEquipped[baseIdx + k] = desired[k];
+                            res.TotemChanges++;
+                        }
+                    }
+                }
+                if (res.TotemChanges > 0) SaveCurrentEquipPreset(s);
+            }
+
+            res.PowerAfter = TeamPower(s);
+            return res;
+        }
+
         // ---------------- 汇总进战斗 Loadout ----------------
 
         static void ApplyTotemsAndCloak(SaveData s, Loadout lo)

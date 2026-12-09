@@ -28,10 +28,12 @@ namespace Liangshan
             int welBadge = (Meta.CanWelfare(S, today) ? 1 : 0) + Meta.AdBoxBadge(S);
             int clubBadge = Meta.ClubClaimableCount(S, today) + (S.ClubJoined == 0 && S.ClubSeen == 0 ? 1 : 0);
             int revisitBadge = Meta.CanClaimRevisit(S, today, WxProfile.IsFromRevisitShortcut) ? 1 : 0;
+            int signBadge = Meta.CanSign(S, today) ? 1 : 0;
+            int mealBadge = Meta.MealsReady(S, DateTime.Now.Hour);
 
-            string[] names = { "每日福利", "游戏圈", "下拉复访" };
-            int[] badges = { welBadge, clubBadge, revisitBadge };
-            const float btabW = 246f, btabH = 98f, btabGap = 264f;
+            string[] names = { "每日福利", "游戏圈", "下拉复访", "签到", "聚义宴" };
+            int[] badges = { welBadge, clubBadge, revisitBadge, signBadge, mealBadge };
+            const float btabW = 178f, btabH = 92f, btabGap = 182f;
             RectTransform activeRt = null;
 
             for (int i = 0; i < names.Length; i++)
@@ -39,27 +41,31 @@ namespace Liangshan
                 int ti = i;
                 bool on = i == activeTab;
                 var bt = Ui.Rect(p, "wbtab" + i);
-                bt.anchoredPosition = new Vector2((i - 1f) * btabGap, -panelHalfH - (on ? 44f : 48f));
+                bt.anchoredPosition = new Vector2((i - 2f) * btabGap, -panelHalfH - (on ? 42f : 46f));
                 bt.sizeDelta = new Vector2(btabW, btabH);
                 if (on) activeRt = bt;
                 else bt.SetAsFirstSibling();
 
                 var face = Ui.Skin(bt, on ? "codex_btab_on" : "codex_btab_off", new Vector2(btabW, btabH), Vector2.zero, 1f, null, "face");
                 if (on)
-                    Ui.Label(bt, names[i], 32, WarmTitle, Vector2.zero, new Vector2(216f, 52f), TextAnchor.MiddleCenter, Fonts.Heavy);
+                    Ui.Label(bt, names[i], 27, WarmTitle, Vector2.zero, new Vector2(164f, 48f), TextAnchor.MiddleCenter, Fonts.Heavy);
                 else
-                    Ui.Outlined(bt, names[i], 30, Pal.Hex("D6E6F2"), new Vector2(0f, -4f), new Vector2(216f, 52f), Pal.Hex("1D3346"), 1.8f);
+                    Ui.Outlined(bt, names[i], 25, Pal.Hex("D6E6F2"), new Vector2(0f, -4f), new Vector2(164f, 48f), Pal.Hex("1D3346"), 1.8f);
 
-                if (badges[i] > 0) Dot(bt, new Vector2(btabW * 0.5f - 22f, btabH * 0.5f - 32f), badges[i]);
+                if (badges[i] > 0) Dot(bt, new Vector2(btabW * 0.5f - 18f, btabH * 0.5f - 28f), badges[i]);
                 Ui.Tap(face, () =>
                 {
                     if (ti == activeTab) return;
                     CloseIfOpen(layer, "welfare");
                     CloseIfOpen(layer, "club");
                     CloseIfOpen(layer, "revisit");
+                    CloseIfOpen(layer, "sign");
+                    CloseIfOpen(layer, "meals");
                     if (ti == 0) Welfare(layer);
                     else if (ti == 1) GameClub(layer);
-                    else RevisitGift(layer);
+                    else if (ti == 2) RevisitGift(layer);
+                    else if (ti == 3) SignIn(layer);
+                    else Meals(layer);
                 }, bt);
             }
             if (activeRt != null) activeRt.SetAsLastSibling();

@@ -361,7 +361,7 @@ namespace Liangshan
             return false;
         }
         static bool RankBadge() => Meta.RankAllRewardBadge(S) > 0;
-        static bool FortBadge() => IdleBadge() || Meta.CodexBadge(S) > 0 || RankBadge();
+        static bool FortBadge() => IdleBadge() || Meta.CodexBadge(S) > 0 || RankBadge() || Meta.CoopBadge(S, Profile.Today);
         static bool SevenBadge() => !Meta.SevenFinished(S) && Meta.SevenBadge(S, Profile.Today) > 0;
         static bool SprintBadge() => Meta.SprintTierBadge(S) + Meta.SprintTaskBadge(S) > 0;
         static bool GrowthBadge() => SevenBadge() || SprintBadge() || Meta.CanWelfare(S, Profile.Today);
@@ -400,35 +400,38 @@ namespace Liangshan
             if (Meta.GuideShowSideDocks(S))
             {
                 bool showSocial = Meta.GuideShowSocialSides(S);
-                float colY = 252 + sp * 0.04f;
-                float colStep = 132 + sp * 0.025f;
-                float colStepL = 120 + sp * 0.022f;
-                int leftCnt = showSocial ? 5 : 4;
-                SideDock(-468, colY, colStepL, leftCnt);
+                // v1.2.0 B3 呼吸感精简：左右双翼严格收口至 <=3 枚高信号大钮（签到与聚义宴收纳至「福利」统一弹窗底页签，排行榜坐镇山寨 C 位）
+                float colY = 264 + sp * 0.04f;
+                float colStep = 136 + sp * 0.025f;
+                bool welDot = Meta.WelfareTotalBadge(S, day, WxProfile.IsFromRevisitShortcut) > 0 || Meta.CanSign(S, day) || MealBadge();
+                int leftCnt = showSocial ? 3 : 2;
+                SideDock(-468, colY, colStep, leftCnt);
                 int lIdx = 0;
-                SideBtn(-468, colY + colStepL * lIdx++, "tab_welfare", "福利", Meta.WelfareTotalBadge(S, day, WxProfile.IsFromRevisitShortcut) > 0, () => MetaUi.Welfare(Layer));
-                if (showSocial) SideBtn(-468, colY + colStepL * lIdx++, "tab_club", "游戏圈", Meta.ClubBadge(S, day), () => MetaUi.GameClub(Layer));
-                SideBtn(-468, colY + colStepL * lIdx++, "tab_gift", "签到", Meta.CanSign(S, day), () => MetaUi.SignIn(Layer));
-                SideBtn(-468, colY + colStepL * lIdx++, "ic_feast", "聚义宴", MealBadge(), () => MetaUi.Meals(Layer));
-                var starBtn = SideBtn(-468, colY + colStepL * lIdx, "ic_chest_gold", $"★{stars}/30", chapDot, () => MetaUi.ChapterChests(Layer, chap));
+                SideBtn(-468, colY + colStep * lIdx++, "tab_welfare", "福利", welDot, () => MetaUi.Welfare(Layer));
+                if (showSocial) SideBtn(-468, colY + colStep * lIdx++, "tab_club", "游戏圈", Meta.ClubBadge(S, day), () => MetaUi.GameClub(Layer));
+                var starBtn = SideBtn(-468, colY + colStep * lIdx, "ic_chest_gold", $"★{stars}/30", chapDot, () => MetaUi.ChapterChests(Layer, chap));
                 if (chapDot && starBtn != null && starBtn.childCount > 2)
                 {
                     var chestIc = starBtn.GetChild(2);
                     Tween.Run(chestIc, 999f, kk => { if (chestIc) chestIc.localRotation = Quaternion.Euler(0f, 0f, 6f * Mathf.Sin(kk * 999f * 7f)); });
                 }
 
-                int rightCount = (Meta.SevenFinished(S) ? 2 : 3) + (showSocial ? 1 : 0);
+                bool showSeven = !Meta.SevenFinished(S);
+                int rightCount = showSeven ? 3 : (showSocial ? 3 : 2);
                 SideDock(468, colY, colStep, rightCount);
                 int side = 0;
                 var taskBtn = SideBtn(468, colY + colStep * side++, "tab_task", "任务", Meta.TaskBadge(S) > 0, () => MetaUi.Tasks(Layer));
                 GuideAnchor.Bind(taskBtn, "home_side_task");
-                if (!Meta.SevenFinished(S))
+                if (showSeven)
                 {
                     var sevBtn = SideBtn(468, colY + colStep * side++, "tab_seven", "七日", SevenBadge(), () => MetaUi.Seven(Layer));
                     GuideAnchor.Bind(sevBtn, "home_side_seven");
                 }
-                SideBtn(468, colY + colStep * side++, "tab_sprint", "冲刺", SprintBadge(), () => MetaUi.Sprint(Layer));
-                if (showSocial) SideBtn(468, colY + colStep * side, "ic_rank_stage", "排行榜", RankBadge(), () => RankUi.Open(Layer, -1, () => Rebuild(false)));
+                else if (showSocial)
+                {
+                    SideBtn(468, colY + colStep * side++, "ic_rank_stage", "排行榜", RankBadge(), () => RankUi.Open(Layer, -1, () => Rebuild(false)));
+                }
+                SideBtn(468, colY + colStep * side, "tab_sprint", "冲刺", SprintBadge(), () => MetaUi.Sprint(Layer));
             }
 
             // 远景古道尽头（对标《永远的蔚蓝星球》路尽头立怪透视）：晴空悬主标题，本关主统领双脚稳踩收窄古道的最终平坝。
@@ -512,9 +515,9 @@ namespace Liangshan
             string roadSub = st.BuffRole.HasValue
                 ? $"本关{Defs.RoleName(st.BuffRole.Value)}伤害 +{(int)(st.BuffPct * 100 + 0.5f)}%"
                 : st.IsChapterBoss ? $"首领坐镇 · 击败开启5格生辰纲" : $"第{Mathf.Min(Defs.LevelCount, nextSpecial)}关迎战章节首领";
-            var roadPill = Ui.Box(roadMark, new Vector2(336, 40), new Vector2(0, -68f), new Color(0.22f, 0.28f, 0.35f, 0.32f), Art.Pill, "rPill");
+            var roadPill = Ui.Pill(roadMark, new Vector2(368, 44), new Vector2(0, -68f), Ui.PillStyle.Obsidian, "rPill", new Color(1f, 1f, 1f, 0.88f));
             roadPill.raycastTarget = false;
-            var roadSubTxt = Ui.Label(roadMark, roadSub, 21, new Color(0.95f, 0.97f, 1f, 0.82f), new Vector2(0, -68f), new Vector2(320, 36), TextAnchor.MiddleCenter, Fonts.Heavy, "rSub");
+            var roadSubTxt = Ui.Outlined(roadMark, roadSub, 21, Pal.Hex("FFF5DC"), new Vector2(0, -67.5f), new Vector2(332, 36), Pal.Hex("0E1A28"), 1.4f, TextAnchor.MiddleCenter, "rSub");
             roadSubTxt.raycastTarget = false;
 
             // 出战好汉：并立于四连位一体式青石点将台（ui/h_podium4），脚下按品级铺设内嵌宝石流光底座（稀有蓝/史诗紫/传说鎏金）
@@ -617,11 +620,11 @@ namespace Liangshan
                 }
                 Ui.Outlined(swVis, "巡山扫荡", 20, allDone ? Paper.Mul(0.82f) : Paper, new Vector2(0, -32), new Vector2(130, 28), Ink, 1.7f);
                 string badgeTxt = idleFull ? "满仓" : swLeft > 0 ? $"免费×{swLeft}" : idleReady ? "可领" : adLeft > 0 ? $"广告×{adLeft}" : "巡山";
-                Color badgeCol = idleFull ? Pal.Hex("E04434") : swLeft > 0 ? Pal.Hex("2E9B56") : idleReady ? Pal.Hex("D68A18") : adLeft > 0 ? Pal.Hex("E86F1C") : Pal.Hex("5A6472");
-                float badgeW = badgeTxt.Length <= 2 ? 66f : 86f;
-                var swBadge = Ui.Box(swVis, new Vector2(badgeW, 26), new Vector2(18, 46), badgeCol, Art.RoundedSmall, "badge");
-                Ui.Outlined(swBadge.transform, badgeTxt, 16, Color.white, Vector2.zero, new Vector2(badgeW, 26), Ink, 1.3f);
-                if (idleFull || swLeft > 0 || idleReady) MetaUi.Dot(swVis, new Vector2(-32, 42));
+                var badgeStyle = idleFull ? Ui.PillStyle.Crimson : swLeft > 0 ? Ui.PillStyle.Jade : idleReady ? Ui.PillStyle.Gold : adLeft > 0 ? Ui.PillStyle.Gold : Ui.PillStyle.Obsidian;
+                float badgeW = badgeTxt.Length <= 2 ? 84f : 104f;
+                var swBadge = Ui.Pill(swVis, new Vector2(badgeW, 32), new Vector2(18, 46), badgeStyle, "badge");
+                Ui.Outlined(swBadge.transform, badgeTxt, 16, Color.white, Vector2.zero, new Vector2(badgeW - 14f, 28), Ink, 1.4f);
+                if (swLeft > 0 || idleReady) MetaUi.Dot(swVis, new Vector2(18f + badgeW * 0.5f - 4f, 58f)).rectTransform.localScale = Vector3.one * 0.72f;
                 var swHit = Ui.Box(sw, new Vector2(126, 124), Vector2.zero, new Color(0, 0, 0, 0), Art.White, "hit");
                 Ui.Tap(swHit, () => MetaUi.Idle(Layer), swVis);
             }
@@ -725,15 +728,14 @@ namespace Liangshan
 
             float nameW = Mathf.Max(nameLbl.preferredWidth, 52f);
             float numW = numLbl != null ? Mathf.Max(numLbl.preferredWidth, 40f) : 0f;
-            const float gap = 8f, padX = 18f;
+            const float gap = 8f, padX = 28f;
             float inner = nameW + (numLbl != null ? gap + numW : 0f);
             float bpW = inner + padX * 2f;
-            const float pillRight = -200f;
+            const float pillRight = -196f;
             bondHolder.anchoredPosition = new Vector2(pillRight - bpW * 0.5f, flankY);
             bondHolder.sizeDelta = new Vector2(bpW, bpH);
             bondBody.sizeDelta = new Vector2(bpW, bpH);
-            Ui.Box(bondBody, new Vector2(bpW, bpH), new Vector2(0, -1f), Pal.Hex("3A424A"), Art.Pill, "rim");
-            Ui.Box(bondBody, new Vector2(bpW - 4f, bpH - 4f), Vector2.zero, Pal.Hex("7A838C"), Art.Pill, "face");
+            Ui.Pill(bondBody, new Vector2(bpW, bpH), Vector2.zero, Ui.PillStyle.Obsidian, "face");
 
             float contentLeft = -inner * 0.5f;
             nameLbl.rectTransform.sizeDelta = new Vector2(nameW + 6f, 40f);
@@ -1800,8 +1802,8 @@ namespace Liangshan
             Ui.Outlined(totemQuick, "图腾", 21, Paper, new Vector2(0, -37), new Vector2(92, 28), Ink, 1.5f);
             if (openTotemCnt > 0)
             {
-                var tqCnt = Ui.Box(totemQuick, new Vector2(64, 22), new Vector2(0, -64), Pal.Hex("102030").A(0.92f), Art.Pill);
-                Ui.Outlined(tqCnt.transform, $"{equippedTotemCnt}/{openTotemCnt}", 15, Pal.Hex("A8E6FF"), new Vector2(0, 0.5f), new Vector2(64, 22), Pal.Ink, 1.0f);
+                var tqCnt = Ui.Pill(totemQuick, new Vector2(82, 28), new Vector2(0, -64), Ui.PillStyle.Obsidian, "tqCnt");
+                Ui.Outlined(tqCnt.transform, $"{equippedTotemCnt}/{openTotemCnt}", 15, Pal.Hex("A8E6FF"), new Vector2(0, 0.5f), new Vector2(68, 24), Pal.Ink, 1.2f);
             }
             if (Meta.HasAnyBetterTotem(S))
                 Ui.Breathe(Ui.UpgradeMark(totemQuick, 28, new Vector2(32, 42)));
@@ -1824,7 +1826,7 @@ namespace Liangshan
                 BuildEquipCard(cx, cy, slot, anim, idx);
             }
 
-            // 右下琥珀金「强化」主按钮（宽 386 与上方两列装备严丝合缝左右对齐，底边与左侧配装方案栏齐平）
+            // v1.2.0 Sprint B3：右下双钮与两列装备严格等宽齐平（386 = 186 + 14 + 186）：左侧琥珀金「强化」+ 右侧翡翠「一键最优」10秒减负
             bool anyForge = false;
             int bestSlot = 0;
             for (int i = 0; i < Meta.Equips.Length; i++)
@@ -1833,12 +1835,31 @@ namespace Liangshan
                 if (!anyForge || S.EquipLv[i] < S.EquipLv[bestSlot]) bestSlot = i;
                 anyForge = true;
             }
+            bool anyAutoOpt = Meta.HasAnyBetterTotem(S) || Meta.HasAnyBetterEquip(S);
             float enhY = eqTop + 592f + sp * 0.09f;
-            var enhBtn = Top(317, enhY, new Vector2(386, 94), "quickForge");
-            var enhCreated = Ui.Btn(enhBtn, "强化", new Vector2(386, 94), Vector2.zero, Pal.Gold,
-                () => MetaUi.ForgeSlot(Layer, anyForge ? bestSlot : 0, () => Rebuild(false)), 42, null, Pal.Hex("56340C"));
+            var enhBtn = Top(217, enhY, new Vector2(186, 94), "quickForge");
+            var enhCreated = Ui.Btn(enhBtn, "强化", new Vector2(186, 94), Vector2.zero, Pal.Gold,
+                () => MetaUi.ForgeSlot(Layer, anyForge ? bestSlot : 0, () => Rebuild(false)), 38, null, Pal.Hex("56340C"));
             GuideAnchor.Bind(enhCreated, "forge_quick_btn");
-            if (anyForge) MetaUi.Dot(enhCreated, new Vector2(170, 37));
+            if (anyForge) MetaUi.Dot(enhCreated, new Vector2(78, 37));
+
+            var optBtn = Top(417, enhY, new Vector2(186, 94), "autoOptimal");
+            var optCreated = Ui.Btn(optBtn, "一键最优", new Vector2(186, 94), Vector2.zero, Pal.Hex("2CA85C"), () =>
+            {
+                var r = Meta.AutoEquipOptimal(S);
+                if (!r.Changed)
+                {
+                    Ui.Toast("当前装备与图腾已是最优搭配！", 200f);
+                    return;
+                }
+                Profile.Save();
+                Sfx.Play(Snd.Jackpot, 0.72f);
+                Rebuild(false);
+                if (r.PowerAfter > r.PowerBefore + 0.5f)
+                    MetaFx.StatUp(Layer, "战力", r.PowerBefore, r.PowerAfter);
+                Ui.Toast($"已一键换装最优神兵 {r.EquipChanges} 件 · 图腾 {r.TotemChanges} 枚！", 220f);
+            }, 34);
+            if (anyAutoOpt) MetaUi.Dot(optCreated, new Vector2(78, 37));
 
             // 4. 下半屏温润宋瓷米白圆角抽屉（顶边在 874+sp*0.24，与上半屏底缘留足 43px 净空，绝不压盖方案栏或强化按钮）
             float drawerTop = 874f + sp * 0.24f;
@@ -2427,11 +2448,12 @@ namespace Liangshan
         // 仅保留 5 座高辨识度核心地标，东侧护城河魁首石雕广场独占「排行榜」C位！
         static readonly (string Name, float X, float Y, string Icon, bool Heroic)[] Buildings =
         {
-            ("图鉴",   0.52f, 0.27f, "tab_codex",     false),
-            ("校场",   0.23f, 0.42f, "ic_medal",      false),
-            ("排行榜", 0.69f, 0.54f, "ic_rank_stage", true),
-            ("水寨",   0.24f, 0.70f, "ic_cart",       false),
-            ("金库",   0.73f, 0.76f, "tab_idle",      false),
+            ("图鉴",     0.52f, 0.27f, "tab_codex",     false),
+            ("校场",     0.23f, 0.42f, "ic_medal",      false),
+            ("排行榜",   0.69f, 0.54f, "ic_rank_stage", true),
+            ("水寨",     0.24f, 0.70f, "ic_cart",       false),
+            ("金库",     0.73f, 0.76f, "tab_idle",      false),
+            ("双寨联防", 0.25f, 0.56f, "ic_flag",       true),
         };
 
         void BuildFort(bool anim)
@@ -2468,7 +2490,8 @@ namespace Liangshan
                     : i == 1 ? (dOpen && S.DailyTries < Meta.DailyTriesMax + S.AdDailyTries)
                     : i == 2 ? RankBadge()
                     : i == 3 ? (eOpen && S.EscortTries < Meta.EscortTriesMax + S.AdEscortTries)
-                    : IdleBadge();
+                    : i == 4 ? IdleBadge()
+                    : Meta.CoopBadge(S, Profile.Today);
                 if (dot) MetaUi.Dot(c, new Vector2(pw * 0.5f - 8f, ph * 0.5f - 2f));
 
                 if (i == 4)
@@ -2504,7 +2527,11 @@ namespace Liangshan
                     if (S.Cleared < MetaUi.EscortUnlock) Ui.Toast($"通关第 {MetaUi.EscortUnlock} 关后开放智取生辰纲", 200);
                     else MetaUi.Escort(Layer);
                     break;
-                default: MetaUi.Idle(Layer); break;
+                case 4: MetaUi.Idle(Layer); break;
+                default:
+                    if (!Meta.CoopUnlocked(S)) Ui.Toast($"通关第 {Meta.CoopUnlock} 关后开放双寨联防", 200);
+                    else MetaUi.CoopHub(Layer);
+                    break;
             }
         }
 

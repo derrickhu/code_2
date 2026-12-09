@@ -306,7 +306,8 @@ namespace Liangshan
         public static void Meals(Transform layer)
         {
             int hour = DateTime.Now.Hour;
-            Modal(layer, "meals", "聚义宴", new Vector2(900, 1000), out var p, Pal.Gold);
+            Modal(layer, "meals", "聚义宴", new Vector2(940, 1000), out var p, Pal.Gold, 24f);
+            WelfareBottomTabs(p, layer, 500f, 4);
             Ui.Skin(p, "quest_tray", new Vector2(816, 188), new Vector2(0, 318), 1f);
             Ui.Icon(p, "ic_feast", 120, new Vector2(-300, 318));
             Ui.Label(p, "梁山每日四顿大宴", 26, WarmTitle, new Vector2(78, 362), new Vector2(560, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
