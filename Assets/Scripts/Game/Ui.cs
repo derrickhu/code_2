@@ -1023,8 +1023,10 @@ namespace Liangshan
 
         public static string Num(float v)
         {
-            if (v >= 1000000) return (v / 1000000f).ToString(v >= 10000000 ? "0" : "0.#") + "M";
-            if (v >= 1000) return (v / 1000f).ToString(v >= 10000 ? "0" : "0.#") + "K";
+            if (v >= 1e12f) return (v / 1e12f).ToString(v >= 1e13f ? "0" : "0.#") + "T";
+            if (v >= 1e9f) return (v / 1e9f).ToString(v >= 1e10f ? "0" : "0.#") + "B";
+            if (v >= 1000000f) return (v / 1000000f).ToString(v >= 10000000f ? "0" : "0.#") + "M";
+            if (v >= 1000f) return (v / 1000f).ToString(v >= 10000f ? "0" : "0.#") + "K";
             return ((int)v).ToString();
         }
     }

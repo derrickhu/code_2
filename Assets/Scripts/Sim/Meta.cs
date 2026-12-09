@@ -132,8 +132,9 @@ namespace Liangshan.Sim
         /// <summary>最近一次主线战败的关卡号。援军开局只在这一关还没打过时出现。</summary>
         public int LostStage;
         public int[] WeeklyShardBought = new int[0];
-        /// <summary>排行榜主线/战力进度奖励领取位、今日已点赞次数、微信授权昵称和头像地址。</summary>
+        /// <summary>排行榜主线/战力进度奖励领取位（低30位 + 扩展高30位兼容至60档）、今日已点赞次数、微信授权昵称和头像地址。</summary>
         public int RankClaimed, RankPowerClaimed, RankLikes;
+        public int RankClaimedEx, RankPowerClaimedEx;
         public string Nick = "";
         public string Avatar = "";
         /// <summary>敌军图鉴三大分类（小怪/精英/首领）收集宝箱已领取位。</summary>
@@ -242,7 +243,7 @@ namespace Liangshan.Sim
 
     public static partial class Meta
     {
-        public const int MaxHeroLv = 30;
+        public const int MaxHeroLv = 50;
         public const int StaminaMax = 60;
         public const int StaminaSec = 300;
         public const int BattleStamina = 5;
@@ -555,8 +556,8 @@ namespace Liangshan.Sim
         // ---------------- 好汉 ----------------
 
         public static bool Owned(SaveData s, HeroId h) => s.HeroLv[(int)h] > 0;
-        public static int ShardCost(int lv) => lv < 10 ? 2 + lv : 2 + lv + (lv - 9) * (lv - 8) / 2;
-        public static int CopperCost(int lv) => 100 + lv * 60 + lv * lv * 26;
+        public static int ShardCost(int lv) => lv < 10 ? 2 + lv : lv <= 30 ? 2 + lv + (lv - 9) * (lv - 8) / 2 : 263 + (lv - 30) * 14;
+        public static int CopperCost(int lv) => lv <= 30 ? 100 + lv * 60 + lv * lv * 26 : 25300 + (lv - 30) * 1650;
         public static int DupShards(int rarity) => rarity >= 4 ? 10 : rarity == 3 ? 6 : 4;
 
         public static bool CanLevel(SaveData s, HeroId h)
@@ -578,8 +579,9 @@ namespace Liangshan.Sim
 
         public static float LevelDmg(int lv) => 1f + 0.12f * (Math.Max(1, lv) - 1);
 
-        /// <summary>好汉普攻伤害倍率：等级成长，10 级再 +20%。</summary>
-        public static float HeroDmg(int lv) => LevelDmg(lv) * (lv >= 10 ? 1.2f : 1f);
+        /// <summary>好汉普攻伤害倍率：等级成长，10 级 +20%，40/50 级百关巅峰再各破境 +15%。</summary>
+        public static float HeroDmg(int lv) =>
+            LevelDmg(lv) * (lv >= 10 ? 1.2f : 1f) * (lv >= 40 ? 1.15f : 1f) * (lv >= 50 ? 1.15f : 1f);
 
         /// <summary>所有好汉等级之和带来的暴击伤害加成。</summary>
         public static float LevelCritDmg(SaveData s)
@@ -751,7 +753,8 @@ namespace Liangshan.Sim
                 + (lo.LordBig - 1f) * 0.05f + (lo.LordWideMul > 1f ? 0.025f : 0)
                 + (lo.LordArmorBreak > 0 ? 0.04f : 0) + (lo.LordThirdCrit ? 0.04f : 0)
                 + (lo.FlagStun > 0 ? 0.03f : 0) + (lo.MechIds != null ? lo.MechIds.Length * 0.035f : 0);
-            return (int)(p * lo.AllSpeed * crit * 10 * extra * (1f + lord) + lo.WallMul * 300 / (1f - lo.WallResist));
+            double val = (double)p * lo.AllSpeed * crit * 10.0 * extra * (1.0 + lord) + lo.WallMul * 300.0 / Math.Max(0.05, 1.0 - lo.WallResist);
+            return (int)Math.Min(int.MaxValue - 1, Math.Max(0.0, val));
         }
 
         // ---------------- 寨主天赋 ----------------
@@ -819,8 +822,8 @@ namespace Liangshan.Sim
 
         public static readonly EquipDef[] Equips =
         {
-            new EquipDef { Name = "龙泉剑", Icon = "eq_weapon", Stat = "攻击力", Per = 3.2f, Cap = 999f, Pct = false, Role = Role.Fighter },
-            new EquipDef { Name = "凤翅盔", Icon = "eq_helmet", Stat = "寨墙生命", Per = 0.028f, Cap = 4.5f, Role = Role.Control },
+            new EquipDef { Name = "龙泉剑", Icon = "eq_weapon", Stat = "攻击力", Per = 3.2f, Cap = 2500f, Pct = false, Role = Role.Fighter },
+            new EquipDef { Name = "凤翅盔", Icon = "eq_helmet", Stat = "寨墙生命", Per = 0.028f, Cap = 9.0f, Role = Role.Control },
             new EquipDef { Name = "明光铠", Icon = "eq_armor", Stat = "寨墙减伤", Per = 0.018f, Cap = 0.45f, Role = Role.Bomber },
             new EquipDef { Name = "踏云靴", Icon = "eq_boots", Stat = "攻击速度", Per = 0.022f, Cap = 0.90f, Role = Role.Archer },
             new EquipDef { Name = "青玉佩", Icon = "eq_amulet", Stat = "暴击率", Per = 0.0022f, Cap = 0.30f, Role = Role.Mage },
@@ -841,16 +844,16 @@ namespace Liangshan.Sim
         public const float BreakDmg = 0.04f;
         public static int Breaks(int lv) => lv / 10;
 
-        public static int EquipMax(SaveData s) => Math.Min(60, 5 + s.Cleared * 11 / 20);
-        public static int IronCost(int lv) => lv < 12 ? 3 + lv * 2 : 3 + lv * 2 + (lv - 11) * (lv - 10) / 2;
-        public static int EquipCopper(int lv) => lv < 12 ? 140 + lv * 70 + lv * lv * 7 : 140 + lv * 80 + lv * lv * 18;
+        public static int EquipMax(SaveData s) => Math.Min(120, 5 + s.Cleared * 116 / 200);
+        public static int IronCost(int lv) => lv < 12 ? 3 + lv * 2 : lv <= 60 ? 3 + lv * 2 + (lv - 11) * (lv - 10) / 2 : 1348 + (lv - 60) * 35;
+        public static int EquipCopper(int lv) => lv < 12 ? 140 + lv * 70 + lv * lv * 7 : lv <= 60 ? 140 + lv * 80 + lv * lv * 18 : 69740 + (lv - 60) * 1850;
 
         /// <summary>每 10 级一次突破，突破后每级加成提高一成。</summary>
         public static float EquipValue(int slot, int lv, int quality = 0)
         {
             var d = Equips[slot];
             float v = 0;
-            for (int i = 1; i <= lv; i++) v += d.Per * (1f + 0.1f * ((i - 1) / 10));
+            for (int i = 1; i <= lv; i++) v += d.Per * (1f + 0.1f * Math.Min(10, (i - 1) / 10));
             return EquipCurve(slot, v * (1f + QualityBonus[Math.Max(0, Math.Min(3, quality))]));
         }
 
@@ -1694,24 +1697,26 @@ namespace Liangshan.Sim
             new ShopDef { Name = "一匹锦缎", Icon = "ic_silk", Get = new Item(Cur.Silk, 400 + 20 * s.Cleared), Price = 100 },
         };
 
-        // ---------------- 数值参考（适配 10 章 100 关长线生命周期） ----------------
+        // ---------------- 数值参考（适配 20 章 200 关长线生命周期） ----------------
 
         static int ExpectedLv(int n)
         {
             if (n <= 10) return 1 + (int)((n - 1) * 0.72f);
             if (n <= 15) return 7 + (int)((n - 10) * 0.60f);
             if (n <= 45) return 10 + (int)((n - 15) * 0.34f);
-            return Math.Min(MaxHeroLv, 20 + (int)((n - 45) * 0.19f));
+            if (n <= 100) return Math.Min(MaxHeroLv, 20 + (int)((n - 45) * 0.19f));
+            return Math.Min(MaxHeroLv, 30 + (int)((n - 100) * 0.21f));
         }
         static int ExpectedEquip(int n)
         {
-            int cap = Math.Min(60, 5 + (n - 1) * 11 / 20);
-            int raw = n <= 15 ? (int)((n - 1) * 0.85f) : 11 + (int)((n - 15) * 0.55f);
+            int cap = Math.Min(120, 5 + (n - 1) * 116 / 200);
+            int raw = n <= 15 ? (int)((n - 1) * 0.85f) : 11 + (int)((n - 15) * 0.59f);
             return Math.Min(cap, raw);
         }
         static int ExpectedEquipQ(int n) => n >= 55 ? 3 : n >= 22 ? 2 : n >= 6 ? 1 : 0;
-        static int ExpectedCloakTier(int n) => n <= 3 ? 1 : Math.Min(CloakTierMax, 1 + (n - 2) * (CloakTierMax - 1) / 96);
-        static int ExpectedPage(int n) => n <= 3 ? 0 : Math.Min(PageMax, (n - 2) * PageMax / 96);
+        static int ExpectedEquipNewQ(int n) => n >= 115 ? 5 : MigrateOldEquipQ(ExpectedEquipQ(n));
+        static int ExpectedCloakTier(int n) => n <= 3 ? 1 : n <= 100 ? Math.Min(10, 1 + (n - 2) * 9 / 96) : Math.Min(CloakTierMax, 10 + (n - 100) * (CloakTierMax - 10) / 95);
+        static int ExpectedPage(int n) => n <= 3 ? 0 : n <= 100 ? Math.Min(100, (n - 2) * 100 / 96) : Math.Min(PageMax, 100 + (n - 100) * (PageMax - 100) / 96);
         static int ExpectedTotemRarityAt(int n, int k)
         {
             if (k == 0 && n >= 3) return n >= 55 ? 4 : n >= 24 ? 3 : 2; // 开档即赠 1 枚史诗兽魂
@@ -1755,7 +1760,7 @@ namespace Liangshan.Sim
             if (s.Presets != null) Array.Copy(s.Lineup, 0, s.Presets, s.Preset * 4, 4);
             s.Cleared = Math.Max(0, n - 1);
             int eq = ExpectedEquip(n), eqQ = ExpectedEquipQ(n);
-            int eqTier = EquipTierOfStage(n), eqNewQ = MigrateOldEquipQ(eqQ);
+            int eqTier = EquipTierOfStage(n), eqNewQ = ExpectedEquipNewQ(n);
             s.EquipBag.Clear();
             s.NextEquipId = 1;
             for (int i = 0; i < s.EquipLv.Length; i++)
@@ -1811,7 +1816,7 @@ namespace Liangshan.Sim
         {
             int lv = ExpectedLv(n);
             int lv2 = Math.Max(1, lv - 4);
-            int eq = ExpectedEquip(n), eqTier = EquipTierOfStage(n), eqQ = MigrateOldEquipQ(ExpectedEquipQ(n));
+            int eq = ExpectedEquip(n), eqTier = EquipTierOfStage(n), eqQ = ExpectedEquipNewQ(n);
             int cTier = ExpectedCloakTier(n), page = ExpectedPage(n);
             int cleared = Math.Max(0, n - 1);
             int lordBonus = Math.Max(0, LordLevelFromExp(cleared * 60, out _) - 1);
@@ -1855,7 +1860,7 @@ namespace Liangshan.Sim
         /// <summary>ExpectedSave(n) 的寨墙等效血量倍率（头盔、寨主等级、剑诀、天罡战氅加血，铠甲减伤）。</summary>
         public static float ExpectedWall(int n)
         {
-            int eq = ExpectedEquip(n), eqTier = EquipTierOfStage(n), eqQ = MigrateOldEquipQ(ExpectedEquipQ(n));
+            int eq = ExpectedEquip(n), eqTier = EquipTierOfStage(n), eqQ = ExpectedEquipNewQ(n);
             int cTier = ExpectedCloakTier(n), page = ExpectedPage(n);
             int lordBonus = Math.Max(0, LordLevelFromExp(Math.Max(0, n - 1) * 60, out _) - 1);
             PageMilestoneSum(page, out var pWall, out _, out _);
@@ -1895,9 +1900,27 @@ namespace Liangshan.Sim
             new RankMilestoneDef { Stage = 90,  Name = "荡平王庆", Items = new[] { new Item(Cur.Ingot, 650), new Item(Cur.Token, 8),  new Item(Cur.Tome, 4) } },
             new RankMilestoneDef { Stage = 95,  Name = "独松血战", Items = new[] { new Item(Cur.Ingot, 650), new Item(Cur.Hammer, 6), new Item(Cur.Meteor, 10) } },
             new RankMilestoneDef { Stage = 100, Name = "替天行道", Items = new[] { new Item(Cur.Ingot, 1000), new Item(Cur.Token, 10), new Item(Cur.Tome, 5) } },
+            new RankMilestoneDef { Stage = 110, Name = "东征靖海", Items = new[] { new Item(Cur.Ingot, 750),  new Item(Cur.Token, 8),  new Item(Cur.Meteor, 10) } },
+            new RankMilestoneDef { Stage = 120, Name = "血战太行", Items = new[] { new Item(Cur.Ingot, 800),  new Item(Cur.Hammer, 6), new Item(Cur.Tome, 4) } },
+            new RankMilestoneDef { Stage = 130, Name = "铁甲破金", Items = new[] { new Item(Cur.Ingot, 850),  new Item(Cur.Token, 10), new Item(Cur.Meteor, 12) } },
+            new RankMilestoneDef { Stage = 140, Name = "决战汴梁", Items = new[] { new Item(Cur.Ingot, 900),  new Item(Cur.Refine, 12), new Item(Cur.Tome, 5) } },
+            new RankMilestoneDef { Stage = 150, Name = "破阵天门", Items = new[] { new Item(Cur.Ingot, 1200), new Item(Cur.Token, 12), new Item(Cur.Tome, 6) } },
+            new RankMilestoneDef { Stage = 160, Name = "漠北封狼", Items = new[] { new Item(Cur.Ingot, 950),  new Item(Cur.Hammer, 8), new Item(Cur.Meteor, 12) } },
+            new RankMilestoneDef { Stage = 170, Name = "剑定西夏", Items = new[] { new Item(Cur.Ingot, 1000), new Item(Cur.Token, 12), new Item(Cur.Tome, 6) } },
+            new RankMilestoneDef { Stage = 180, Name = "靖海平波", Items = new[] { new Item(Cur.Ingot, 1100), new Item(Cur.Refine, 14), new Item(Cur.Meteor, 14) } },
+            new RankMilestoneDef { Stage = 190, Name = "聚义问鼎", Items = new[] { new Item(Cur.Ingot, 1200), new Item(Cur.Token, 14), new Item(Cur.Tome, 7) } },
+            new RankMilestoneDef { Stage = 200, Name = "替天绝巅", Items = new[] { new Item(Cur.Ingot, 1800), new Item(Cur.Token, 20), new Item(Cur.Tome, 8) } },
         };
 
-        public static bool RankMilestoneGot(SaveData s, int i) => (s.RankClaimed & (1 << i)) != 0;
+        static bool HasBit(int lo, int hi, int i) => i < 0 || i >= 60 ? false : i < 30 ? (lo & (1 << i)) != 0 : (hi & (1 << (i - 30))) != 0;
+        static void MarkBit(ref int lo, ref int hi, int i)
+        {
+            if (i < 0 || i >= 60) return;
+            if (i < 30) lo |= 1 << i;
+            else hi |= 1 << (i - 30);
+        }
+
+        public static bool RankMilestoneGot(SaveData s, int i) => HasBit(s.RankClaimed, s.RankClaimedEx, i);
 
         public static bool CanClaimRankMilestone(SaveData s, int i) =>
             i >= 0 && i < RankMilestones.Length && s.Cleared >= RankMilestones[i].Stage && !RankMilestoneGot(s, i);
@@ -1914,7 +1937,7 @@ namespace Liangshan.Sim
         {
             var got = new List<Item>();
             if (!CanClaimRankMilestone(s, i)) return got;
-            s.RankClaimed |= 1 << i;
+            MarkBit(ref s.RankClaimed, ref s.RankClaimedEx, i);
             foreach (var it in RankMilestones[i].Items)
             {
                 Give(s, it);
@@ -1929,7 +1952,7 @@ namespace Liangshan.Sim
             for (int i = 0; i < RankMilestones.Length; i++)
             {
                 if (!CanClaimRankMilestone(s, i)) continue;
-                s.RankClaimed |= 1 << i;
+                MarkBit(ref s.RankClaimed, ref s.RankClaimedEx, i);
                 foreach (var it in RankMilestones[i].Items)
                 {
                     Give(s, it);
@@ -1952,24 +1975,33 @@ namespace Liangshan.Sim
 
         public static readonly PowerMilestoneDef[] PowerMilestones =
         {
-            new PowerMilestoneDef { Power = 2500,   Name = "初具锋芒", Items = new[] { new Item(Cur.Ingot, 60),  new Item(Cur.Copper, 1500) } },
-            new PowerMilestoneDef { Power = 4000,   Name = "聚义小成", Items = new[] { new Item(Cur.Ingot, 90),  new Item(Cur.Token, 2) } },
-            new PowerMilestoneDef { Power = 6000,   Name = "气贯长虹", Items = new[] { new Item(Cur.Ingot, 120), new Item(Cur.Hammer, 2), new Item(Cur.Meteor, 2) } },
-            new PowerMilestoneDef { Power = 8500,   Name = "兵强马壮", Items = new[] { new Item(Cur.Ingot, 150), new Item(Cur.Token, 3) } },
-            new PowerMilestoneDef { Power = 12000,  Name = "威名远扬", Items = new[] { new Item(Cur.Ingot, 180), new Item(Cur.Refine, 4), new Item(Cur.Tome, 1) } },
-            new PowerMilestoneDef { Power = 16000,  Name = "百战精锐", Items = new[] { new Item(Cur.Ingot, 220), new Item(Cur.Hammer, 3), new Item(Cur.Meteor, 3) } },
-            new PowerMilestoneDef { Power = 22000,  Name = "所向披靡", Items = new[] { new Item(Cur.Ingot, 260), new Item(Cur.Token, 4),  new Item(Cur.Tome, 2) } },
-            new PowerMilestoneDef { Power = 30000,  Name = "横扫千军", Items = new[] { new Item(Cur.Ingot, 320), new Item(Cur.Refine, 6), new Item(Cur.Meteor, 4) } },
-            new PowerMilestoneDef { Power = 42000,  Name = "冠绝水泊", Items = new[] { new Item(Cur.Ingot, 380), new Item(Cur.Hammer, 4), new Item(Cur.Tome, 2) } },
-            new PowerMilestoneDef { Power = 58000,  Name = "天罡降世", Items = new[] { new Item(Cur.Ingot, 450), new Item(Cur.Token, 6),  new Item(Cur.Meteor, 5) } },
-            new PowerMilestoneDef { Power = 80000,  Name = "举世无双", Items = new[] { new Item(Cur.Ingot, 520), new Item(Cur.Refine, 8), new Item(Cur.Tome, 3) } },
-            new PowerMilestoneDef { Power = 110000, Name = "盖世英豪", Items = new[] { new Item(Cur.Ingot, 600), new Item(Cur.Token, 8),  new Item(Cur.Meteor, 6) } },
-            new PowerMilestoneDef { Power = 150000, Name = "震古烁今", Items = new[] { new Item(Cur.Ingot, 700), new Item(Cur.Hammer, 6), new Item(Cur.Tome, 4) } },
-            new PowerMilestoneDef { Power = 210000, Name = "武曲临凡", Items = new[] { new Item(Cur.Ingot, 850), new Item(Cur.Token, 10), new Item(Cur.Meteor, 8) } },
-            new PowerMilestoneDef { Power = 300000, Name = "替天镇岳", Items = new[] { new Item(Cur.Ingot, 1000), new Item(Cur.Token, 12), new Item(Cur.Tome, 5) } },
+            new PowerMilestoneDef { Power = 2500,     Name = "初具锋芒", Items = new[] { new Item(Cur.Ingot, 60),  new Item(Cur.Copper, 1500) } },
+            new PowerMilestoneDef { Power = 4000,     Name = "聚义小成", Items = new[] { new Item(Cur.Ingot, 90),  new Item(Cur.Token, 2) } },
+            new PowerMilestoneDef { Power = 6000,     Name = "气贯长虹", Items = new[] { new Item(Cur.Ingot, 120), new Item(Cur.Hammer, 2), new Item(Cur.Meteor, 2) } },
+            new PowerMilestoneDef { Power = 8500,     Name = "兵强马壮", Items = new[] { new Item(Cur.Ingot, 150), new Item(Cur.Token, 3) } },
+            new PowerMilestoneDef { Power = 12000,    Name = "威名远扬", Items = new[] { new Item(Cur.Ingot, 180), new Item(Cur.Refine, 4), new Item(Cur.Tome, 1) } },
+            new PowerMilestoneDef { Power = 16000,    Name = "百战精锐", Items = new[] { new Item(Cur.Ingot, 220), new Item(Cur.Hammer, 3), new Item(Cur.Meteor, 3) } },
+            new PowerMilestoneDef { Power = 22000,    Name = "所向披靡", Items = new[] { new Item(Cur.Ingot, 260), new Item(Cur.Token, 4),  new Item(Cur.Tome, 2) } },
+            new PowerMilestoneDef { Power = 30000,    Name = "横扫千军", Items = new[] { new Item(Cur.Ingot, 320), new Item(Cur.Refine, 6), new Item(Cur.Meteor, 4) } },
+            new PowerMilestoneDef { Power = 42000,    Name = "冠绝水泊", Items = new[] { new Item(Cur.Ingot, 380), new Item(Cur.Hammer, 4), new Item(Cur.Tome, 2) } },
+            new PowerMilestoneDef { Power = 58000,    Name = "天罡降世", Items = new[] { new Item(Cur.Ingot, 450), new Item(Cur.Token, 6),  new Item(Cur.Meteor, 5) } },
+            new PowerMilestoneDef { Power = 80000,    Name = "举世无双", Items = new[] { new Item(Cur.Ingot, 520), new Item(Cur.Refine, 8), new Item(Cur.Tome, 3) } },
+            new PowerMilestoneDef { Power = 110000,   Name = "盖世英豪", Items = new[] { new Item(Cur.Ingot, 600), new Item(Cur.Token, 8),  new Item(Cur.Meteor, 6) } },
+            new PowerMilestoneDef { Power = 150000,   Name = "震古烁今", Items = new[] { new Item(Cur.Ingot, 700), new Item(Cur.Hammer, 6), new Item(Cur.Tome, 4) } },
+            new PowerMilestoneDef { Power = 210000,   Name = "武曲临凡", Items = new[] { new Item(Cur.Ingot, 850), new Item(Cur.Token, 10), new Item(Cur.Meteor, 8) } },
+            new PowerMilestoneDef { Power = 300000,   Name = "替天镇岳", Items = new[] { new Item(Cur.Ingot, 1000), new Item(Cur.Token, 12), new Item(Cur.Tome, 5) } },
+            new PowerMilestoneDef { Power = 450000,   Name = "叱咤风云", Items = new[] { new Item(Cur.Ingot, 1050), new Item(Cur.Hammer, 8), new Item(Cur.Meteor, 10) } },
+            new PowerMilestoneDef { Power = 700000,   Name = "威震四海", Items = new[] { new Item(Cur.Ingot, 1100), new Item(Cur.Token, 12), new Item(Cur.Tome, 5) } },
+            new PowerMilestoneDef { Power = 1100000,  Name = "星宿归位", Items = new[] { new Item(Cur.Ingot, 1200), new Item(Cur.Refine, 12), new Item(Cur.Meteor, 12) } },
+            new PowerMilestoneDef { Power = 1800000,  Name = "天罡神威", Items = new[] { new Item(Cur.Ingot, 1300), new Item(Cur.Token, 14), new Item(Cur.Tome, 6) } },
+            new PowerMilestoneDef { Power = 3000000,  Name = "武圣降临", Items = new[] { new Item(Cur.Ingot, 1400), new Item(Cur.Hammer, 10), new Item(Cur.Meteor, 14) } },
+            new PowerMilestoneDef { Power = 5000000,   Name = "破阵至尊", Items = new[] { new Item(Cur.Ingot, 1500), new Item(Cur.Token, 16), new Item(Cur.Tome, 7) } },
+            new PowerMilestoneDef { Power = 15000000,  Name = "寰宇无双", Items = new[] { new Item(Cur.Ingot, 1650), new Item(Cur.Refine, 16), new Item(Cur.Meteor, 16) } },
+            new PowerMilestoneDef { Power = 50000000,  Name = "星河统帅", Items = new[] { new Item(Cur.Ingot, 1800), new Item(Cur.Token, 18), new Item(Cur.Tome, 8) } },
+            new PowerMilestoneDef { Power = 150000000, Name = "替天圣尊", Items = new[] { new Item(Cur.Ingot, 2200), new Item(Cur.Token, 24), new Item(Cur.Tome, 10) } },
         };
 
-        public static bool PowerMilestoneGot(SaveData s, int i) => (s.RankPowerClaimed & (1 << i)) != 0;
+        public static bool PowerMilestoneGot(SaveData s, int i) => HasBit(s.RankPowerClaimed, s.RankPowerClaimedEx, i);
 
         public static bool CanClaimPowerMilestone(SaveData s, int i) =>
             i >= 0 && i < PowerMilestones.Length && TeamPower(s) >= PowerMilestones[i].Power && !PowerMilestoneGot(s, i);
@@ -1989,7 +2021,7 @@ namespace Liangshan.Sim
         {
             var got = new List<Item>();
             if (!CanClaimPowerMilestone(s, i)) return got;
-            s.RankPowerClaimed |= 1 << i;
+            MarkBit(ref s.RankPowerClaimed, ref s.RankPowerClaimedEx, i);
             foreach (var it in PowerMilestones[i].Items)
             {
                 Give(s, it);
@@ -2005,7 +2037,7 @@ namespace Liangshan.Sim
             for (int i = 0; i < PowerMilestones.Length; i++)
             {
                 if (p < PowerMilestones[i].Power || PowerMilestoneGot(s, i)) continue;
-                s.RankPowerClaimed |= 1 << i;
+                MarkBit(ref s.RankPowerClaimed, ref s.RankPowerClaimedEx, i);
                 foreach (var it in PowerMilestones[i].Items)
                 {
                     Give(s, it);
@@ -2047,12 +2079,15 @@ namespace Liangshan.Sim
             return best;
         }
 
-        /// <summary>按榜单名次与百关进度授予荣耀称号与牌匾品阶（1 赤金 / 2 紫电 / 3 天青 / 4 翠玉）。</summary>
+        /// <summary>按榜单名次与 200 关进度授予荣耀称号与牌匾品阶（1 赤金 / 2 紫电 / 3 天青 / 4 翠玉）。</summary>
         public static (string Title, int Tier) HonorTitle(int rank, int cleared, int power)
         {
             if (rank == 1) return ("替天魁首", 1);
             if (rank == 2) return ("天罡统领", 2);
             if (rank == 3) return ("镇山先锋", 3);
+            if (cleared >= 180 || power >= 2500000) return ("替天绝巅", 1);
+            if (cleared >= 140 || power >= 1200000) return ("武曲天尊", 1);
+            if (cleared >= 110 || power >= 500000) return ("威震寰宇", 1);
             if (cleared >= 80 || power >= 32000) return ("替天行道", 1);
             if (cleared >= 55 || power >= 20000) return ("传奇英杰", 1);
             if (cleared >= 32 || power >= 11000) return ("无双猛将", 2);

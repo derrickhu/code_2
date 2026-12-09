@@ -184,9 +184,9 @@ namespace Liangshan.Sim
 
         // ---------------- 武器 · 神兵剑诀（左轨残页修为 + 右轨 8 阶天书绝学） ----------------
 
-        public const int PageMax = 100;
-        public static int PageCost(int lv) => lv < 15 ? 8 + 3 * lv : 53 + (lv - 15) * 4;
-        public static int PageCopper(int lv) => 300 + 140 * lv + (lv >= 20 ? (lv - 19) * 140 : 0);
+        public const int PageMax = 200;
+        public static int PageCost(int lv) => lv < 15 ? 8 + 3 * lv : lv < 100 ? 53 + (lv - 15) * 4 : 393 + (lv - 100) * 3;
+        public static int PageCopper(int lv) => lv < 20 ? 300 + 140 * lv : lv < 100 ? 300 + 140 * lv + (lv - 19) * 140 : 25640 + (lv - 100) * 320;
         public const float PageLord = 0.05f, PageAtkPerLv = 2f;
         public static float PageAtk(int lv) => PageAtkPerLv * Math.Max(0, lv);
 

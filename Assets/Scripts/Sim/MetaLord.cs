@@ -240,16 +240,21 @@ namespace Liangshan.Sim
         // 2. 披风 · 天罡战氅（洗炼即升级 1..10 阶 + 3 套方案 + 罡风护主技）
         // ============================================================
 
-        public const int CloakTierMax = 10;
+        public const int CloakTierMax = 15;
         public const int CloakSlotsMax = 5;
         public const int CloakSkillMax = 10;
         public const int CloakRarityCount = 5; // 0普通(绿) 1精良(蓝) 2史诗(紫) 3传说(金) 4不朽(红)
         public const int CloakKindCount = 9 + Defs.RoleCount; // 15 种差异化词条
 
-        public static readonly int[] CloakTierExp = { 0, 300, 900, 2000, 3800, 6500, 10500, 16000, 23000, 32000 };
+        public static readonly int[] CloakTierExp =
+            { 0, 300, 900, 2000, 3800, 6500, 10500, 16000, 23000, 32000, 44000, 58000, 74000, 92000, 112000 };
         public static readonly string[] CloakTierNames =
-            { "粗麻氅", "青罗氅", "锦绣氅", "飞鱼氅", "虎贲氅", "麟纹氅", "天罡氅", "紫薇氅", "混元氅", "不朽天氅" };
-        public static readonly int[] CloakTierSlots = { 1, 2, 3, 3, 4, 4, 5, 5, 5, 5 };
+        {
+            "粗麻氅", "青罗氅", "锦绣氅", "飞鱼氅", "虎贲氅",
+            "麟纹氅", "天罡氅", "紫薇氅", "混元氅", "不朽天氅",
+            "太虚氅", "九霄氅", "玄黄氅", "星穹氅", "替天圣氅"
+        };
+        public static readonly int[] CloakTierSlots = { 1, 2, 3, 3, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5 };
         public static readonly string[] CloakRarityNames = { "普通", "精良", "史诗", "传说", "不朽" };
         public static readonly int[] CloakWashCosts = { 150, 300, 500, 800, 1200 };
 

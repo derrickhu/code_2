@@ -19,8 +19,8 @@ namespace Liangshan.Tests
             CollectionAssert.AreEqual(Meta.Starters, Meta.Lineup(s));
             foreach (var h in Meta.Starters) Assert.AreEqual(2, Defs.Hero(h).Rarity, Defs.Hero(h).Name);
             Assert.AreEqual(4, Meta.Starters.Select(h => Defs.Hero(h).Kind).Distinct().Count());
-            Assert.AreEqual(100, Defs.LevelCount);
-            Assert.AreEqual(10, Defs.Chapters.Length);
+            Assert.AreEqual(200, Defs.LevelCount);
+            Assert.AreEqual(20, Defs.Chapters.Length);
             Assert.AreEqual(Meta.StaminaMax, s.Stamina);
         }
 
@@ -553,11 +553,11 @@ namespace Liangshan.Tests
         [Test]
         public void NewSaveHitsEarlyMetaGateAndInterStageSlopeNeverPlateaus()
         {
-            // 1. 关间难度斜率铁律：第1~5关每关至少涨13%，第6~15关至少涨9.2%，16~100关至少涨3.6%，全100关严格单调递增绝无水关
+            // 1. 关间难度斜率铁律：第1~5关每关至少涨13%，第6~15关至少涨9.5%，16~100关至少涨3.6%，101~200关至少涨1.8%，全200关严格单调递增绝无水关
             for (int n = 2; n <= Defs.LevelCount; n++)
             {
                 float ratio = Defs.Level(n).HpMul / Defs.Level(n - 1).HpMul;
-                float minRatio = n <= 5 ? 1.129f : n <= 15 ? 1.094f : 1.035f;
+                float minRatio = n <= 5 ? 1.129f : n <= 15 ? 1.094f : n <= 100 ? 1.035f : 1.017f;
                 Assert.GreaterOrEqual(ratio, minRatio, $"第{n}关相比第{n - 1}关难度涨幅不足 ({ratio:F3})");
             }
 
@@ -1002,7 +1002,7 @@ namespace Liangshan.Tests
             Assert.AreEqual(("天罡统领", 2), Meta.HonorTitle(2, 85, 32000));
             Assert.AreEqual(("镇山先锋", 3), Meta.HonorTitle(3, 75, 26000));
             Assert.AreEqual(("替天行道", 1), Meta.HonorTitle(8, 82, 33000));
-            Assert.AreEqual(100, Meta.RankMilestones[Meta.RankMilestones.Length - 1].Stage, "排行榜进度里程碑铺满100关");
+            Assert.AreEqual(200, Meta.RankMilestones[Meta.RankMilestones.Length - 1].Stage, "排行榜进度里程碑铺满200关");
 
             s.RankLikes = 3;
             Meta.RollDay(s, s.Day + 1);
@@ -1463,9 +1463,11 @@ namespace Liangshan.Tests
             float boots60 = Meta.EquipValueByTier(3, 60, 10, 5);
             Assert.That(boots60, Is.InRange(0.55f, 0.85f), "踏云靴满级攻速应在 55%~85% 之间");
 
-            // 龙泉剑(0) 60 级红装攻击力高于满级剑诀，稳坐第一核心
+            // 龙泉剑(0) 60/120 级红装攻击力分别高于对应阶段满级剑诀，稳坐第一核心
             float sword60 = Meta.EquipValueByTier(0, 60, 10, 5);
-            Assert.Greater(sword60, Meta.PageAtk(Meta.PageMax), "满级红龙泉剑攻击应高于免费剑诀修为");
+            Assert.Greater(sword60, Meta.PageAtk(100), "百关满级红龙泉剑攻击应高于百级剑诀修为");
+            float sword120 = Meta.EquipValueByTier(0, 120, 20, 5);
+            Assert.Greater(sword120, Meta.PageAtk(Meta.PageMax), "二百关满级红龙泉剑攻击应高于满级剑诀修为");
         }
 
         [Test]

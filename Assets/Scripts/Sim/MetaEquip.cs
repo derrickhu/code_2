@@ -48,7 +48,7 @@ namespace Liangshan.Sim
     {
         public const int EquipBagCap = 120;
         public const int EquipPresetCount = 3;
-        public const int EquipMaxTier = 10;
+        public const int EquipMaxTier = 20;
         public const int EquipMaxQuality = 5;
 
         // IAA 装备创新每日上限
@@ -62,8 +62,12 @@ namespace Liangshan.Sim
         public static readonly string[] EquipQualityNames = { "凡品", "精良", "稀有", "史诗", "传说", "绝世" };
         public static readonly float[] EquipQualityMul = { 1.00f, 1.08f, 1.15f, 1.30f, 1.50f, 1.72f };
 
-        // 1..10 阶等效本体等级（用于槽位 70% + 装备本体 30% 的数值守恒拆分，严丝合缝贴合 1~100 关 ExpectedEquip）
-        static readonly int[] EquipTierEquivLv = { 0, 6, 12, 18, 24, 30, 35, 41, 46, 52, 58 };
+        // 1..20 阶等效本体等级（用于槽位 65% + 装备本体 35% 的数值守恒拆分，严丝合缝贴合 1~200 关 ExpectedEquip）
+        static readonly int[] EquipTierEquivLv =
+        {
+            0, 6, 12, 18, 24, 30, 35, 41, 46, 52, 58,
+            64, 70, 76, 82, 88, 94, 100, 106, 112, 118
+        };
 
         // 词条类型常量：0..9 普通词条，10..14 神兵特效词条
         public const int AffixAtkPct = 0;
@@ -319,7 +323,7 @@ namespace Liangshan.Sim
         {
             var d = Equips[slot];
             float v = 0f;
-            for (int i = 1; i <= lv; i++) v += d.Per * (1f + 0.1f * ((i - 1) / 10));
+            for (int i = 1; i <= lv; i++) v += d.Per * (1f + 0.1f * Math.Min(10, (i - 1) / 10));
             return v;
         }
 
@@ -552,12 +556,13 @@ namespace Liangshan.Sim
             s.EquipPityPurple++;
             s.EquipPityGold++;
             bool canRed = s.Cleared >= 49 || tier >= 6;
+            float redMul = tier >= 16 ? 2.0f : tier >= 11 ? 1.5f : 1.0f;
             float r = rng.F() * 100f;
             int q;
             if (bonusQuality >= 2)
             {
-                // 神兵装备箱：保底稀有(蓝)，高概率史诗(紫)/传说(金)，50关起出绝世(红)
-                if (canRed && r < 4f) q = 5;
+                // 神兵装备箱：保底稀有(蓝)，高概率史诗(紫)/传说(金)，50关起出绝世(红)，百关后绝世掉率倍增
+                if (canRed && r < 4f * redMul) q = 5;
                 else if (r < 24f) q = 4;
                 else if (r < 72f) q = 3;
                 else q = 2;
@@ -565,7 +570,7 @@ namespace Liangshan.Sim
             else if (bonusQuality == 1)
             {
                 // 校场/水寨：紫/金爆率翻倍
-                if (canRed && r < 2f) q = 5;
+                if (canRed && r < 2f * redMul) q = 5;
                 else if (r < 14f) q = 4;
                 else if (r < 44f) q = 3;
                 else if (r < 80f) q = 2;
@@ -574,7 +579,7 @@ namespace Liangshan.Sim
             else
             {
                 // 主线 & 扫荡常规掉落
-                if (canRed && r < 0.8f) q = 5;
+                if (canRed && r < 0.8f * redMul) q = 5;
                 else if (r < 6f) q = 4;
                 else if (r < 22f) q = 3;
                 else if (r < 54f) q = 2;

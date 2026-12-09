@@ -192,12 +192,13 @@ namespace Liangshan.Sim
         public float GlobalHpMul = 1.00f;
         public float GlobalAtkMul = 1.00f;
 
-        /// <summary>100 关血量微调折线锚点与关间保底递增率（前 15 关丝滑爽推，16~50 关策略爬坡，51~100 关紧跟百关养成上限冲榜）。</summary>
-        public float[] HpTuneStages = { 1f, 3f, 5f, 10f, 15f, 25f, 40f, 60f, 80f, 100f };
-        public float[] HpTuneValues = { 1.44f, 1.62f, 2.42f, 2.84f, 2.16f, 2.32f, 3.08f, 2.86f, 2.42f, 1.84f };
+        /// <summary>200 关血量微调折线锚点与关间保底递增率（前 15 关丝滑爽推，16~100 关纠偏中后期平推与倒挂，101~200 关百关深水区对齐满维养成）。</summary>
+        public float[] HpTuneStages = { 1f, 3f, 5f, 10f, 15f, 25f, 40f, 60f, 80f, 100f, 125f, 150f, 175f, 200f };
+        public float[] HpTuneValues = { 1.44f, 1.62f, 2.42f, 2.84f, 2.28f, 2.60f, 2.88f, 3.22f, 2.98f, 2.02f, 7.20f, 7.80f, 8.80f, 7.90f };
         public float StageMinStep1To5 = 1.13f;
         public float StageMinStep6To15 = 1.095f;
         public float StageMinStep16Plus = 1.036f;
+        public float StageMinStep101Plus = 1.020f;
     }
 
     /// <summary>单名好汉的可调战斗数值行。</summary>
@@ -386,6 +387,7 @@ namespace Liangshan.Sim
                 c.WaveStage.EarlyWaveTough = new WaveStageBalance().EarlyWaveTough;
             if (c.WaveStage.GlobalHpMul <= 0.05f) c.WaveStage.GlobalHpMul = 1.0f;
             if (c.WaveStage.GlobalAtkMul <= 0.05f) c.WaveStage.GlobalAtkMul = 1.0f;
+            if (c.WaveStage.StageMinStep101Plus < 1.005f) c.WaveStage.StageMinStep101Plus = 1.020f;
             if (c.WaveStage.HpTuneStages == null || c.WaveStage.HpTuneValues == null || c.WaveStage.HpTuneStages.Length != c.WaveStage.HpTuneValues.Length || c.WaveStage.HpTuneStages.Length == 0)
             {
                 var d = new WaveStageBalance();

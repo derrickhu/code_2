@@ -4030,16 +4030,22 @@ namespace Liangshan.Sim
             return targets;
         }
 
-        /// <summary>首领 &gt; 精英 &gt; 血最多。</summary>
+        /// <summary>首领 &gt; 精英 &gt; 血最多（分级比较，彻底避免后期亿级血量淹没常量偏移）。</summary>
         Enemy Strongest()
         {
             Enemy best = null;
-            float bs = -1;
+            int bestTier = -1;
+            float bestHp = -1f;
             foreach (var e in Enemies)
             {
                 if (e.Dead || e.Pos.Y > Layout.EngageY - 0.3f) continue;
-                float s = e.Hp + (e.Def.IsBoss ? 1e7f : e.Big ? 1e6f : 0);
-                if (s > bs) { bs = s; best = e; }
+                int tier = e.Def.IsBoss ? 2 : e.Big ? 1 : 0;
+                if (tier > bestTier || (tier == bestTier && e.Hp > bestHp))
+                {
+                    bestTier = tier;
+                    bestHp = e.Hp;
+                    best = e;
+                }
             }
             return best;
         }

@@ -1155,7 +1155,7 @@ namespace Liangshan
             var row = new Vector2(130, 146);
             Ui.Box(_info, new Vector2(746, 58), row, Pal.Hex("132233"), Art.Rounded);
             Ui.Icon(_info, "ic_sword", 44, row + new Vector2(-334, 0));
-            Ui.Label(_info, $"攻击力 {Ui.Num(Mathf.RoundToInt(atk))}", 32, Color.white, row + new Vector2(-194, 0), new Vector2(236, 52), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(_info, $"攻击力 {Ui.Num(atk)}", 32, Color.white, row + new Vector2(-194, 0), new Vector2(236, 52), TextAnchor.MiddleLeft, Fonts.Heavy);
             Ui.Box(_info, new Vector2(46, 46), row + new Vector2(-42, 0), Pal.Hex("2D4C6E"), Art.Circle);
             Ui.Icon(_info, d.AtkIcon, 34, row + new Vector2(-42, 0));
             string roleStr = $"{d.Role} · {d.RarityName}";
