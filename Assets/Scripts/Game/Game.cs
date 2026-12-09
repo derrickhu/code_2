@@ -70,8 +70,7 @@ namespace Liangshan
             WxProfile.EnsureLaunchScene();
             ArtPack.Init(gameObject);
             ArtPack.Ensure(HomeArt());
-            Sfx.On = Profile.S.Sound == 1;
-            Sfx.Music = Profile.S.Music == 1;
+            Sfx.SyncFromSave(Profile.S);
             if (_shots != null) StartCoroutine(SelfCheck());
             else if (Application.isBatchMode) ShowHome();
             else
@@ -135,8 +134,7 @@ namespace Liangshan
         /// <summary>局中被云端覆盖不打断，回首页时自然用新档。</summary>
         void OnCloudImported()
         {
-            Sfx.On = Profile.S.Sound == 1;
-            Sfx.Music = Profile.S.Music == 1;
+            Sfx.SyncFromSave(Profile.S);
             if (_home) ShowHome(_home.Tab);
         }
 
@@ -1461,8 +1459,117 @@ namespace Liangshan
             Destroy(cam.gameObject);
         }
 
+        /// <summary>v1.1.0 Sprint A 端到端实机视觉自检截图：设置4键、图腾洗炼二选一与吉运保底、连击+宋江开场活剧+角楼天火、大招水墨横幅、智多星锦囊、L4职业阵营卡。</summary>
+        IEnumerator SprintAQaShots()
+        {
+            Sfx.On = false;
+            Sfx.Music = false;
+            Sfx.VoiceOn = false;
+            var s = Meta.ExpectedSave(6);
+            s.Cleared = 5;
+            s.Selected = 6;
+            s.TutorialDone = 1;
+            s.GuideStage = Meta.GuideLoopDone;
+            s.VoiceMuted = 0;
+            s.LowPerf = 0;
+            s.RefineStones = 18;
+            s.TotemRefineLuck = Meta.TotemRefineLuckMax;
+            s.Totems.Clear();
+            var rng = new Rng(202611);
+            var t1 = Meta.RollTotem(s, 3, rng, 0);
+            t1.Beast = 0; t1.Kind = 2; // 玄熊图腾 · 前3波增伤
+            var t2 = Meta.RollTotem(s, 3, rng, 0);
+            t2.Beast = 5; t2.Kind = 8; // 麒麟图腾 · 战士增伤
+            Meta.ToggleInlayTotem(s, t1.Id);
+            s.HeroLv[(int)HeroId.HuaRong] = 6;
+            s.HeroLv[(int)HeroId.WuSong] = 6;
+            s.HeroLv[(int)HeroId.LingZhen] = 6;
+            s.HeroLv[(int)HeroId.WuYong] = 5;
+            s.Lineup = new[] { (int)HeroId.WuSong, (int)HeroId.HuaRong, (int)HeroId.LingZhen, (int)HeroId.WuYong };
+            Profile.Use(s);
+
+            // 1. 设置 2x2 面板（音乐 / 音效 / 武将语音 / 流畅省电）
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(0.65f);
+            MetaUi.Settings(_home.Layer);
+            yield return WaitReal(0.55f);
+            yield return Snap("sa_01_settings");
+
+            // 2. 图腾详情（15/15 吉运自选满格高亮）
+            ShowHome(HomeScreen.TabForge);
+            yield return WaitReal(0.55f);
+            MetaUi.TotemDetail(_home.Layer, t1.Id);
+            yield return WaitReal(0.55f);
+            yield return Snap("sa_02_totem_detail");
+
+            // 3. 图腾洗炼防坑「原词条 vs 新词条」二选一对照窗
+            s.TotemRefineLuck = 11;
+            MetaUi.TotemRefineCompare(_home.Layer, t1.Id, t1.Kind, 14);
+            yield return WaitReal(0.55f);
+            yield return Snap("sa_03_totem_compare");
+
+            // 4. L3 实战爽感全景（36连斩·势如破竹 + 宋江开局活剧气泡 + 右城墙角楼「滚木天火·免费」主动钮）
+            Play(Defs.Level(3));
+            while (_battle == null) yield return null;
+            var b = _battle.B;
+            var hud = _battle.Hud;
+            b.Wave = 3;
+            b.Coins = 260;
+            b.Recruited = 5;
+            b.Combo = 36;
+            b.ComboTier = 2;
+            b.ComboT = 2.8f;
+            b.ComboFrenzyT = 4.5f;
+            b.BoonOffered = true;
+            b.BoonPending = false;
+            b.Slots[1].Unit = new Unit { Id = 9101, Hero = HeroId.HuaRong, Star = 2, Cd = 0.4f };
+            b.Slots[3].Unit = new Unit { Id = 9102, Hero = HeroId.WuSong, Star = 3, Cd = 0.5f };
+            b.Slots[5].Unit = new Unit { Id = 9103, Hero = HeroId.LingZhen, Star = 2, Cd = 0.6f };
+            var sold = Defs.Enemy(EnemyKind.Soldier);
+            var cav = Defs.Enemy(EnemyKind.Cavalry);
+            b.Enemies.Clear();
+            for (int i = 0; i < 8; i++)
+                b.Enemies.Add(new Enemy { Id = 9200 + i, Def = i % 3 == 0 ? cav : sold, Hp = 5000, MaxHp = 5000, Pos = new V2(-2.0f + (i % 4) * 1.35f, 1.4f + (i / 4) * 1.6f) });
+            yield return WaitReal(0.45f);
+            hud.ShowLordShoutForQa();
+            yield return WaitReal(0.35f);
+            yield return Snap("sa_04_battle_juice");
+
+            // 5. 0.35s 水墨鎏金英雄奥义/大招横幅演出
+            hud.ShowCutInForQa(HeroId.WuSong, "景阳冈连环十八跌", "本 命 奥 义 觉 醒");
+            yield return WaitReal(0.38f);
+            yield return Snap("sa_05_ult_cutin");
+            yield return WaitReal(1.25f);
+
+            // 6. 第 3 波「智多星锦囊」局内随机天胡三选一
+            hud.OpenBoonModalForQa();
+            yield return WaitReal(0.55f);
+            yield return Snap("sa_06_boon_modal");
+            hud.ClosePanel();
+            yield return WaitReal(0.30f);
+
+            // 7. L4 职业通用阵营强化卡（翠玉鎏金「神射营·连珠箭阵」与专属卡同框）
+            b.ShotChoices = new[]
+            {
+                Defs.Perk("gen_archer_1"),
+                PerkNamed(HeroId.WuSong, "连环铁拳"),
+                PerkNamed(HeroId.HuaRong, "连珠箭"),
+            };
+            b.Coins = 500;
+            hud.PressEnhance();
+            yield return WaitReal(0.65f);
+            yield return Snap("sa_07_l4_camp_cards");
+            yield return WaitReal(0.25f);
+        }
+
         IEnumerator SelfCheck()
         {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sprintaqa") >= 0)
+            {
+                yield return SprintAQaShots();
+                Application.Quit(0);
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-v110qa") >= 0)
             {
                 Sfx.On = false;

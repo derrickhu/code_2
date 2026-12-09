@@ -89,23 +89,38 @@ namespace Liangshan
             if (t.Rarity >= 2)
             {
                 int rCost = Meta.RefineStoneCost(t.Rarity);
-                Ui.Icon(left, "ic_refine", 32, new Vector2(-96, -96));
-                Ui.Label(left, $"洗炼消耗：{S.RefineStones}/{rCost}", 22, S.RefineStones >= rCost ? Pal.Hex("6B655B") : Pal.Hex("C8423B"),
-                    new Vector2(24, -96), new Vector2(230, 32), TextAnchor.MiddleLeft, Fonts.Bold);
+                Ui.Icon(left, "ic_refine", 30, new Vector2(-176, -86));
+                Ui.Label(left, $"洗炼石 {S.RefineStones}/{rCost}", 21, S.RefineStones >= rCost ? Pal.Hex("6B655B") : Pal.Hex("C8423B"),
+                    new Vector2(-72, -86), new Vector2(174, 30), TextAnchor.MiddleLeft, Fonts.Bold);
+                // v1.1.0 洗炼吉运保底进度条（满 15 次直接免费自选心仪词条！）
+                int luck = Mathf.Clamp(S.TotemRefineLuck, 0, Meta.TotemRefineLuckMax);
+                bool luckFull = Meta.CanClaimRefineLuckPick(S, t);
+                var luckPill = Ui.Box(left, new Vector2(228, 36), new Vector2(104, -86),
+                    luckFull ? Pal.Hex("E89A1C") : Pal.Hex("DCD6C8"), Art.Pill, "luckPill");
+                var luckTx = Ui.Outlined(luckPill.transform, luckFull ? "吉运满 · 点此自选" : $"吉运自选 {luck}/{Meta.TotemRefineLuckMax}",
+                    18, luckFull ? Pal.Hex("FFFBE0") : Pal.Hex("5E564A"), Vector2.zero, new Vector2(216, 34),
+                    luckFull ? Pal.Hex("4A2404") : Color.clear, luckFull ? 1.4f : 0f);
+                luckTx.verticalOverflow = VerticalWrapMode.Overflow;
+                if (luckFull)
+                {
+                    luckPill.raycastTarget = true;
+                    Ui.Tap(luckPill, () => TotemLuckPicker(layer, t.Id, changed), luckPill.transform);
+                }
             }
             else
             {
-                Ui.Label(left, "史诗及以上品质可洗炼词条", 21, Pal.Hex("8A847A"), new Vector2(0, -96), new Vector2(360, 32), TextAnchor.MiddleCenter, Fonts.Bold);
+                Ui.Label(left, "史诗及以上品质可洗炼词条", 21, Pal.Hex("8A847A"), new Vector2(0, -86), new Vector2(360, 32), TextAnchor.MiddleCenter, Fonts.Bold);
             }
 
-            // 底部双按钮：洗炼（暖金） + 镶嵌/卸下（青翠）
+            // 底部双按钮：洗炼（新旧二选一防坑） + 镶嵌/卸下（青翠）
             bool canRef = Meta.CanRefineTotem(S, t);
             Ui.Btn(left, "洗炼", new Vector2(196, 88), new Vector2(-112, -lh * 0.5f + 66), canRef ? Pal.Gold : Pal.Slate, () =>
             {
                 if (t.Rarity < 2) { Ui.Toast("史诗及以上品质图腾才可洗炼", 200); return; }
                 if (t.Locked) { Ui.Toast("请先解锁右上角锁头再洗炼", 200); return; }
-                float before = Meta.TeamPower(S);
-                if (!Meta.RefineTotem(S, t.Id, new Rng(Environment.TickCount)))
+                int oldKind = t.Kind;
+                int newKind = Meta.RollRefineCandidate(S, t.Id, new Rng(Environment.TickCount));
+                if (newKind < 0)
                 {
                     Sfx.Play(Snd.Deny);
                     Ui.Toast("洗炼石不足：可在集市、活跃宝箱获取", 200);
@@ -115,8 +130,7 @@ namespace Liangshan
                 Sfx.Play(Snd.Merge, 0.85f);
                 TotemDetail(layer, t.Id, changed);
                 changed?.Invoke();
-                float after = Meta.TeamPower(S);
-                if (Mathf.Abs(after - before) >= 1f) MetaFx.StatUp(layer, "战力", before, after);
+                TotemRefineCompare(layer, t.Id, oldKind, newKind, changed);
             }, 36);
 
             bool equipped = Meta.IsTotemEquipped(S, t.Id);
@@ -196,6 +210,121 @@ namespace Liangshan
 
             root.SetAsLastSibling();
             Tween.Pop(wrap, 0.2f);
+        }
+
+        /// <summary>v1.1.0 图腾洗炼防坑核心：「原词条 vs 新词条」二选一对照窗，绝不越洗越废，同时展示 15 次吉运自选保底进度。</summary>
+        public static void TotemRefineCompare(Transform layer, int totemId, int oldKind, int newKind, Action changed = null)
+        {
+            var t = Meta.FindTotem(S, totemId);
+            if (t == null) return;
+            var m = Modal(layer, "totem_refine_cmp", "洗炼词条 · 二选一", new Vector2(880f, 760f), out var p, Pal.Gold, 10f);
+
+            // 顶部图腾名与吉运进度条
+            var head = Ui.Skin(p, "gacha_dock_gold", new Vector2(796f, 114f), new Vector2(0f, 246f), 0.72f, null, "head");
+            head.raycastTarget = false;
+            Slot(head.transform, TotemSlot(t.Rarity), 84f, new Vector2(-328f, 0f));
+            Ui.Icon(head.transform, Meta.TotemIcon(t), 64f, new Vector2(-328f, 2f));
+            Ui.Outlined(head.transform, $"{Meta.TotemFullName(t)} · 不满意可保留原词条", 27, Pal.Hex("FFE99C"),
+                new Vector2(36f, 22f), new Vector2(610f, 38f), Pal.Hex("241206"), 1.8f, TextAnchor.MiddleLeft);
+            int luck = Mathf.Clamp(S.TotemRefineLuck, 0, Meta.TotemRefineLuckMax);
+            Bar(head.transform, new Vector2(36f, -24f), new Vector2(560f, 24f),
+                (float)luck / Meta.TotemRefineLuckMax, Pal.Gold,
+                luck >= Meta.TotemRefineLuckMax ? $"吉运已满 {luck}/{Meta.TotemRefineLuckMax} · 可免费自选词条！" : $"吉运自选保底：{luck}/{Meta.TotemRefineLuckMax}");
+
+            var oldTmp = new TotemData { Rarity = t.Rarity, Kind = oldKind, Beast = t.Beast, Slot = t.Slot };
+            var newTmp = new TotemData { Rarity = t.Rarity, Kind = newKind, Beast = t.Beast, Slot = t.Slot };
+            bool newRare = Meta.IsRareMechTotem(newKind);
+
+            // 左卡：原词条
+            var leftCard = Ui.Rect(p, "oldCard");
+            leftCard.sizeDelta = new Vector2(376f, 286f);
+            leftCard.anchoredPosition = new Vector2(-206f, 20f);
+            Ui.Box(leftCard, new Vector2(382f, 292f), new Vector2(0f, -4f), Pal.Shadow, Art.Rounded);
+            Ui.Box(leftCard, new Vector2(376f, 286f), Vector2.zero, Pal.Hex("EFECE4"), Art.Rounded);
+            var oldTag = Ui.Box(leftCard, new Vector2(168f, 40f), new Vector2(0f, 102f), Pal.Hex("647486"), Art.Pill);
+            Ui.Outlined(oldTag.transform, "当前原词条", 23, Color.white, Vector2.zero, new Vector2(160f, 36f), Pal.Ink, 1.5f);
+            var oldEff = Ui.Label(leftCard, Meta.TotemEffectText(oldTmp, true), 27, Pal.Hex("2B333C"),
+                new Vector2(0f, -12f), new Vector2(326f, 148f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            oldEff.lineSpacing = 1.24f;
+
+            // 中间箭头
+            Ui.Outlined(p, "▶", 44, Pal.Hex("D68A18"), new Vector2(0f, 20f), new Vector2(60f, 60f), Pal.Hex("4A2606"), 2.2f);
+
+            // 右卡：新洗出词条
+            var rightCard = Ui.Rect(p, "newCard");
+            rightCard.sizeDelta = new Vector2(376f, 286f);
+            rightCard.anchoredPosition = new Vector2(206f, 20f);
+            Ui.Box(rightCard, new Vector2(382f, 292f), new Vector2(0f, -4f), Pal.Shadow, Art.Rounded);
+            Ui.Box(rightCard, new Vector2(376f, 286f), Vector2.zero, newRare ? Pal.Hex("D88418") : Pal.Hex("3C9E62"), Art.Rounded);
+            Ui.Box(rightCard, new Vector2(368f, 278f), Vector2.zero, newRare ? Pal.Hex("FFF9EA") : Pal.Hex("F4FCF6"), Art.Rounded);
+            var newTag = Ui.Box(rightCard, new Vector2(196f, 40f), new Vector2(0f, 102f), newRare ? Pal.Hex("D96B14") : Pal.Hex("2E9654"), Art.Pill);
+            Ui.Outlined(newTag.transform, newRare ? "稀有新词条！" : "新洗出词条", 23, Color.white, Vector2.zero, new Vector2(190f, 36f), Pal.Ink, 1.5f);
+            var newEff = Ui.Label(rightCard, Meta.TotemEffectText(newTmp, true), 27, Pal.Hex("1D2A24"),
+                new Vector2(0f, -12f), new Vector2(326f, 148f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            newEff.lineSpacing = 1.2f;
+
+            // 底部双按钮：保留原词条 vs 采用新词条
+            Ui.Btn(p, "保留原词条", new Vector2(356f, 96f), new Vector2(-206f, -214f), Pal.Azure, () =>
+            {
+                Close(m);
+                TotemDetail(layer, totemId, changed);
+                changed?.Invoke();
+                Ui.Toast("已保留原词条 · 吉运值 +1 已累计", 210f);
+            }, 34);
+
+            Ui.Btn(p, "采用新词条", new Vector2(356f, 96f), new Vector2(206f, -214f), Pal.Gold, () =>
+            {
+                float before = Meta.TeamPower(S);
+                Meta.ApplyRefineCandidate(S, totemId, newKind);
+                Save();
+                Sfx.Play(Snd.Unlock, 0.85f);
+                Close(m);
+                TotemDetail(layer, totemId, changed);
+                changed?.Invoke();
+                float after = Meta.TeamPower(S);
+                if (Mathf.Abs(after - before) >= 1f) MetaFx.StatUp(layer, "战力", before, after);
+            }, 34, null, Pal.Hex("542F06"));
+
+            Ui.Label(p, "每次洗炼吉运 +1，满 15 次可免费自选任意一条本品阶词条！", 21, WarmSub,
+                new Vector2(0f, -308f), new Vector2(780f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
+        }
+
+        /// <summary>v1.1.0 吉运满 15 次自选图腾词条弹窗（零洗炼石消耗）。</summary>
+        public static void TotemLuckPicker(Transform layer, int totemId, Action changed = null)
+        {
+            var t = Meta.FindTotem(S, totemId);
+            if (!Meta.CanClaimRefineLuckPick(S, t)) return;
+            var m = Modal(layer, "totem_luck_pick", "吉运满格 · 自选词条", new Vector2(880f, 1080f), out var p, Pal.Gold, 10f);
+            Ui.Label(p, "消耗满格吉运（15/15），免费指定一条极品词条（0 消耗洗炼石）", 23, WarmSub,
+                new Vector2(0f, 444f), new Vector2(800f, 36f), TextAnchor.MiddleCenter, Fonts.Heavy);
+
+            int maxKind = t.Rarity >= 3 ? Meta.TotemKindCount : Meta.TotemBaseKindCount;
+            const float rowH = 92f;
+            var content = ScrollList(p, 800f, 410f, -470f, maxKind * rowH + 24f, 0f, false);
+            for (int k = 0; k < maxKind; k++)
+            {
+                int chosen = k;
+                var preview = new TotemData { Rarity = t.Rarity, Kind = k, Beast = t.Beast, Slot = t.Slot };
+                bool rare = Meta.IsRareMechTotem(k);
+                var row = TopChild(content, "lk_" + k, -52f - k * rowH, new Vector2(780f, 82f));
+                Ui.Skin(row, rare ? "gacha_dock_gold" : "row", new Vector2(780f, 82f), Vector2.zero, rare ? 0.55f : 1f).raycastTarget = false;
+                Ui.Label(row, (rare ? "★ " : "◆ ") + Meta.TotemEffectText(preview, !rare), 24,
+                    rare ? Pal.Hex("FFE99C") : WarmTitle,
+                    new Vector2(-94f, 0f), new Vector2(540f, 64f), TextAnchor.MiddleLeft, Fonts.Heavy).raycastTarget = false;
+                Ui.Btn(row, "选此词条", new Vector2(158f, 58f), new Vector2(288f, 0f), Pal.Gold, () =>
+                {
+                    float before = Meta.TeamPower(S);
+                    if (!Meta.ApplyRefineLuckPick(S, totemId, chosen)) return;
+                    Save();
+                    Sfx.Play(Snd.Jackpot, 0.85f);
+                    Close(m);
+                    TotemDetail(layer, totemId, changed);
+                    changed?.Invoke();
+                    float after = Meta.TeamPower(S);
+                    if (Mathf.Abs(after - before) >= 1f) MetaFx.StatUp(layer, "战力", before, after);
+                    Ui.Toast("吉运自选成功！极品词条已刻入图腾！", 230f);
+                }, 24, null, Pal.Hex("542F06"));
+            }
         }
 
         // ---------------- 寨主属性总览 ----------------

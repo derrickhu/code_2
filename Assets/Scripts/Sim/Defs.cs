@@ -169,6 +169,18 @@ namespace Liangshan.Sim
         public float V2;
         /// <summary>进阶卡的前置强化；同一好汉 Group 相同的卡只能拿一张。</summary>
         public string Req, Group;
+        /// <summary>v1.1.0 L4 职业通用阵营词条：场上存在对应职业好汉即可进池，对全队该职业好汉同时生效。</summary>
+        public bool RoleGeneric;
+        public Role GenericRole;
+    }
+
+    /// <summary>v1.1.0 第 3 波「智多星锦囊」局内随机天胡奇遇。</summary>
+    public enum BoonKind { None = 0, CheapHaste = 1, FreeStarUp = 2, CritBurn = 3 }
+
+    public sealed class BoonDef
+    {
+        public BoonKind Kind;
+        public string Name, Tag, Desc, Icon;
     }
 
     /// <summary>战场坐标：1 单位 = 设计稿 100 像素，原点在 1080×1920 正中，y 朝上。</summary>
@@ -653,6 +665,85 @@ namespace Liangshan.Sim
             return list.ToArray();
         }
 
+        public static readonly PerkDef[] RoleGenericPerks = BuildRoleGenericPerks();
+
+        /// <summary>v1.1.0 L4 六大职业通用阵营词条池（12 张高品质跨好汉联动卡）。</summary>
+        public static string RoleCampName(Role r)
+        {
+            switch (r)
+            {
+                case Sim.Role.Archer: return "神射营";
+                case Sim.Role.Fighter: return "陷阵营";
+                case Sim.Role.Bomber: return "轰天营";
+                case Sim.Role.Mage: return "玄雷营";
+                case Sim.Role.Control: return "奇谋营";
+                default: return "聚义营";
+            }
+        }
+
+        public static readonly BoonDef[] Boons =
+        {
+            new BoonDef
+            {
+                Kind = BoonKind.CheapHaste, Name = "草船借箭", Tag = "狂飙铺场",
+                Desc = "12 秒内全军攻速 +30%\n且召唤银两享 8 折特惠！", Icon = "ic_speed_2x",
+            },
+            new BoonDef
+            {
+                Kind = BoonKind.FreeStarUp, Name = "梁山聚义", Tag = "天降升星",
+                Desc = "场上星级最低的 2 位好汉\n立刻免费直升 +1 星！", Icon = "ic_star",
+            },
+            new BoonDef
+            {
+                Kind = BoonKind.CritBurn, Name = "火烧连营", Tag = "爆屏灼烧",
+                Desc = "20 秒内所有暴击引爆\n烈焰溅射 (+24% 范围伤)！", Icon = "fx_fireball",
+            },
+        };
+
+        public static BoonDef BoonOf(BoonKind k)
+        {
+            for (int i = 0; i < Boons.Length; i++) if (Boons[i].Kind == k) return Boons[i];
+            return Boons[0];
+        }
+
+        static PerkDef[] BuildRoleGenericPerks()
+        {
+            var list = new List<PerkDef>(12);
+            void Gen(string id, Role r, string name, Eff e, float v, Eff e2, float v2, string desc)
+            {
+                list.Add(new PerkDef
+                {
+                    Id = "gen_" + id,
+                    Hero = (HeroId)(-1),
+                    RoleGeneric = true,
+                    GenericRole = r,
+                    Name = name,
+                    Kind = PerkKind.Value,
+                    Eff = e,
+                    V = v,
+                    Has2 = v2 != 0f,
+                    Eff2 = e2,
+                    V2 = v2,
+                    Max = 2,
+                    Weight = 0.42f,
+                    Desc = desc,
+                });
+            }
+            Gen("archer_1", Sim.Role.Archer,  "连珠箭阵", Eff.Speed,  0.22f, Eff.Dmg,   0.18f, "全体射手攻速 +22%\n全体射手伤害 +18%");
+            Gen("archer_2", Sim.Role.Archer,  "穿心夺魄", Eff.Crit,   0.14f, Eff.Elite, 0.30f, "全体射手暴击 +14%\n首领精英伤 +30%");
+            Gen("fighter_1", Sim.Role.Fighter, "血战八方", Eff.Area,   0.24f, Eff.Dmg,   0.24f, "全体战士范围 +24%\n全体战士伤害 +24%");
+            Gen("fighter_2", Sim.Role.Fighter, "斩将破甲", Eff.Speed,  0.20f, Eff.Crit,  0.12f, "全体战士攻速 +20%\n全体战士暴击 +12%");
+            Gen("bomber_1", Sim.Role.Bomber,  "震天重炮", Eff.Area,   0.26f, Eff.Dmg,   0.22f, "炮手爆破范围 +26%\n全体炮手伤害 +22%");
+            Gen("bomber_2", Sim.Role.Bomber,  "连环弹药", Eff.Speed,  0.22f, Eff.Elite, 0.28f, "全体炮手攻速 +22%\n首领精英伤 +28%");
+            Gen("mage_1",   Sim.Role.Mage,    "法海无边", Eff.Dmg,    0.26f, Eff.Chain, 1f,    "全体法师伤害 +26%\n法术连锁穿透 +1");
+            Gen("mage_2",   Sim.Role.Mage,    "疾雷咒印", Eff.Speed,  0.22f, Eff.Crit,  0.12f, "法师施法提速 +22%\n全体法师暴击 +12%");
+            Gen("ctrl_1",   Sim.Role.Control, "冻骨封路", Eff.Slow,   0.28f, Eff.Area,  0.22f, "全体控制效果 +28%\n控场范围 +22%");
+            Gen("ctrl_2",   Sim.Role.Control, "趁虚破阵", Eff.Speed,  0.24f, Eff.Dmg,   0.20f, "全体控制攻速 +24%\n全体控制伤害 +20%");
+            Gen("sup_1",    Sim.Role.Support, "军威大振", Eff.UltPow, 0.28f, Eff.Speed, 0.18f, "全体辅助加持 +28%\n号令回转 +18%");
+            Gen("sup_2",    Sim.Role.Support, "梁山同心", Eff.Aura,   0.30f, Eff.UltCd, 0.15f, "全体辅助光环 +30%\n技能冷却 -15%");
+            return list.ToArray();
+        }
+
         /// <summary>
         /// 按六大职业特性定制取舍卡、流派质变→进阶链与阵容战术卡：
         /// 1) 所有取舍卡税后乘算净收益严格达到 +70%~+82%（显著高于普通卡），20级免除负面代价；
@@ -1078,6 +1169,7 @@ namespace Liangshan.Sim
         public static PerkDef Perk(string id)
         {
             foreach (var p in Perks) if (p.Id == id) return p;
+            foreach (var p in RoleGenericPerks) if (p.Id == id) return p;
             return null;
         }
 

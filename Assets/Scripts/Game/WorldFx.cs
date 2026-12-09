@@ -81,6 +81,7 @@ namespace Liangshan
         public void SparkStreaks(Vector2 pos, int n, float len, float speed, Color c, float dur = 0.24f, int order = 9548,
             float gravity = 6f, Vector2? dir = null, float spread = 180f)
         {
+            if (Sfx.LowPerf) n = Mathf.Max(1, (n + 1) / 2);
             var spr = Art.Img("fx_spark");
             float baseAng = dir.HasValue ? Mathf.Atan2(dir.Value.y, dir.Value.x) * Mathf.Rad2Deg : 90f;
             for (int i = 0; i < n; i++)
@@ -1678,6 +1679,8 @@ namespace Liangshan
         public void Say(Vector2 world, string s, Tx kind, Color? tint = null, float scale = 1f)
         {
             if (_textLayer == null) return;
+            if (Sfx.LowPerf && kind == Tx.Hit && _liveTexts >= 12) return;
+            if (Sfx.LowPerf && _liveTexts >= 22 && kind != Tx.Crit && kind != Tx.Skill && kind != Tx.Wall) return;
             var tc = tint ?? (kind == Tx.Skill ? Pal.Hex("FFC63A") : kind == Tx.Buff ? Pal.Hex("8CF060") : Color.white);
             Font font = Fonts.Number;
             int size = 40;
@@ -1909,6 +1912,7 @@ namespace Liangshan
 
         public void Shake(float amp, float dur = 0.25f)
         {
+            if (Sfx.LowPerf) amp *= 0.55f;
             if (amp < _shake * (_shakeT > 0 ? 1 : 0)) return;
             _shake = amp;
             _shakeT = dur;

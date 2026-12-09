@@ -693,11 +693,34 @@ namespace Liangshan
                         fx.ScreenFlash(Pal.Hex("FFE296").A(0.16f), 0.26f);
                         fx.Shake(0.08f, 0.2f);
                         Sfx.Play(Snd.Awaken, 0.88f);
-                        string why = e.Value == 0 ? "本命奥义觉醒" : "三词条奥义觉醒";
-                        string sub = hd.Buff.HasValue
-                            ? why + "\n光环与加持 +40% · 攻速 +20%"
-                            : why + "\n终伤 +45% · 攻速 +20% · 每3轮弹幕";
-                        Hud.Banner($"{hd.Name} · {kit.FinisherName}", sub, Pal.Gold, hd.Art, true);
+                        string why = e.Value == 0 ? "本 命 奥 义 觉 醒" : "三 词 条 觉 醒";
+                        Hud.ShowCutIn(e.Hero, kit.FinisherName, why);
+                        break;
+                    }
+                    case Ev.ComboMilestone:
+                        Sfx.Play(Snd.Jackpot, 0.55f, 0.94f + Mathf.Clamp(e.Slot, 1, 4) * 0.08f);
+                        fx.ScreenFlash(Pal.Hex("FFE288").A(0.14f), 0.22f);
+                        Hud?.OnComboMilestone(e.Value, e.Slot);
+                        break;
+                    case Ev.BoonOffer:
+                        Sfx.Play(Snd.Reveal, 0.65f);
+                        break;
+                    case Ev.WallRescue:
+                    {
+                        for (int ri = 0; ri < 5; ri++)
+                        {
+                            var ep = new Vector2(-3.2f + ri * 1.6f, -2.1f + (ri % 2 == 0 ? 0.5f : 1.7f));
+                            Explosion(ep, 1.75f, 1.35f, 4);
+                            fx.FirePool(ep, 1.55f, Pal.Hex("FF5218"), Pal.Hex("FFE47A"), 2.4f);
+                        }
+                        fx.GroundWave(new Vector2(0f, -3.4f), 5.6f, Pal.Hex("FF7E24"), 0.65f, 159, 0.45f);
+                        fx.ScreenFlash(Pal.Hex("FFB860").A(0.32f), 0.35f);
+                        fx.Shake(0.24f, 0.45f);
+                        Sfx.Play(Snd.UltBomb, 0.92f);
+                        Sfx.PlayVoice("vo_rescue", 1.0f, true);
+                        Hud?.Banner("城墙角楼 · 滚木天火",
+                            e.Value >= 2 ? "天火洗地清屏 · 寨墙紧急回复 +35% 血量！" : "滚木擂石天火齐发 · 全场官军击退眩晕！",
+                            Pal.Hex("E85420"), "fx_fireball", true);
                         break;
                     }
                     case Ev.Sig:
@@ -730,6 +753,7 @@ namespace Liangshan
                         break;
                     case Ev.Victory:
                         foreach (var s in _slots) s.Cheer();
+                        Sfx.PlayVoice("vo_songjiang_win", 0.95f, true);
                         break;
                 }
             }
@@ -838,10 +862,10 @@ namespace Liangshan
             {
                 case ShotKind.Qi:
                 {
-                    // 近战好汉「刀气」切中敌人：干脆的寒铁切线与流派色火星，不与主公大招专属绯红弯月混用
+                    // 近战好汉「刀气」切中敌人：干脆的寒铁弧光切线与流派色火星（使用 ArcSlash 零缺图），不与主公大招专属绯红弯月混用
                     var qc = Pal.Hex(Defs.Hero(e.Hero).Tint ?? "9ED8FF");
                     var qb = p + new Vector2(0, 0.44f);
-                    fx.Burst(Art.Img("fx_slash_arc"), qb, 0.92f, 0.14f, 9514, Color.Lerp(qc, Color.white, 0.55f), Random.Range(-22f, 22f), 0.3f, true);
+                    fx.ArcSlash(qb, 0.72f, 0.22f, Random.Range(-55f, -25f), 175f, qc, Color.Lerp(qc, Color.white, 0.65f), 0.16f, 9514, 0.75f);
                     fx.SparkStreaks(qb, 4, 0.26f, 3.8f, Color.Lerp(qc, Color.white, 0.45f), 0.18f, 9515, 3.5f, Vector2.up, 55f);
                     Jolt(p, 0.45f, 0.42f, Vector2.up);
                     if (_hitSfxGap <= 0) { Sfx.Play(Snd.Dao, 0.24f, 1.18f); _hitSfxGap = 0.05f; }
@@ -1500,6 +1524,7 @@ namespace Liangshan
             fx.Say(lp + new Vector2(0, 2.1f), title, WorldFx.Tx.Skill, skinCol, 1.15f);
             Sfx.Play(Snd.LordSlash, 0.92f);
             Sfx.Play(Snd.Wave, 0.45f, 1.05f);
+            Sfx.PlayVoice("vo_songjiang_ult", 0.92f);
             Hud.OnLordSkill();
         }
 
@@ -1607,6 +1632,7 @@ namespace Liangshan
             fx.Say(sp + new Vector2(0, 1.25f), def.UltName, WorldFx.Tx.Skill, Pal.Hex("FFC63A"), 1.05f);
             sv.Kick(p, 1.6f);
             HeroSfx.Ult(def.Ult);
+            Hud?.ShowCutIn(e.Hero, def.UltName, "天 罡 大 招");
             switch (def.Ult)
             {
                 case UltKind.Snipe:

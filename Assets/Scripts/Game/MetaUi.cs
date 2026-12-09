@@ -1563,24 +1563,47 @@ namespace Liangshan
             StatCol(p, 0, "战力", Ui.Num(Meta.TeamPower(S)), $"通关 {S.Cleared}", 198f);
             StatCol(p, 270, "胜场", S.Wins.ToString(), $"共战 {S.Battles}", 198f);
 
-            Ui.Label(p, "声音", 30, WarmTitle, new Vector2(-360, 56), new Vector2(160, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
-            SoundRow(p, "音乐", S.Music == 1, -24, () =>
+            Ui.Label(p, "声音与画面", 30, WarmTitle, new Vector2(-280, 62), new Vector2(320, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
+            SwitchCell(p, "音乐", S.Music == 1, new Vector2(-198, -14), () =>
             {
                 bool on = S.Music == 0;
                 S.Music = on ? 1 : 0;
                 Sfx.Music = on;
+                Sfx.SavePrefs();
                 Save();
                 Sfx.PlayMusic(on ? Bgm.Menu : Bgm.None);
                 Settings(layer);
             });
-            SoundRow(p, "音效", S.Sound == 1, -134, () =>
+            SwitchCell(p, "音效", S.Sound == 1, new Vector2(198, -14), () =>
             {
                 bool on = S.Sound == 0;
                 S.Sound = on ? 1 : 0;
                 Sfx.On = on;
+                Sfx.SavePrefs();
                 Save();
                 Settings(layer);
             });
+            SwitchCell(p, "武将语音", S.VoiceMuted == 0, new Vector2(-198, -124), () =>
+            {
+                bool on = S.VoiceMuted != 0;
+                S.VoiceMuted = on ? 0 : 1;
+                Sfx.VoiceOn = on;
+                if (!on) Sfx.StopVoice();
+                Sfx.SavePrefs();
+                Save();
+                if (on) Sfx.PlayVoice("vo_songjiang_start", 0.9f, true);
+                Settings(layer);
+            });
+            SwitchCell(p, "流畅省电", S.LowPerf != 0, new Vector2(198, -124), () =>
+            {
+                bool on = S.LowPerf == 0;
+                S.LowPerf = on ? 1 : 0;
+                Sfx.LowPerf = on;
+                Sfx.SavePrefs();
+                Save();
+                Ui.Toast(on ? "已开启流畅省电：精简飘字粒子，低端/鸿蒙更丝滑" : "已恢复全效画质", 200f);
+                Settings(layer);
+            }, "低端/鸿蒙更丝滑");
 
             Ui.Label(p, "福利与分享", 30, WarmTitle, new Vector2(-300, -234), new Vector2(280, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
             Ui.Btn(p, "口令兑换", new Vector2(376, 94), new Vector2(-202, -326), Pal.Gold, () =>
@@ -1766,6 +1789,28 @@ namespace Liangshan
         }
 
         /// <summary>声音开关。点按只缩放滑槽，命中区留在原处，避免按下时命中框跟着缩、进出闪烁。</summary>
+        static void SwitchCell(Transform p, string label, bool on, Vector2 pos, Action flip, string sub = null)
+        {
+            const float w = 378f, h = 96f;
+            var cell = Ui.Rect(p, "sw_" + label);
+            cell.sizeDelta = new Vector2(w, h);
+            cell.anchoredPosition = pos;
+            Ui.Skin(cell, "row", new Vector2(w, h), Vector2.zero);
+            if (string.IsNullOrEmpty(sub))
+            {
+                Ui.Label(cell, label, 30, WarmTitle, new Vector2(-62, 0), new Vector2(210, 60), TextAnchor.MiddleLeft, Fonts.Heavy);
+            }
+            else
+            {
+                Ui.Label(cell, label, 28, WarmTitle, new Vector2(-62, 18), new Vector2(210, 40), TextAnchor.MiddleLeft, Fonts.Heavy);
+                Ui.Label(cell, sub, 18, WarmSub, new Vector2(-62, -16), new Vector2(210, 28), TextAnchor.MiddleLeft, Fonts.Bold);
+            }
+            var track = Ui.Box(cell, new Vector2(108, 48), new Vector2(114, 0), on ? Pal.Hex("3DDC6A") : Pal.Hex("C8C2B4"), Art.Pill, "track");
+            Ui.Box(cell, new Vector2(38, 38), new Vector2(on ? 142 : 86, 0), Color.white, Art.Circle, "knob");
+            var hit = Ui.Box(cell, new Vector2(w, h), Vector2.zero, new Color(0, 0, 0, 0), null, "hit");
+            Ui.Tap(hit, flip, track.transform);
+        }
+
         static void SoundRow(Transform p, string label, bool on, float y, Action flip)
         {
             var row = Ui.Rect(p, "snd_" + label);

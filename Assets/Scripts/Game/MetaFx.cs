@@ -573,6 +573,7 @@ namespace Liangshan
                 if (fly) Object.Destroy(fly.gameObject);
                 if (trail) Object.Destroy(trail.gameObject);
                 Sfx.Play(Snd.Flip, 0.9f);
+                Sfx.PlayVoice(Sfx.HeroJoinVoice(h), 0.95f, true);
                 Tween.Run(card, 0.3f, k => card.localScale = new Vector3(Tween.OutBack(k), 1, 1), () =>
                 {
                     Burst(root, new Vector2(0, 40), 22, 520, Color.Lerp(col, Color.white, 0.4f));

@@ -218,18 +218,52 @@ namespace Liangshan.Sim
             return true;
         }
 
+        public const int TotemRefineLuckMax = 15;
+
         public static int RefineStoneCost(int rarity) => rarity <= 2 ? 1 : rarity == 3 ? 2 : 3;
 
         /// <summary>洗炼史诗及以上品质图腾，重随一条不同的词条。</summary>
         public static bool CanRefineTotem(SaveData s, TotemData t) =>
             t != null && t.Rarity >= 2 && !t.Locked && s.RefineStones >= RefineStoneCost(t.Rarity);
 
+        /// <summary>直接洗炼（兼容旧接口并同步累计吉运值）。</summary>
         public static bool RefineTotem(SaveData s, int totemId, Rng rng)
         {
+            int nextKind = RollRefineCandidate(s, totemId, rng);
+            if (nextKind < 0) return false;
+            return ApplyRefineCandidate(s, totemId, nextKind);
+        }
+
+        /// <summary>v1.1.0 洗炼防坑核心：先扣石并摇出候选新词条，不直接覆盖原词条，供玩家「保留原词条 vs 采用新词条」二选一，同时累计吉运保底值。</summary>
+        public static int RollRefineCandidate(SaveData s, int totemId, Rng rng)
+        {
             var t = FindTotem(s, totemId);
-            if (!CanRefineTotem(s, t)) return false;
+            if (!CanRefineTotem(s, t)) return -1;
             s.RefineStones -= RefineStoneCost(t.Rarity);
-            t.Kind = RollTotemKind(t.Rarity, rng, t.Kind);
+            if (s.TotemRefineLuck < TotemRefineLuckMax) s.TotemRefineLuck++;
+            return RollTotemKind(t.Rarity, rng, t.Kind);
+        }
+
+        public static bool ApplyRefineCandidate(SaveData s, int totemId, int newKind)
+        {
+            var t = FindTotem(s, totemId);
+            if (t == null || t.Locked || newKind < 0 || newKind >= TotemKindCount) return false;
+            t.Kind = newKind;
+            return true;
+        }
+
+        public static bool CanClaimRefineLuckPick(SaveData s, TotemData t) =>
+            s != null && t != null && t.Rarity >= 2 && !t.Locked && s.TotemRefineLuck >= TotemRefineLuckMax;
+
+        /// <summary>v1.1.0 吉运满 15 次免费自选任意合法图腾词条（绝世/传说含稀有机关词条），选完清零保底进度。</summary>
+        public static bool ApplyRefineLuckPick(SaveData s, int totemId, int chosenKind)
+        {
+            var t = FindTotem(s, totemId);
+            if (!CanClaimRefineLuckPick(s, t)) return false;
+            int maxKind = t.Rarity >= 3 ? TotemKindCount : TotemBaseKindCount;
+            if (chosenKind < 0 || chosenKind >= maxKind) return false;
+            s.TotemRefineLuck = 0;
+            t.Kind = chosenKind;
             return true;
         }
 

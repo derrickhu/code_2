@@ -132,6 +132,12 @@ namespace Liangshan.Sim
         CastleMech,
         /// <summary>寨主法相大招降临（Slot=华服ID 1..3, Value=当前法相叠层, Pos=效果中心）。</summary>
         LordAvatar,
+        /// <summary>v1.1.0 百人斩连击跨档（Value=当前连斩数, Slot=档位1..4 对应10/30/60/100斩）。</summary>
+        ComboMilestone,
+        /// <summary>v1.1.0 第 3 波「智多星锦囊」局内随机天胡奇遇就绪。</summary>
+        BoonOffer,
+        /// <summary>v1.1.0 城墙角楼「滚木天火」主动救场大杀器释放（Value=1免费 / 2看广告天火援军回血）。</summary>
+        WallRescue,
     }
 
     public enum BossSkill { Hammer = 1, Charge, Summon, Ball, Shield, Drum, Leap, Ram, Volley }
@@ -228,6 +234,24 @@ namespace Liangshan.Sim
         public PerkDef[] Choices;
         /// <summary>自检用：下一次强化固定发这几张，发完即清。正式对局保持空。</summary>
         public PerkDef[] ShotChoices;
+
+        // ---------------- v1.1.0 Sprint A：百人斩连击 + 智多星锦囊奇遇 + 城墙角楼主动救场 ----------------
+        public const float ComboWindowSec = 3.2f;
+        public static readonly int[] ComboMilestones = { 10, 30, 60, 100 };
+        public int Combo, MaxCombo, ComboTier;
+        public float ComboT, ComboFrenzyT;
+
+        public bool BoonOffered, BoonPending;
+        public BoonKind ActiveBoon;
+        public float BoonHasteT, BoonCritBurnT;
+        public bool BoonCritBurn => BoonCritBurnT > 0f;
+        bool _inBoonSplash;
+
+        public int WallRescueUsed;
+        public float WallRescueCd;
+        public bool WallRescueUnlocked => !ScriptedTutorial && (Stage.Mode != StageMode.Main || Stage.No >= 3);
+        public bool CanFreeWallRescue => Phase == Phase.Running && WallRescueUnlocked && WallRescueUsed == 0 && WallRescueCd <= 0f && (Wave >= 3 || Wall < WallMax * 0.85f);
+        public bool CanAdWallRescue => Phase == Phase.Running && WallRescueUnlocked && WallRescueUsed == 1 && WallRescueCd <= 0f;
         /// <summary>不为空时 Choices 是这位好汉的满星额外技能。</summary>
         public HeroId? StarPick;
         public int PendingReels, JackpotReels;
@@ -291,7 +315,14 @@ namespace Liangshan.Sim
         }
 
         public Rng Rng => _rng;
-        public int SummonCost => Defs.SummonCost(Summons);
+        public int SummonCost
+        {
+            get
+            {
+                int baseCost = Defs.SummonCost(Summons);
+                return BoonHasteT > 0f ? Math.Max(5, (int)Math.Round(baseCost * 0.80f)) : baseCost;
+            }
+        }
         public int EnhanceCost => Defs.EnhanceCost(Enhances);
         public int SummonsToNextSlot => Slots.Count >= Layout.MaxSlots ? 0 : Defs.SummonsPerSlot - Recruited % Defs.SummonsPerSlot;
         /// <summary>
@@ -402,6 +433,16 @@ namespace Liangshan.Sim
             {
                 var p = Defs.Perk(kv.Key);
                 if (p == null) continue;
+                if (p.RoleGeneric)
+                {
+                    foreach (var h in Lineup)
+                    {
+                        if (Defs.Hero(h).Kind != p.GenericRole) continue;
+                        _stat[(int)h, (int)p.Eff] += p.V * kv.Value;
+                        if (p.Has2) _stat[(int)h, (int)p.Eff2] += p.V2 * kv.Value;
+                    }
+                    continue;
+                }
                 _stat[(int)p.Hero, (int)p.Eff] += p.V * kv.Value;
                 if (p.Has2 && (p.V2 > 0 || Lo.Lv[(int)p.Hero] < Meta.NoPenaltyLv))
                     _stat[(int)p.Hero, (int)p.Eff2] += p.V2 * kv.Value;
@@ -834,22 +875,78 @@ namespace Liangshan.Sim
             Phase = Phase.Running;
         }
 
+        /// <summary>v1.1.0 领取第 3 波「智多星锦囊」局内随机天胡奇遇。</summary>
+        public bool PickBoon(BoonKind kind)
+        {
+            if (kind == BoonKind.None) return false;
+            BoonPending = false;
+            ActiveBoon = kind;
+            if (kind == BoonKind.CheapHaste)
+            {
+                BoonHasteT = 12f;
+            }
+            else if (kind == BoonKind.FreeStarUp)
+            {
+                var cands = new List<Slot>();
+                foreach (var s in Slots) if (s.Unit != null && s.Unit.Star < 4) cands.Add(s);
+                cands.Sort((a, b) => a.Unit.Star.CompareTo(b.Unit.Star));
+                int upgraded = 0;
+                for (int i = 0; i < cands.Count && upgraded < 2; i++)
+                {
+                    var sl = cands[i];
+                    sl.Unit.Star++;
+                    upgraded++;
+                    Emit(Ev.Merge, sl.Pos, sl.Index, sl.Unit.Star, sl.Unit.Hero);
+                }
+                if (upgraded == 0 && HasEmptySlot()) Summon(true, 2);
+            }
+            else if (kind == BoonKind.CritBurn)
+            {
+                BoonCritBurnT = 20f;
+            }
+            return true;
+        }
+
+        /// <summary>v1.1.0 城墙角楼「滚木天火」主动救场大杀器：震退眩晕全场 + 灼烧清屏（广告版额外回血 35%）。</summary>
+        public bool TriggerWallRescue(bool isAd)
+        {
+            if (isAd ? !CanAdWallRescue : !CanFreeWallRescue) return false;
+            WallRescueUsed++;
+            WallRescueCd = 18f;
+            float dmg = Math.Max(Lo.Atk, 50f) * (isAd ? 9.5f : 6.5f) * (1f + 0.14f * Math.Max(1, Wave));
+            for (int i = Enemies.Count - 1; i >= 0; i--)
+            {
+                var e = Enemies[i];
+                if (e.Dead || e.Escaped) continue;
+                if (!e.Def.IsBoss)
+                {
+                    e.Stun = Math.Max(e.Stun, e.Big ? 1.2f : 2.2f);
+                    ApplyKnock(e, e.Big ? 0.9f : 1.9f);
+                }
+                Deal(e, dmg * MetaMul(e), Lineup[0], true, true);
+            }
+            if (isAd && Wall > 0f)
+                HealWall(WallMax * 0.35f, new V2(0f, Layout.WallRowY), Lineup[0]);
+            Emit(Ev.WallRescue, new V2(0f, Layout.StopY + 1.4f), -1, isAd ? 2 : 1, Lineup[0]);
+            return true;
+        }
+
         void Grant(PerkDef p)
         {
             Perks[p.Id] = Level(p.Id) + 1;
             PickedPerks++;
-            if (p.Ult)
+            if (!p.RoleGeneric && p.Ult)
             {
                 _ultOn[(int)p.Hero] = true;
                 UltTimer[(int)p.Hero] = 0.05f; // 拿到大招当场倾泻首轮神威，绝不干等冷却！
             }
-            if (p.Finisher)
+            if (!p.RoleGeneric && p.Finisher)
             {
                 ActivateAwaken(p.Hero, 0);
             }
             RebuildStats();
             Emit(Ev.Enhance, default, -1, p.Ult || p.Finisher ? 2 : p.Star ? 1 : 0, p.Hero);
-            if (!p.Ult && !p.Finisher && !p.Star) CheckAwaken(p.Hero);
+            if (!p.RoleGeneric && !p.Ult && !p.Finisher && !p.Star) CheckAwaken(p.Hero);
         }
 
         void ActivateAwaken(HeroId h, int totalPerks)
@@ -913,6 +1010,20 @@ namespace Liangshan.Sim
         bool UltLocked(PerkDef p) =>
             !p.Ult && !p.Finisher && (p.Eff == Eff.UltPow || p.Eff == Eff.UltCd) && Defs.Hero(p.Hero).Kind != Role.Support && !HasUlt(p.Hero);
 
+        bool HasRoleOnField(Role r)
+        {
+            foreach (var s in Slots)
+                if (s.Unit != null && s.Unit.Def.Kind == r) return true;
+            return false;
+        }
+
+        bool HasRoleInLineup(Role r)
+        {
+            foreach (var h in Lineup)
+                if (Defs.Hero(h).Kind == r) return true;
+            return false;
+        }
+
         PerkDef[] RollChoices(bool consume)
         {
             var pool = new List<PerkDef>();
@@ -929,16 +1040,26 @@ namespace Liangshan.Sim
                 if (p.Req != null && Level(p.Req) == 0 || GroupTaken(p)) continue;
                 pool.Add(p);
             }
+            if (Enhances >= 2 && Phase != Phase.Reels)
+            {
+                foreach (var p in Defs.RoleGenericPerks)
+                {
+                    if (Level(p.Id) >= p.Max) continue;
+                    if (!HasRoleInLineup(p.GenericRole) || !HasRoleOnField(p.GenericRole)) continue;
+                    pool.Add(p);
+                }
+            }
             if (pool.Count == 0) return null;
             if (!consume) return new PerkDef[0];
 
             // 伪随机发牌保护：前两次低费强化若城墙上已有至少 2 名好汉，只从已在场好汉中出牌，开局绝不空抓。
             if (Enhances < 2)
             {
-                var onField = pool.FindAll(p => SlotOf(p.Hero) != null);
+                var onField = pool.FindAll(p => p.RoleGeneric || SlotOf(p.Hero) != null);
                 if (onField.Count >= 3) pool = onField;
             }
             var pick = new List<PerkDef>();
+            bool pickedGeneric = false;
             if (ScriptedTutorial && Enhances == 0)
             {
                 // 新手首次三选一：保底将场上最高星主力的核心弹幕/输出卡置入推荐位，选完立竿见影
@@ -950,7 +1071,7 @@ namespace Liangshan.Sim
                 int leadRank = -1;
                 foreach (var p in pool)
                 {
-                    if (p.Hero != starHero) continue;
+                    if (p.RoleGeneric || p.Hero != starHero) continue;
                     int rnk = p.Eff == Eff.Count ? 4 : p.Eff == Eff.Split || p.Eff == Eff.Chain || p.Eff == Eff.Blast ? 3 : p.Eff == Eff.Dmg ? 2 : 1;
                     if (rnk > leadRank) { leadRank = rnk; lead = p; }
                 }
@@ -971,8 +1092,14 @@ namespace Liangshan.Sim
                     r -= Weight(pool[k]);
                     if (r <= 0) break;
                 }
-                pick.Add(pool[k]);
+                var chosen = pool[k];
+                pick.Add(chosen);
                 pool.RemoveAt(k);
+                if (chosen.RoleGeneric && !pickedGeneric)
+                {
+                    pickedGeneric = true;
+                    pool.RemoveAll(x => x.RoleGeneric); // 单次三选一最多出 1 张职业通用阵营卡，保稀缺感
+                }
             }
             return pick.ToArray();
         }
@@ -993,6 +1120,11 @@ namespace Liangshan.Sim
         /// <summary>场上星级越高的好汉权重越高；已拿满 5 级词条后适度收敛权重；有控制队友时提高联动卡权重，残血时提高翻盘卡权重。</summary>
         float Weight(PerkDef p)
         {
+            if (p.RoleGeneric)
+            {
+                int roleN = RoleUnitsOnField(p.GenericRole);
+                return p.Weight * (0.85f + roleN * 0.25f);
+            }
             var s = SlotOf(p.Hero);
             int best = s?.Unit.Star ?? 0;
             float w = p.Weight * (best == 0 ? 0.28f : 1f + best * 0.3f);
@@ -1191,6 +1323,15 @@ namespace Liangshan.Sim
             Time += dt;
             if (HasteT > 0) { HasteT -= dt; if (HasteT <= 0) HasteMul = 1f; }
             if (ForgeT > 0) ForgeT -= dt;
+            if (BoonHasteT > 0f) BoonHasteT = Math.Max(0f, BoonHasteT - dt);
+            if (BoonCritBurnT > 0f) BoonCritBurnT = Math.Max(0f, BoonCritBurnT - dt);
+            if (WallRescueCd > 0f) WallRescueCd = Math.Max(0f, WallRescueCd - dt);
+            if (ComboFrenzyT > 0f) ComboFrenzyT = Math.Max(0f, ComboFrenzyT - dt);
+            if (Combo > 0)
+            {
+                ComboT -= dt;
+                if (ComboT <= 0f) { Combo = 0; ComboTier = 0; }
+            }
             for (int i = 0; i < _ultHaste.Length; i++) if (_ultHaste[i] > 0) _ultHaste[i] -= dt;
             _nearWallEnemy = false;
             foreach (var e in Enemies)
@@ -1381,6 +1522,12 @@ namespace Liangshan.Sim
             }
             _queue.Sort((x, y) => y.at.CompareTo(x.at));
             Emit(Ev.WaveStart, default, -1, w);
+            if (w == 3 && !ScriptedTutorial && !BoonOffered && (Stage.Mode != StageMode.Main || Stage.No >= 2))
+            {
+                BoonOffered = true;
+                BoonPending = true;
+                Emit(Ev.BoonOffer, default, -1, w);
+            }
         }
 
         Enemy Spawn(EnemyKind kind, int gate, V2? at = null)
@@ -1889,6 +2036,7 @@ namespace Liangshan.Sim
             if (_mechFlagT > 0f) m *= 1f + _mechFlagSpd;
             if (_ultHaste[(int)h] > 0) m *= h == HeroId.YanQing ? 1.45f : 1.35f;
             if (h == HeroId.WuSong && _nearWallEnemy && HasSig(h)) m *= 1f + HeroKits.Of(h).SigV;
+            if (BoonHasteT > 0f) m *= 1.30f;
             return m;
         }
 
@@ -1907,7 +2055,9 @@ namespace Liangshan.Sim
 
         public float HeroRange(HeroId h) => Defs.Hero(h).Range + Stat(h, Eff.Range);
 
-        public float CritRate(HeroId h) => Math.Min(0.85f, Lo.Crit + _bondCrit + Stat(h, Eff.Crit) + (_mechFlagT > 0f ? _mechFlagCrit : 0f));
+        public float ComboCritBonus => ComboFrenzyT <= 0f ? 0f : ComboTier >= 4 ? 0.15f : ComboTier == 3 ? 0.10f : ComboTier == 2 ? 0.06f : 0f;
+
+        public float CritRate(HeroId h) => Math.Min(0.85f, Lo.Crit + _bondCrit + Stat(h, Eff.Crit) + (_mechFlagT > 0f ? _mechFlagCrit : 0f) + ComboCritBonus);
 
         public float UltCd(HeroId h)
             => Defs.Hero(h).UltCd * Lo.UltCd * (Lo.Lv[(int)h] >= 25 ? 0.85f : 1f) * (1f - Math.Min(0.6f, Stat(h, Eff.UltCd)));
@@ -3624,6 +3774,23 @@ namespace Liangshan.Sim
             if (lord) LordDamage += dealt;
             else DamageBy[(int)h] += dealt;
             Events.Add(new BattleEvent { Type = Ev.Damage, Pos = e.Pos, Value = (int)Math.Ceiling(dmg), Hero = h, Crit = crit, EnemyId = e.Id, Shot = lord ? ShotKind.Slash : default });
+            if (BoonCritBurn && crit && !dot && !lord && !_inBoonSplash && dmg > 1f)
+            {
+                _inBoonSplash = true;
+                float splash = dmg * 0.24f;
+                int hitCount = 0;
+                for (int si = 0; si < Enemies.Count && hitCount < 3; si++)
+                {
+                    var o = Enemies[si];
+                    if (o == e || o.Dead || o.Escaped) continue;
+                    if ((o.Pos - e.Pos).Len <= 1.55f)
+                    {
+                        Deal(o, splash, h, false, false, true);
+                        hitCount++;
+                    }
+                }
+                _inBoonSplash = false;
+            }
             if (e.Hp > 0)
             {
                 if ((e.Def.IsBoss || e.IsStageLeader) && Stage.Mode != StageMode.Escort)
@@ -3646,6 +3813,19 @@ namespace Liangshan.Sim
             }
             e.Dead = true;
             Kills++;
+            Combo++;
+            if (Combo > MaxCombo) MaxCombo = Combo;
+            ComboT = ComboWindowSec;
+            for (int ti = ComboMilestones.Length - 1; ti >= 0; ti--)
+            {
+                if (Combo >= ComboMilestones[ti] && ComboTier < ti + 1)
+                {
+                    ComboTier = ti + 1;
+                    if (ComboTier >= 2) ComboFrenzyT = ComboTier >= 4 ? 6.0f : ComboTier == 3 ? 5.0f : 4.0f;
+                    Emit(Ev.ComboMilestone, e.Pos, ComboTier, Combo, h);
+                    break;
+                }
+            }
             int coin = Defs.KillCoin(e.Def, Wave, CoinAura);
             // 普通关第4波守关主精英对齐原第4波统领基础赏银，保证玩家单局经济曲线一分不少
             if (e.IsStageLeader && !e.Def.IsBoss)

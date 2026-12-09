@@ -173,6 +173,8 @@ namespace Liangshan.Sim
         public int RevisitDay, RevisitCount, ShareStamina, ShareHeroDay, TomorrowPreviewDay;
         /// <summary>v1.0.12：七日迎新无条件登录直领位掩码（bit 0..6 对应第 1..7 天，兼容旧档默认 0）。</summary>
         public int LoginGiftBits;
+        /// <summary>v1.1.0 Sprint A：图腾洗炼吉运保底计数（满 15 次可自选词条）、语音静音标记（0=开/1=关，兼容旧档默认开）、流畅省电模式（0=标准/1=流畅省电）。</summary>
+        public int TotemRefineLuck, VoiceMuted, LowPerf;
         /// <summary>Phase-1 发行口令码已兑换记录与每日社交分享奖励状态（跨天清零）。</summary>
         public List<string> RedeemedCodes = new List<string>();
         public int ShareRewardDay, ShareBragRewarded, ShareReviveRewarded;
