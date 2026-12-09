@@ -70,7 +70,7 @@ namespace Liangshan
             }
             else
             {
-                ShowTenPullCeremony(layer, pulls, false);
+                ShowTenPullCeremony(layer, pulls, false, false);
             }
         }
 
@@ -81,11 +81,25 @@ namespace Liangshan
             ShowSingleRecruitStage(layer, pl, null, true);
         }
 
-        /// <summary>QA 视觉验收直达入口：十连全屏 2×5 玄漆盘金卡背牌阵（展示高品光缝预告态）。</summary>
+        /// <summary>QA 视觉验收直达入口：十连 Act II 破云/逆袭高潮定格（展示九霄光柱+裂空雷纹+速度线+预告横幅）。</summary>
+        public static void ShowTenPullClimaxForQa(Transform layer, List<Pull> pulls)
+        {
+            if (layer == null || pulls == null || pulls.Count == 0) return;
+            ShowTenPullClimaxPreview(layer, pulls);
+        }
+
+        /// <summary>QA 视觉验收直达入口：十连全屏 2×5 玄漆盘金卡背牌阵（展示史诗紫缝+传说金缝与天幕光雾）。</summary>
         public static void ShowTenPullBacksForQa(Transform layer, List<Pull> pulls)
         {
             if (layer == null || pulls == null || pulls.Count == 0) return;
-            ShowTenPullCeremony(layer, pulls, true);
+            ShowTenPullCeremony(layer, pulls, true, false);
+        }
+
+        /// <summary>QA 视觉验收直达入口：十连 Act IV 翻牌光爆进行态（展示全品阶翻牌光爆+史诗星芒斩+高品悬念卡背）。</summary>
+        public static void ShowTenPullMidFlipForQa(Transform layer, List<Pull> pulls)
+        {
+            if (layer == null || pulls == null || pulls.Count == 0) return;
+            ShowTenPullCeremony(layer, pulls, true, true);
         }
 
         /// <summary>QA 视觉验收直达入口：十连全屏 2×5 四阶漆器大立绘庆典结算屏。</summary>
@@ -95,7 +109,171 @@ namespace Liangshan
             ShowRecruitSummary(layer, pulls, true);
         }
 
-        // ---------------- 公共视觉组件：宋风画卷舞台、四阶漆器卡框、金箔余烬 ----------------
+        // ---------------- 公共视觉组件：宋风画卷舞台、九霄光柱/斩击/星芒、四阶漆器卡框 ----------------
+
+        static void SpawnPillarBurst(Transform parent, Vector2 pos, float width, float height, Color col, float dur, float peakAlpha = 0.88f, bool staticPreview = false)
+        {
+            if (!parent) return;
+            var img = Ui.Icon(parent, "ui/fx_summon_pillar", height, pos, "fxPillar");
+            img.preserveAspect = false;
+            img.rectTransform.sizeDelta = new Vector2(width, height);
+            img.color = Color.Lerp(col, Color.white, 0.22f).A(peakAlpha);
+            img.raycastTarget = false;
+            if (staticPreview) return;
+            Tween.Run(img, dur, k =>
+            {
+                if (!img) return;
+                float wScale = k < 0.22f ? Mathf.Lerp(0.35f, 1.18f, Tween.OutCubic(k / 0.22f))
+                    : Mathf.Lerp(1.18f, 0.22f, (k - 0.22f) / 0.78f);
+                img.rectTransform.localScale = new Vector3(wScale, Mathf.Lerp(0.86f, 1.06f, k), 1f);
+                img.color = img.color.A(peakAlpha * (1f - k * k));
+            }, () => { if (img) Object.Destroy(img.gameObject); });
+        }
+
+        static void SpawnArcSlash(Transform parent, Vector2 pos, float width, float height, Color col, float angleDeg, float dur, float peakAlpha = 0.94f, bool staticPreview = false)
+        {
+            if (!parent) return;
+            var img = Ui.Icon(parent, "ui/fx_arc_slash", width, pos, "fxSlash");
+            img.preserveAspect = false;
+            img.rectTransform.sizeDelta = new Vector2(width, height);
+            img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angleDeg);
+            img.color = Color.Lerp(col, Color.white, 0.24f).A(peakAlpha);
+            img.raycastTarget = false;
+            if (staticPreview) return;
+            Tween.Run(img, dur, k =>
+            {
+                if (!img) return;
+                float sx = Mathf.Lerp(0.28f, 1.38f, Tween.OutCubic(k));
+                float sy = Mathf.Lerp(1.35f, 0.14f, k);
+                img.rectTransform.localScale = new Vector3(sx, sy, 1f);
+                img.color = img.color.A(peakAlpha * (1f - k * k));
+            }, () => { if (img) Object.Destroy(img.gameObject); });
+        }
+
+        static void SpawnSpeedLinesPulse(Transform parent, Color col, float peakAlpha, float dur, bool staticPreview = false)
+        {
+            if (!parent) return;
+            float sz = Mathf.Max(1180f, Ui.Height * 0.85f);
+            var img = Ui.Icon(parent, "ui/fx_speed_lines", sz, Vector2.zero, "fxSpeedLines");
+            img.preserveAspect = false;
+            img.rectTransform.sizeDelta = new Vector2(1180f, Mathf.Max(1980f, Ui.Height + 120f));
+            img.color = Color.Lerp(col, Color.white, 0.18f).A(peakAlpha);
+            img.raycastTarget = false;
+            if (staticPreview) return;
+            Tween.Run(img, dur, k =>
+            {
+                if (!img) return;
+                img.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.92f, 1.24f, Tween.OutCubic(k));
+                img.color = img.color.A(peakAlpha * (1f - k * k));
+            }, () => { if (img) Object.Destroy(img.gameObject); });
+        }
+
+        static void SpawnShockBurst(Transform parent, Vector2 pos, float size, Color col, float dur, float peakAlpha = 0.90f, bool staticPreview = false)
+        {
+            if (!parent) return;
+            var img = Ui.Icon(parent, "ui/fx_shock_burst", size, pos, "fxShock");
+            img.color = Color.Lerp(col, Color.white, 0.24f).A(peakAlpha);
+            img.raycastTarget = false;
+            if (staticPreview) return;
+            Tween.Run(img, dur, k =>
+            {
+                if (!img) return;
+                img.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.32f, 1.36f, Tween.OutCubic(k));
+                img.color = img.color.A(peakAlpha * (1f - k * k));
+            }, () => { if (img) Object.Destroy(img.gameObject); });
+        }
+
+        static void SpawnStarSparks(Transform parent, Vector2 origin, int count, Color col, float spread, float dur, bool staticPreview = false)
+        {
+            if (!parent) return;
+            for (int i = 0; i < count; i++)
+            {
+                float ang = (i / (float)Mathf.Max(1, count)) * Mathf.PI * 2f + (staticPreview ? 0.35f : UnityEngine.Random.Range(-0.28f, 0.28f));
+                float dist = staticPreview ? spread * (0.55f + (i % 2) * 0.28f) : spread * UnityEngine.Random.Range(0.58f, 1.15f);
+                float sz = staticPreview ? (26f + (i % 3) * 10f) : UnityEngine.Random.Range(22f, 44f);
+                Vector2 dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+                Vector2 startPos = staticPreview ? origin + dir * dist : origin + dir * 14f;
+                var sp = Ui.Icon(parent, "ui/fx_gold_star", sz, startPos, "fxStar");
+                Color sc = Color.Lerp(Color.white, col, (i % 2 == 0) ? 0.26f : 0.56f);
+                sp.color = sc.A(staticPreview ? 0.88f : 0.96f);
+                sp.raycastTarget = false;
+                if (staticPreview) continue;
+                Vector2 endPos = origin + dir * dist;
+                float spin = UnityEngine.Random.Range(-180f, 180f);
+                Tween.Run(sp, dur, k =>
+                {
+                    if (!sp) return;
+                    float e = Tween.OutCubic(k);
+                    sp.rectTransform.anchoredPosition = Vector2.Lerp(startPos, endPos, e);
+                    sp.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.1f, 0.25f, k);
+                    sp.rectTransform.localRotation = Quaternion.Euler(0f, 0f, spin * k);
+                    sp.color = sc.A(0.96f * (1f - k * k));
+                }, () => { if (sp) Object.Destroy(sp.gameObject); });
+            }
+        }
+
+        static void SpawnConvergingSpirits(Transform parent, Vector2 center, int count, Color col, float dur)
+        {
+            if (!parent) return;
+            for (int i = 0; i < count; i++)
+            {
+                float ang0 = (i / (float)Mathf.Max(1, count)) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.2f, 0.2f);
+                float rad0 = UnityEngine.Random.Range(380f, 640f);
+                float sz = UnityEngine.Random.Range(22f, 42f);
+                float delay = (i % 5) * 0.045f;
+                Color sc = Color.Lerp(Color.white, col, UnityEngine.Random.Range(0.25f, 0.65f));
+                var sp = Ui.Icon(parent, "ui/fx_gold_star", sz, center + new Vector2(Mathf.Cos(ang0), Mathf.Sin(ang0)) * rad0, "spiritWisp");
+                sp.color = sc.A(0f);
+                sp.raycastTarget = false;
+                Tween.Run(sp, dur, k =>
+                {
+                    if (!sp) return;
+                    float e = Tween.InCubic(k) * 0.65f + k * 0.35f;
+                    float rad = Mathf.Lerp(rad0, 22f, e);
+                    float ang = ang0 + e * 2.15f;
+                    sp.rectTransform.anchoredPosition = center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * rad;
+                    sp.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.55f, 1.25f, Mathf.Sin(k * Mathf.PI));
+                    sp.color = sc.A(Mathf.Sin(k * Mathf.PI) * 0.92f);
+                }, () => { if (sp) Object.Destroy(sp.gameObject); }, delay);
+            }
+        }
+
+        static void AttachAmbientCornerStars(Transform card, Vector2 sz, Color col, int rarity, bool staticPreview)
+        {
+            if (!card || rarity < 3) return;
+            Vector2[] corners = rarity >= 4
+                ? new[]
+                {
+                    new Vector2(-sz.x * 0.44f, sz.y * 0.44f),
+                    new Vector2(sz.x * 0.44f, sz.y * 0.44f),
+                    new Vector2(-sz.x * 0.44f, -sz.y * 0.42f),
+                    new Vector2(sz.x * 0.44f, -sz.y * 0.42f),
+                }
+                : new[]
+                {
+                    new Vector2(-sz.x * 0.44f, sz.y * 0.44f),
+                    new Vector2(sz.x * 0.44f, -sz.y * 0.42f),
+                };
+            for (int c = 0; c < corners.Length; c++)
+            {
+                float baseSz = rarity >= 4 ? 32f : 26f;
+                var st = Ui.Icon(card, "ui/fx_gold_star", baseSz, corners[c], "cornerStar_" + c);
+                Color sc = Color.Lerp(Color.white, col, rarity >= 4 ? 0.25f : 0.48f);
+                st.color = sc.A(staticPreview ? (rarity >= 4 ? 0.85f : 0.68f) : 0.72f);
+                st.raycastTarget = false;
+                if (staticPreview) continue;
+                int capturedC = c;
+                Tween.Run(st, 999f, k =>
+                {
+                    if (!st) return;
+                    float ph = Mathf.Sin(k * 999f * 4.5f + capturedC * 1.6f);
+                    float a = (rarity >= 4 ? 0.56f : 0.38f) + 0.36f * ph;
+                    float scF = 0.78f + 0.30f * ph;
+                    st.color = sc.A(Mathf.Clamp01(a));
+                    st.rectTransform.localScale = Vector3.one * scF;
+                });
+            }
+        }
 
         static string GachaCardArt(int rarity) =>
             rarity >= 4 ? "ui/gacha_card_gold"
@@ -377,7 +555,14 @@ namespace Liangshan
         // 单抽 & 传说全屏水墨金箔封神大特写（零几何圆框！全屏千里江山画卷 + 手绘水墨祥云气旋）
         // =========================================================================================
 
-        static void ShowSingleRecruitStage(Transform layer, Pull pl, Action onChainSummary, bool instantQa)
+        static void ShowSingleRecruitStage(
+            Transform layer,
+            Pull pl,
+            Action onChainSummary,
+            bool instantQa,
+            string overlayName = "fx_pulls",
+            bool tenPullSpotlight = false,
+            Action onSkipAll = null)
         {
             var d = Defs.Hero(pl.Hero);
             int r = d.Rarity;
@@ -385,28 +570,39 @@ namespace Liangshan
             Color trueCol = BeamColor(r);
             Color hotCol = Color.Lerp(trueCol, Color.white, 0.72f);
 
-            SafeReplaceOverlay(layer, "fx_pulls");
+            SafeReplaceOverlay(layer, overlayName);
 
-            var root = Ui.Rect(layer, "fx_pulls");
+            var root = Ui.Rect(layer, overlayName);
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
             root.offsetMin = root.offsetMax = Vector2.zero;
             var cg = root.gameObject.AddComponent<CanvasGroup>();
-            if (!instantQa) Tween.Fade(cg, 0f, 1f, 0.14f);
+            if (!instantQa) Tween.Fade(cg, 0f, 1f, tenPullSpotlight ? 0.10f : 0.14f);
             var block = Ui.Fill(root, new Color(0.02f, 0.03f, 0.06f, 1f), true, "block");
             root.SetAsLastSibling();
 
             float uiH = Ui.Height;
             var stageWorld = BuildScrollStage(root, out _, out var tintVeil);
 
-            // 中央手绘宋风水墨祥云流金气旋（完全替代旧版几何圆框 fx_magic_seal / fx_halo_ring！）
+            // 中央手绘宋风水墨祥云流金气旋 + 淡雅竖直天柱背光（完全替代旧版几何圆框！）
             float heroCenterY = 216f;
             var vortexHolder = Ui.Rect(stageWorld, "inkVortex");
             vortexHolder.anchoredPosition = new Vector2(0f, heroCenterY);
 
             var mistBack = Ui.Box(vortexHolder, new Vector2(820f, 660f), Vector2.zero,
-                trueCol.A(instantQa ? (r >= 4 ? 0.34f : 0.24f) : 0f), Art.SoftDot, "mistBack");
+                trueCol.A(instantQa ? (r >= 4 ? 0.36f : 0.26f) : 0f), Art.SoftDot, "mistBack");
             mistBack.raycastTarget = false;
+
+            // 高品英雄背后常驻一道通透的竖直微光天柱，定格态也自带史诗/传说圣光感
+            Image ambientPillar = null;
+            if (r >= 3)
+            {
+                ambientPillar = Ui.Icon(vortexHolder, "ui/fx_summon_pillar", uiH + 200f, new Vector2(0f, 40f), "ambientPillar");
+                ambientPillar.preserveAspect = false;
+                ambientPillar.rectTransform.sizeDelta = new Vector2(r >= 4 ? 320f : 230f, uiH + 200f);
+                ambientPillar.color = Color.Lerp(Color.white, trueCol, 0.42f).A(instantQa ? (r >= 4 ? 0.24f : 0.17f) : 0f);
+                ambientPillar.raycastTarget = false;
+            }
 
             var inkSwirl = Ui.Icon(vortexHolder, "ui/fx_gacha_ink_vortex", r >= 4 ? 760f : 650f, Vector2.zero, "inkSwirl");
             inkSwirl.color = Color.Lerp(Color.white, trueCol, r >= 4 ? 0.35f : 0.55f).A(instantQa ? (r >= 4 ? 0.88f : 0.72f) : 0f);
@@ -444,7 +640,7 @@ namespace Liangshan
             var skipFace = Ui.Box(skipBtn, new Vector2(176f, 66f), Vector2.zero, new Color(0.05f, 0.08f, 0.14f, 0.76f), Art.Pill, "face");
             Ui.Box(skipBtn, new Vector2(172f, 62f), Vector2.zero, Pal.Hex("F2D28B").A(0.20f), Art.Pill).raycastTarget = false;
             Ui.Outlined(skipBtn, "跳过 ›", 26, Pal.Hex("FFF4D2"), Vector2.zero, new Vector2(150f, 52f), Pal.Ink, 1.8f).raycastTarget = false;
-            if (instantQa && onChainSummary == null) skipBtn.gameObject.SetActive(false);
+            if (instantQa && onChainSummary == null && !tenPullSpotlight) skipBtn.gameObject.SetActive(false);
 
             void Flash(Color c, float peak, float dur)
             {
@@ -464,7 +660,7 @@ namespace Liangshan
                 }, () => { if (stageWorld) stageWorld.anchoredPosition = Vector2.zero; });
             }
 
-            bool revealed = false, closed = false;
+            bool revealed = false, closed = false, canTapDismiss = false;
             int seqTok = 0;
 
             void CloseStage()
@@ -475,38 +671,70 @@ namespace Liangshan
                 onChainSummary?.Invoke();
             }
 
+            void SkipAllFromStage()
+            {
+                if (closed) return;
+                if (onSkipAll != null)
+                {
+                    closed = true;
+                    MetaFx.Dismiss(root);
+                    onSkipAll.Invoke();
+                    return;
+                }
+                CloseStage();
+            }
+
             void DoFinalReveal()
             {
                 if (revealed || closed || !root) return;
                 revealed = true;
                 seqTok++;
                 swirlSpin = 10f;
-                if (skipBtn && onChainSummary == null) skipBtn.gameObject.SetActive(false);
+                if (skipBtn && onChainSummary == null && !tenPullSpotlight) skipBtn.gameObject.SetActive(false);
 
                 // 柔和暮色暗幕托起英雄，绝不糊白光
                 tintVeil.color = r >= 4
                     ? new Color(0.08f, 0.05f, 0.02f, 0.28f)
                     : r == 3 ? new Color(0.06f, 0.03f, 0.11f, 0.26f) : new Color(0.02f, 0.05f, 0.10f, 0.22f);
 
-                mistBack.color = trueCol.A(r >= 4 ? 0.36f : r == 3 ? 0.28f : 0.20f);
+                mistBack.color = trueCol.A(r >= 4 ? 0.38f : r == 3 ? 0.30f : 0.20f);
                 inkSwirl.color = Color.Lerp(Color.white, trueCol, r >= 4 ? 0.26f : 0.48f).A(r >= 4 ? 0.92f : 0.76f);
+                if (ambientPillar)
+                    ambientPillar.color = Color.Lerp(Color.white, trueCol, 0.42f).A(r >= 4 ? 0.26f : 0.18f);
 
-                // 0.34s 一次性手绘破晓星芒冲刷（不常驻旋转，只做揭晓高潮瞬爆！）
+                // 揭晓高潮瞬爆：天柱冲霄 + 破晓星芒 + 横斩流光 + 动漫速度线 + 四角星辉！
                 if (!instantQa)
                 {
-                    Flash(Color.Lerp(trueCol, Color.white, 0.65f), r >= 4 ? 0.85f : 0.50f, r >= 4 ? 0.42f : 0.28f);
-                    var burst = Ui.Icon(heroLayer, "ui/fx_gacha_burst", r >= 4 ? 920f : 720f, new Vector2(0f, heroCenterY), "dawnBurst");
+                    Flash(Color.Lerp(trueCol, Color.white, 0.65f), r >= 4 ? 0.86f : r == 3 ? 0.56f : 0.36f, r >= 4 ? 0.42f : 0.30f);
+                    if (r >= 3)
+                    {
+                        SpawnPillarBurst(heroLayer, new Vector2(0f, heroCenterY + 60f), r >= 4 ? 440f : 320f, uiH + 260f, trueCol, r >= 4 ? 0.56f : 0.44f, r >= 4 ? 0.92f : 0.78f);
+                        SpawnSpeedLinesPulse(stageWorld, trueCol, r >= 4 ? 0.60f : 0.40f, r >= 4 ? 0.52f : 0.38f);
+                        SpawnArcSlash(heroLayer, new Vector2(0f, heroCenterY), r >= 4 ? 1160f : 960f, r >= 4 ? 118f : 86f, trueCol, r >= 4 ? -11f : 9f, 0.34f);
+                        if (r >= 4)
+                            SpawnArcSlash(heroLayer, new Vector2(0f, heroCenterY), 1080f, 82f, Pal.Hex("FFF4C0"), 14f, 0.30f, 0.84f);
+                    }
+                    else
+                    {
+                        SpawnShockBurst(heroLayer, new Vector2(0f, heroCenterY), 520f, trueCol, 0.32f, 0.82f);
+                    }
+                    var burst = Ui.Icon(heroLayer, "ui/fx_gacha_burst", r >= 4 ? 940f : 760f, new Vector2(0f, heroCenterY), "dawnBurst");
                     burst.color = Color.Lerp(Color.white, trueCol, 0.35f).A(0.95f);
                     burst.raycastTarget = false;
-                    Tween.Run(burst, 0.42f, k =>
+                    Tween.Run(burst, 0.44f, k =>
                     {
-                        burst.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.45f, 1.35f, Tween.OutCubic(k));
+                        if (!burst) return;
+                        burst.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.45f, 1.38f, Tween.OutCubic(k));
                         burst.color = burst.color.A(0.95f * (1f - k * k));
                     }, () => { if (burst) Object.Destroy(burst.gameObject); });
 
-                    Shake(r >= 4 ? 12f : r == 3 ? 6f : 3f, 0.26f);
+                    SpawnStarSparks(heroLayer, new Vector2(0f, heroCenterY), r >= 4 ? 12 : r == 3 ? 8 : 5, trueCol, r >= 4 ? 360f : 260f, 0.48f);
+
+                    Shake(r >= 4 ? 13f : r == 3 ? 7f : 3.5f, 0.28f);
                     Haptic(root, r >= 4 ? 3 : r == 3 ? 2 : 1);
-                    Sfx.Play(r >= 4 ? Snd.Jackpot : r == 3 ? Snd.Unlock : Snd.Reveal, r >= 4 ? 1f : 0.85f);
+                    Sfx.Play(r >= 4 ? Snd.Jackpot : r == 3 ? Snd.Unlock : Snd.Reveal, r >= 4 ? 1f : 0.88f);
+                    if (tenPullSpotlight)
+                        Tween.Run(root, 0.36f, _ => { }, () => { canTapDismiss = true; });
                 }
 
                 // 飘散宋风金箔余烬（告别旧版廉价五颜六色彩纸条！）
@@ -607,7 +835,7 @@ namespace Liangshan
 
                 // 3) 下半区：绝学名帖 + 碎片/信物条 + 底部按钮（自适应 9:16 & 19.5:9，绝不留底部大黑洞！）
                 float botSafe = -uiH * 0.5f + Ui.SafeBottom;
-                bool hasBrag = onChainSummary == null
+                bool hasBrag = onChainSummary == null && !tenPullSpotlight
                     && !(Meta.InCoreGuide(S) && pl.Hero == Meta.GuideFirstHero && S.GuideStage <= Meta.GuideRecruitDone)
                     && r >= 3 && Meta.CanShareHeroBrag(S, Profile.Today);
                 float btnY = Mathf.Max(botSafe + (hasBrag ? 196f : 118f), -650f);
@@ -682,7 +910,14 @@ namespace Liangshan
 
                 var btns = Ui.Rect(hudLayer, "btns");
                 btns.anchoredPosition = new Vector2(0f, btnY);
-                if (onChainSummary != null)
+                if (tenPullSpotlight)
+                {
+                    Ui.Btn(btns, onChainSummary != null ? "继续揭晓" : "收入麾下", new Vector2(460f, 118f), Vector2.zero,
+                        r >= 4 ? Pal.Gold : Pal.Azure, CloseStage, 38, null, r >= 4 ? Pal.Hex("542F06") : (Color?)null);
+                    Ui.Outlined(btns, "轻触屏幕任意处继续", 22, Pal.Hex("DCE6F4").A(0.84f),
+                        new Vector2(0f, -84f), new Vector2(400f, 34f), Pal.Ink, 1.5f).raycastTarget = false;
+                }
+                else if (onChainSummary != null)
                 {
                     Ui.Btn(btns, "查看十连战果", new Vector2(450f, 118f), Vector2.zero, Pal.Gold, CloseStage, 38);
                 }
@@ -736,7 +971,8 @@ namespace Liangshan
 
             Ui.Tap(skipFace, () =>
             {
-                if (onChainSummary != null || revealed) CloseStage();
+                if (tenPullSpotlight) SkipAllFromStage();
+                else if (onChainSummary != null || revealed) CloseStage();
                 else DoFinalReveal();
             }, skipBtn);
 
@@ -744,15 +980,16 @@ namespace Liangshan
             Ui.Tap(block.GetComponent<Image>(), () =>
             {
                 if (!revealed) DoFinalReveal();
+                else if (tenPullSpotlight && canTapDismiss) CloseStage();
             }, tapDummy, false);
 
-            if (instantQa)
+            if (instantQa || tenPullSpotlight)
             {
                 DoFinalReveal();
                 return;
             }
 
-            // 单抽分品阶五幕节拍（极速利落 + 传说 65ms 紫极生金逆袭）
+            // 单抽分品阶五幕节拍（极速利落 + 史诗青升紫破云 + 传说 65ms 紫极生金逆袭）
             int myTok = ++seqTok;
             Sfx.Play(Snd.Drum, 0.92f);
             Haptic(root, r >= 4 ? 2 : 1);
@@ -771,19 +1008,41 @@ namespace Liangshan
 
             if (r == 3)
             {
-                // 史诗紫卡：紫云旋涡蓄力 0.36s → 流星破云 → 揭晓
-                swirlSpin = 75f;
-                mistBack.color = trueCol.A(0.32f);
-                inkSwirl.color = Color.Lerp(Color.white, trueCol, 0.50f).A(0.85f);
-                Tween.Run(stageWorld, 0.36f, k => stageWorld.localScale = Vector3.one * Mathf.Lerp(1f, 1.07f, Tween.OutCubic(k)));
-                Sfx.Play(Snd.Spell, 0.78f);
-                LaunchSkyMeteor(heroLayer, new Vector2(-420f, uiH * 0.48f), new Vector2(0f, heroCenterY), trueCol, 0.34f, () =>
+                // 史诗紫卡：青光起阵 → 紫电裂空破云 → 流星贯入揭晓！
+                Color azureOmen = BeamColor(2);
+                swirlSpin = 82f;
+                mistBack.color = azureOmen.A(0.30f);
+                inkSwirl.color = Color.Lerp(Color.white, azureOmen, 0.45f).A(0.84f);
+                SpawnConvergingSpirits(heroLayer, new Vector2(0f, heroCenterY), 10, trueCol, 0.32f);
+                Tween.Run(stageWorld, 0.34f, k => { if (stageWorld) stageWorld.localScale = Vector3.one * Mathf.Lerp(1f, 1.07f, Tween.OutCubic(k)); });
+                Sfx.Play(Snd.Spell, 0.80f);
+                Tween.Run(root, 0.28f, _ => { }, () =>
                 {
-                    if (myTok == seqTok)
+                    if (myTok != seqTok || !root) return;
+                    swirlSpin = 180f;
+                    mistBack.color = trueCol.A(0.42f);
+                    inkSwirl.color = Color.Lerp(Color.white, trueCol, 0.35f).A(0.95f);
+                    Sfx.Play(Snd.ThunderCast, 0.88f);
+                    Shake(7f, 0.22f);
+                    Flash(Pal.Hex("EAD2FF"), 0.42f, 0.24f);
+                    var pCrack = Ui.Icon(heroLayer, "ui/fx_gacha_crack", 660f, new Vector2(0f, heroCenterY), "epicCrack");
+                    pCrack.color = Color.Lerp(trueCol, Color.white, 0.38f);
+                    pCrack.raycastTarget = false;
+                    Tween.Run(pCrack, 0.34f, k =>
                     {
-                        Tween.Run(stageWorld, 0.35f, k => stageWorld.localScale = Vector3.one * Mathf.Lerp(1.07f, 1f, Tween.OutCubic(k)));
-                        DoFinalReveal();
-                    }
+                        if (!pCrack) return;
+                        pCrack.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.62f, 1.32f, Tween.OutCubic(k));
+                        pCrack.color = pCrack.color.A(1f - k * k);
+                    }, () => { if (pCrack) Object.Destroy(pCrack.gameObject); });
+
+                    LaunchSkyMeteor(heroLayer, new Vector2(-420f, uiH * 0.48f), new Vector2(0f, heroCenterY), trueCol, 0.24f, () =>
+                    {
+                        if (myTok == seqTok)
+                        {
+                            Tween.Run(stageWorld, 0.30f, k => { if (stageWorld) stageWorld.localScale = Vector3.one * Mathf.Lerp(1.07f, 1f, Tween.OutCubic(k)); });
+                            DoFinalReveal();
+                        }
+                    });
                 });
                 return;
             }
@@ -832,16 +1091,130 @@ namespace Liangshan
         }
 
         // =========================================================================================
-        // 十连招募：全屏 5 幕「梁山聚义天罡阵」（废除旧版上下割裂托盘！）
+        // 十连招募：全屏 5 幕「梁山聚义天罡阵」（擂鼓聚星 → 蓝升紫/紫升金双逆袭 → 九霄落阵 → 全品阶光爆翻牌+高光大特写 → 庆典大屏）
         // =========================================================================================
 
-        static void ShowTenPullCeremony(Transform layer, List<Pull> pulls, bool qaBacksOnly)
+        /// <summary>QA 视觉验收专供：定格十连 Act II 破云/逆袭高潮瞬间（九霄光柱 + 天雷裂空 + 速度线 + 星芒横斩 + 预告横幅）。</summary>
+        static void ShowTenPullClimaxPreview(Transform layer, List<Pull> pulls)
+        {
+            int maxRarity = 2;
+            foreach (var pl in pulls) maxRarity = Mathf.Max(maxRarity, Defs.Hero(pl.Hero).Rarity);
+            Color peakCol = BeamColor(maxRarity);
+
+            SafeReplaceOverlay(layer, "fx_pull_spotlight");
+            SafeReplaceOverlay(layer, "fx_pulls");
+            var root = Ui.Rect(layer, "fx_pulls");
+            root.anchorMin = Vector2.zero;
+            root.anchorMax = Vector2.one;
+            root.offsetMin = root.offsetMax = Vector2.zero;
+            Ui.Fill(root, new Color(0.02f, 0.03f, 0.06f, 1f), true, "block");
+            root.SetAsLastSibling();
+
+            float uiH = Ui.Height;
+            var stageWorld = BuildScrollStage(root, out _, out var tintVeil);
+            tintVeil.color = maxRarity >= 4
+                ? new Color(0.11f, 0.07f, 0.01f, 0.36f)
+                : maxRarity == 3 ? new Color(0.08f, 0.03f, 0.14f, 0.34f) : new Color(0.02f, 0.06f, 0.13f, 0.30f);
+
+            var vig = Ui.Icon(stageWorld, "ui/fx_stage_vignette", Mathf.Max(1180f, uiH), Vector2.zero, "climaxVig");
+            vig.preserveAspect = false;
+            vig.rectTransform.sizeDelta = new Vector2(1140f, uiH + 80f);
+            vig.color = new Color(0.02f, 0.02f, 0.06f, 0.50f);
+            vig.raycastTarget = false;
+
+            SpawnSpeedLinesPulse(stageWorld, peakCol, maxRarity >= 4 ? 0.62f : 0.48f, 1f, true);
+            SpawnGoldLeafEmbers(stageWorld, maxRarity >= 4 ? 32 : 24, peakCol, true);
+
+            Vector2 altar = new Vector2(0f, 80f);
+            Ui.Box(stageWorld, new Vector2(900f, 760f), altar, peakCol.A(0.46f), Art.SoftDot, "vGlow").raycastTarget = false;
+            var vOuter = Ui.Icon(stageWorld, "ui/fx_gacha_ink_vortex", 840f, altar, "vSwirlOuter");
+            vOuter.color = Color.Lerp(Color.white, peakCol, 0.42f).A(0.62f);
+            vOuter.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 38f);
+            vOuter.raycastTarget = false;
+            var vInner = Ui.Icon(stageWorld, "ui/fx_gacha_ink_vortex", 660f, altar, "vSwirl");
+            vInner.color = Color.Lerp(Color.white, peakCol, 0.24f).A(0.95f);
+            vInner.raycastTarget = false;
+
+            var fxLayer = Ui.Rect(root, "fxLayer");
+            fxLayer.anchorMin = Vector2.zero;
+            fxLayer.anchorMax = Vector2.one;
+            fxLayer.offsetMin = fxLayer.offsetMax = Vector2.zero;
+
+            SpawnPillarBurst(fxLayer, altar + new Vector2(0f, 40f), maxRarity >= 4 ? 460f : 360f, uiH + 220f, peakCol, 1f, maxRarity >= 4 ? 0.90f : 0.80f, true);
+            var crack = Ui.Icon(fxLayer, "ui/fx_gacha_crack", maxRarity >= 4 ? 860f : 740f, altar, "skyCrack");
+            crack.color = Color.Lerp(peakCol, Color.white, 0.34f).A(0.94f);
+            crack.raycastTarget = false;
+            var bolt = Ui.Icon(fxLayer, "ui/fx_lightning_crack", maxRarity >= 4 ? 760f : 640f, altar, "skyBolt");
+            bolt.color = Color.Lerp(Color.white, peakCol, 0.28f).A(0.76f);
+            bolt.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 18f);
+            bolt.raycastTarget = false;
+
+            SpawnArcSlash(fxLayer, altar, maxRarity >= 4 ? 1140f : 980f, maxRarity >= 4 ? 112f : 86f, peakCol, -11f, 1f, 0.92f, true);
+            if (maxRarity >= 4)
+                SpawnArcSlash(fxLayer, altar, 1060f, 76f, Pal.Hex("FFF4C0"), 14f, 1f, 0.82f, true);
+
+            Color burstTint = maxRarity >= 4 ? Color.Lerp(Color.white, peakCol, 0.30f) : maxRarity == 3 ? Pal.Hex("A858FF") : Pal.Hex("5CCBFF");
+            var burst = Ui.Icon(fxLayer, "ui/fx_gacha_burst", maxRarity >= 4 ? 820f : 680f, altar, "centerBurst");
+            burst.color = burstTint.A(0.88f);
+            burst.raycastTarget = false;
+
+            var drum = Ui.Icon(fxLayer, "stage_drum", 230f, altar - new Vector2(0f, 220f), "warDrum");
+            drum.color = Color.white.A(0.94f);
+            drum.raycastTarget = false;
+            SpawnShockBurst(fxLayer, altar - new Vector2(0f, 220f), 380f, peakCol, 1f, 0.72f, true);
+            SpawnStarSparks(fxLayer, altar, 14, peakCol, 340f, 1f, true);
+
+            // 预告高潮横幅
+            float topSafe = uiH * 0.5f - Ui.SafeTop;
+            var herald = Ui.Rect(fxLayer, "heraldBanner");
+            herald.anchoredPosition = new Vector2(0f, Mathf.Min(topSafe - 240f, 520f));
+            herald.sizeDelta = new Vector2(680f, 92f);
+            Ui.Box(herald, new Vector2(720f, 118f), Vector2.zero, peakCol.A(0.38f), Art.SoftDot).raycastTarget = false;
+            Ui.Skin(herald, "gacha_oct_badge", new Vector2(680f, 92f), Vector2.zero, -1f);
+            string hText = maxRarity >= 4 ? "紫极生金！天罡猛将现世！"
+                : maxRarity == 3 ? "紫电破云！史诗好汉降临！"
+                : "青锋破阵！十星齐聚！";
+            Ui.Outlined(herald, hText, 38, maxRarity >= 4 ? Pal.Hex("FFF6BE") : Pal.Hex("F5E6FF"),
+                new Vector2(0f, 2f), new Vector2(640f, 64f), Pal.Hex("2B0E06"), 2.8f);
+
+            var skipBtn = Ui.Top(root, 412f, Ui.SafeTop + 60f, new Vector2(176f, 66f), "skipStageBtn");
+            Ui.Box(skipBtn, new Vector2(176f, 66f), Vector2.zero, new Color(0.05f, 0.08f, 0.14f, 0.76f), Art.Pill, "face");
+            Ui.Box(skipBtn, new Vector2(172f, 62f), Vector2.zero, Pal.Hex("F2D28B").A(0.20f), Art.Pill).raycastTarget = false;
+            Ui.Outlined(skipBtn, "跳过 ›", 26, Pal.Hex("FFF4D2"), Vector2.zero, new Vector2(150f, 52f), Pal.Ink, 1.8f).raycastTarget = false;
+        }
+
+        static void ShowTenPullCeremony(Transform layer, List<Pull> pulls, bool qaBacksOnly, bool qaMidFlip = false)
         {
             int n = pulls.Count;
             int maxRarity = 2;
             foreach (var pl in pulls) maxRarity = Mathf.Max(maxRarity, Defs.Hero(pl.Hero).Rarity);
             Color peakCol = BeamColor(maxRarity);
 
+            // 预选本轮十连高光全屏大特写英雄（传说最多 2 位优先新将；无传说时选 1 位最佳/新史诗，让非传说十连也自带大高潮！）
+            var spotlightSet = new HashSet<int>();
+            if (maxRarity >= 4)
+            {
+                var legIdxs = new List<int>();
+                for (int i = 0; i < n; i++) if (Defs.Hero(pulls[i].Hero).Rarity >= 4) legIdxs.Add(i);
+                legIdxs.Sort((a, b) => pulls[b].New.CompareTo(pulls[a].New));
+                int cap = legIdxs.Count > 0 && pulls[legIdxs[0]].New ? Mathf.Min(2, legIdxs.Count) : 1;
+                for (int k = 0; k < cap && k < legIdxs.Count; k++)
+                {
+                    if (k == 0 || pulls[legIdxs[k]].New) spotlightSet.Add(legIdxs[k]);
+                }
+            }
+            else if (maxRarity == 3)
+            {
+                int bestEpic = -1;
+                for (int i = 0; i < n; i++)
+                {
+                    if (Defs.Hero(pulls[i].Hero).Rarity != 3) continue;
+                    if (bestEpic < 0 || (pulls[i].New && !pulls[bestEpic].New)) bestEpic = i;
+                }
+                if (bestEpic >= 0) spotlightSet.Add(bestEpic);
+            }
+
+            SafeReplaceOverlay(layer, "fx_pull_spotlight");
             SafeReplaceOverlay(layer, "fx_pulls");
             var root = Ui.Rect(layer, "fx_pulls");
             root.anchorMin = Vector2.zero;
@@ -857,31 +1230,55 @@ namespace Liangshan
             {
                 if (finished) return;
                 finished = true;
+                SafeReplaceOverlay(layer, "fx_pull_spotlight");
                 MetaFx.Dismiss(root);
                 ShowRecruitSummary(layer, pulls, false);
             }
 
             float uiH = Ui.Height;
             var stageWorld = BuildScrollStage(root, out _, out var tintVeil);
-            SpawnGoldLeafEmbers(stageWorld, maxRarity >= 4 ? 28 : 16, peakCol, qaBacksOnly);
+            SpawnGoldLeafEmbers(stageWorld, maxRarity >= 4 ? 30 : 22, peakCol, qaBacksOnly);
 
-            // 中央蓄力水墨气旋（Act I-II 展现，落阵后轻隐退场，绝不遮挡 2×5 卡牌）
+            // 剧场四边聚光暗角（Act I-II 聚焦中心祭坛，落阵后轻柔退至边缘）
+            var stageVig = Ui.Icon(stageWorld, "ui/fx_stage_vignette", Mathf.Max(1180f, uiH), Vector2.zero, "stageVig");
+            stageVig.preserveAspect = false;
+            stageVig.rectTransform.sizeDelta = new Vector2(1140f, uiH + 80f);
+            stageVig.color = new Color(0.02f, 0.02f, 0.06f, qaBacksOnly ? 0.22f : 0f);
+            stageVig.raycastTarget = false;
+
+            // 牌阵背后的天幕柔光云雾（让 2×5 卡阵不再孤零零浮在死黑夜空上）
+            var boardAura = Ui.Box(stageWorld, new Vector2(1060f, 680f), new Vector2(0f, 52f),
+                peakCol.A(qaBacksOnly ? (maxRarity >= 4 ? 0.24f : 0.20f) : 0f), Art.SoftDot, "boardAura");
+            boardAura.raycastTarget = false;
+
+            // 中央双层对旋水墨气旋 + 擂鼓聚星战鼓（Act I-II 展现，落阵后退场绝不遮挡 2×5 卡牌）
+            Vector2 altarPos = new Vector2(0f, 88f);
             var vortexWrap = Ui.Rect(stageWorld, "actVortex");
-            vortexWrap.anchoredPosition = new Vector2(0f, 90f);
-            var vGlow = Ui.Box(vortexWrap, new Vector2(760f, 640f), Vector2.zero, peakCol.A(0f), Art.SoftDot, "vGlow");
+            vortexWrap.anchoredPosition = altarPos;
+            var vGlow = Ui.Box(vortexWrap, new Vector2(820f, 700f), Vector2.zero, peakCol.A(0f), Art.SoftDot, "vGlow");
             vGlow.raycastTarget = false;
-            var vSwirl = Ui.Icon(vortexWrap, "ui/fx_gacha_ink_vortex", 680f, Vector2.zero, "vSwirl");
+            var vSwirlOuter = Ui.Icon(vortexWrap, "ui/fx_gacha_ink_vortex", 820f, Vector2.zero, "vSwirlOuter");
+            vSwirlOuter.color = Color.white.A(0f);
+            vSwirlOuter.raycastTarget = false;
+            var vSwirl = Ui.Icon(vortexWrap, "ui/fx_gacha_ink_vortex", 660f, Vector2.zero, "vSwirl");
             vSwirl.color = Color.white.A(0f);
             vSwirl.raycastTarget = false;
-            float vSpin = 65f, vAng = 0f, vLastK = 0f;
+
+            var drumImg = Ui.Icon(vortexWrap, "stage_drum", 252f, new Vector2(0f, -12f), "actDrum");
+            drumImg.color = Color.white.A(0f);
+            drumImg.raycastTarget = false;
+
+            float vSpin = 72f, vAng = 0f, vLastK = 0f;
             if (!qaBacksOnly)
             {
                 Tween.Run(vSwirl, 999f, k =>
                 {
+                    if (!vSwirl || finished) return;
                     float dt = (k - vLastK) * 999f;
                     vLastK = k;
                     vAng += dt * vSpin;
                     vSwirl.rectTransform.localRotation = Quaternion.Euler(0, 0, vAng);
+                    if (vSwirlOuter) vSwirlOuter.rectTransform.localRotation = Quaternion.Euler(0, 0, -vAng * 0.62f + 24f);
                 });
             }
 
@@ -889,19 +1286,13 @@ namespace Liangshan
             float topSafe = uiH * 0.5f - Ui.SafeTop;
             var topTitle = Ui.Rect(root, "tenHdr");
             topTitle.anchoredPosition = new Vector2(0f, Mathf.Min(topSafe - 116f, 680f));
-            topTitle.sizeDelta = new Vector2(520f, 76f);
-            Ui.Skin(topTitle, "gacha_oct_badge", new Vector2(520f, 76f), Vector2.zero, -1f);
-            var titleTxt = Ui.Outlined(topTitle,
-                maxRarity >= 4 ? "天罡聚义 · 传说降临" : maxRarity >= 3 ? "聚义十连 · 史诗现世" : "擂鼓招贤 · 群英荟萃",
-                32, Pal.Hex("FFF3C4"), new Vector2(0f, 1f), new Vector2(480f, 54f), Pal.Ink, 2.2f);
+            topTitle.sizeDelta = new Vector2(540f, 78f);
+            Ui.Skin(topTitle, "gacha_oct_badge", new Vector2(540f, 78f), Vector2.zero, -1f);
+            Ui.Outlined(topTitle,
+                maxRarity >= 4 ? "天罡聚义 · 传说降临" : maxRarity >= 3 ? "紫电破云 · 史诗现世" : "擂鼓招贤 · 群英荟萃",
+                32, Pal.Hex("FFF3C4"), new Vector2(0f, 1f), new Vector2(500f, 54f), Pal.Ink, 2.2f);
             var titleCg = topTitle.gameObject.AddComponent<CanvasGroup>();
             titleCg.alpha = qaBacksOnly ? 1f : 0f;
-
-            var skipBtn = Ui.Top(root, 412f, Ui.SafeTop + 60f, new Vector2(176f, 66f), "skipStageBtn");
-            var skipFace = Ui.Box(skipBtn, new Vector2(176f, 66f), Vector2.zero, new Color(0.05f, 0.08f, 0.14f, 0.76f), Art.Pill, "face");
-            Ui.Box(skipBtn, new Vector2(172f, 62f), Vector2.zero, Pal.Hex("F2D28B").A(0.20f), Art.Pill).raycastTarget = false;
-            Ui.Outlined(skipBtn, "跳过 ›", 26, Pal.Hex("FFF4D2"), Vector2.zero, new Vector2(150f, 52f), Pal.Ink, 1.8f).raycastTarget = false;
-            Ui.Tap(skipFace, GoSummary, skipBtn);
 
             // 全屏居中 2×5 玄漆盘金英雄帖阵位（每张 192×256，3:4 黄金比例，大气舒展）
             var board = Ui.Rect(root, "cardBoard");
@@ -917,15 +1308,39 @@ namespace Liangshan
             var flipped = new bool[n];
             int flippedCount = 0;
             bool boardReady = qaBacksOnly;
-            bool flippingAll = false;
+            bool userInteracted = false;
+            bool fastFlipping = false;
+            bool spotlightActive = false;
+            int waveToken = 0;
 
             var fxLayer = Ui.Rect(root, "fxLayer");
             fxLayer.anchorMin = Vector2.zero;
             fxLayer.anchorMax = Vector2.one;
             fxLayer.offsetMin = fxLayer.offsetMax = Vector2.zero;
 
-            var flash = Ui.Fill(root, Color.white.A(0f), false, "flash");
-            var flashImg = flash.GetComponent<Image>();
+            // Act I-II 戏台高潮预告横幅（擂鼓聚星 → 紫电破云 / 紫极生金！）
+            var heraldWrap = Ui.Rect(fxLayer, "heraldBanner");
+            heraldWrap.anchoredPosition = new Vector2(0f, Mathf.Min(topSafe - 236f, 520f));
+            heraldWrap.sizeDelta = new Vector2(680f, 90f);
+            var heraldGlow = Ui.Box(heraldWrap, new Vector2(720f, 118f), Vector2.zero, peakCol.A(0.35f), Art.SoftDot, "hGlow");
+            heraldGlow.raycastTarget = false;
+            Ui.Skin(heraldWrap, "gacha_oct_badge", new Vector2(680f, 90f), Vector2.zero, -1f);
+            var heraldTxt = Ui.Outlined(heraldWrap, "", 36, Pal.Hex("FFF6C8"),
+                new Vector2(0f, 2f), new Vector2(640f, 60f), Pal.Hex("2B0E06"), 2.6f);
+            heraldTxt.raycastTarget = false;
+            var heraldCg = heraldWrap.gameObject.AddComponent<CanvasGroup>();
+            heraldCg.alpha = 0f;
+
+            void ShowHerald(string msg, Color glowCol, Color txtCol)
+            {
+                if (!heraldWrap || finished) return;
+                heraldTxt.text = msg;
+                heraldTxt.color = txtCol;
+                heraldGlow.color = glowCol.A(0.42f);
+                heraldCg.alpha = 1f;
+                heraldWrap.localScale = Vector3.one * 0.72f;
+                Tween.Run(heraldWrap, 0.22f, k => { if (heraldWrap) heraldWrap.localScale = Vector3.one * Mathf.Lerp(0.72f, 1f, Tween.OutBack(k)); });
+            }
 
             // 底部操作条（Act III 落阵后浮现「一键全翻」与提示）
             float botSafe = -uiH * 0.5f + Ui.SafeBottom;
@@ -935,17 +1350,61 @@ namespace Liangshan
             var actionCg = actionBar.gameObject.AddComponent<CanvasGroup>();
             actionCg.alpha = qaBacksOnly ? 1f : 0f;
 
-            var tipLbl = Ui.Outlined(actionBar, "轻触玄漆英雄帖逐张揭晓，或点击下方一键全翻", 24, Pal.Hex("E8DEC4"),
+            var tipLbl = Ui.Outlined(actionBar, "轻触英雄帖翻牌，或静候十星逐一揭晓", 24, Pal.Hex("E8DEC4"),
                 new Vector2(0f, 76f), new Vector2(740f, 38f), Pal.Ink, 1.6f);
 
-            RectTransform flipAllBtn = null;
+            var flash = Ui.Fill(root, Color.white.A(0f), false, "flash");
+            var flashImg = flash.GetComponent<Image>();
 
-            void FlipCardAt(int idx, bool allowSpotlight)
+            var skipBtn = Ui.Top(root, 412f, Ui.SafeTop + 60f, new Vector2(176f, 66f), "skipStageBtn");
+            var skipFace = Ui.Box(skipBtn, new Vector2(176f, 66f), Vector2.zero, new Color(0.05f, 0.08f, 0.14f, 0.76f), Art.Pill, "face");
+            Ui.Box(skipBtn, new Vector2(172f, 62f), Vector2.zero, Pal.Hex("F2D28B").A(0.20f), Art.Pill).raycastTarget = false;
+            Ui.Outlined(skipBtn, "跳过 ›", 26, Pal.Hex("FFF4D2"), Vector2.zero, new Vector2(150f, 52f), Pal.Ink, 1.8f).raycastTarget = false;
+            Ui.Tap(skipFace, GoSummary, skipBtn);
+
+            void TenFlash(Color c, float peak, float dur)
             {
-                if (finished || !boardReady || idx < 0 || idx >= n || flipped[idx]) return;
+                if (!flashImg || finished || qaBacksOnly) return;
+                flash.SetAsLastSibling();
+                if (skipBtn) skipBtn.SetAsLastSibling();
+                Tween.Run(flashImg, dur, k => { if (flashImg) flashImg.color = c.A(peak * (1f - Tween.OutCubic(k))); });
+            }
+
+            void TenShake(float amp, float dur = 0.26f)
+            {
+                if (!stageWorld || finished || qaBacksOnly) return;
+                Tween.Run(stageWorld, dur, k =>
+                {
+                    if (!stageWorld) return;
+                    float d = 1f - k;
+                    stageWorld.anchoredPosition = new Vector2(Mathf.Sin(k * 56f) * amp * d, Mathf.Cos(k * 44f) * amp * 0.72f * d);
+                }, () => { if (stageWorld) stageWorld.anchoredPosition = Vector2.zero; });
+            }
+
+            RectTransform flipAllBtn = null;
+            Action<bool> continueWave = null;
+
+            void CheckAllFlipped()
+            {
+                if (finished || !root || flippedCount < n || spotlightActive) return;
+                if (tipLbl) tipLbl.text = "十星归位！点击任意好汉细赏，或进入庆典结算";
+                if (flipAllBtn) Ui.SetBtnText(flipAllBtn, "查看十连结算");
+                Tween.Run(root, 0.65f, _ => { }, () =>
+                {
+                    if (!finished && root && !spotlightActive) GoSummary();
+                });
+            }
+
+            void FlipCardAt(int idx, bool allowSpotlight, Action onAfterFlip = null)
+            {
+                if (finished || !boardReady || idx < 0 || idx >= n || flipped[idx])
+                {
+                    onAfterFlip?.Invoke();
+                    return;
+                }
                 flipped[idx] = true;
                 var seat = seats[idx];
-                if (!seat) return;
+                if (!seat) { onAfterFlip?.Invoke(); return; }
                 var pl = pulls[idx];
                 var d = Defs.Hero(pl.Hero);
                 int r = d.Rarity;
@@ -953,81 +1412,169 @@ namespace Liangshan
 
                 var backNode = seat.Find("cardBack") as RectTransform;
                 var backGlow = seat.Find("backGlow");
+                var backRim = seat.Find("backRim");
+                var seatShaft = seat.Find("seatShaft");
                 if (backGlow) Object.Destroy(backGlow.gameObject);
+                if (backRim) Object.Destroy(backRim.gameObject);
+                if (seatShaft) Object.Destroy(seatShaft.gameObject);
 
-                // 3D 翻牌动画：背面向内缩至 0 → 破晓微爆 → 四阶宋风漆器正面弹开！
+                // 3D 翻牌动画：背面向内缩至 0 → 全品阶专属光爆 → 四阶宋风漆器正面弹开！
                 void ShowFront()
                 {
                     if (!seat || finished) return;
                     if (backNode) Object.Destroy(backNode.gameObject);
                     var front = BuildLacquerHeroCard(seat, d, pl.New, pl.Shards, cardSz, false,
-                        () => ShowSingleRecruitStage(layer, pl, null, false), 0.08f, false);
-                    front.localScale = new Vector3(0f, 1.04f, 1f);
+                        () => ShowSingleRecruitStage(layer, pl, null, false, "fx_pull_spotlight", true, GoSummary), 0.08f, false);
+                    AttachAmbientCornerStars(front, cardSz, qCol, r, false);
+                    front.localScale = new Vector3(0f, 1.06f, 1f);
+
+                    float pitch = 0.94f + flippedCount * 0.026f;
                     Sfx.Play(r >= 4 ? Snd.Jackpot : r >= 3 ? Snd.Unlock : Snd.Flip,
-                        r >= 4 ? 0.92f : r >= 3 ? 0.78f : 0.65f, 0.95f + idx * 0.025f);
-                    if (r >= 3)
+                        r >= 4 ? 0.96f : r >= 3 ? 0.84f : 0.70f, r >= 4 ? 1f : pitch);
+
+                    // 全品阶翻牌光爆（告别低品无特效与史诗寡淡！）
+                    if (r >= 4)
                     {
-                        var miniBurst = Ui.Icon(fxLayer, "ui/fx_gacha_burst", r >= 4 ? 320f : 220f, seatPos[idx], "flipBurst");
-                        miniBurst.color = Color.Lerp(Color.white, qCol, 0.42f);
-                        miniBurst.raycastTarget = false;
-                        Tween.Run(miniBurst, 0.32f, k =>
+                        var bigBurst = Ui.Icon(fxLayer, "ui/fx_gacha_burst", 420f, seatPos[idx], "flipBurstGold");
+                        bigBurst.color = Color.Lerp(Color.white, qCol, 0.32f);
+                        bigBurst.raycastTarget = false;
+                        Tween.Run(bigBurst, 0.42f, k =>
                         {
-                            miniBurst.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.4f, 1.3f, Tween.OutCubic(k));
-                            miniBurst.color = miniBurst.color.A(1f - k * k);
-                        }, () => { if (miniBurst) Object.Destroy(miniBurst.gameObject); });
+                            if (!bigBurst) return;
+                            bigBurst.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.35f, 1.42f, Tween.OutCubic(k));
+                            bigBurst.color = bigBurst.color.A(1f - k * k);
+                        }, () => { if (bigBurst) Object.Destroy(bigBurst.gameObject); });
+                        SpawnPillarBurst(fxLayer, seatPos[idx] + new Vector2(0f, 80f), 220f, 1180f, qCol, 0.44f, 0.86f);
+                        SpawnArcSlash(fxLayer, seatPos[idx], 700f, 84f, qCol, -10f, 0.30f);
+                        SpawnStarSparks(fxLayer, seatPos[idx], 10, qCol, 175f, 0.44f);
+                        TenFlash(Pal.Hex("FFF2BA"), 0.44f, 0.28f);
+                        TenShake(11f, 0.24f);
+                        Haptic(root, 3);
                     }
+                    else if (r == 3)
+                    {
+                        var epicBurst = Ui.Icon(fxLayer, "ui/fx_gacha_burst", 300f, seatPos[idx], "flipBurstEpic");
+                        epicBurst.color = Pal.Hex("A858FF");
+                        epicBurst.raycastTarget = false;
+                        Tween.Run(epicBurst, 0.36f, k =>
+                        {
+                            if (!epicBurst) return;
+                            epicBurst.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.38f, 1.36f, Tween.OutCubic(k));
+                            epicBurst.color = epicBurst.color.A(1f - k * k);
+                        }, () => { if (epicBurst) Object.Destroy(epicBurst.gameObject); });
+                        SpawnPillarBurst(fxLayer, seatPos[idx] + new Vector2(0f, 40f), 116f, 480f, qCol, 0.34f, 0.72f);
+                        SpawnArcSlash(fxLayer, seatPos[idx], 320f, 48f, qCol, 12f, 0.24f, 0.86f);
+                        SpawnStarSparks(fxLayer, seatPos[idx], 6, qCol, 130f, 0.36f);
+                        TenFlash(Pal.Hex("E8CCFF"), 0.20f, 0.20f);
+                        TenShake(5f, 0.16f);
+                        Haptic(root, 2);
+                    }
+                    else
+                    {
+                        SpawnShockBurst(fxLayer, seatPos[idx], 188f, qCol, 0.28f, 0.76f);
+                        SpawnStarSparks(fxLayer, seatPos[idx], 4, qCol, 92f, 0.30f);
+                    }
+
                     Tween.Run(front, 0.18f, k =>
                     {
-                        if (front) front.localScale = new Vector3(Tween.OutBack(k), Mathf.Lerp(1.04f, 1f, k), 1f);
+                        if (front) front.localScale = new Vector3(Tween.OutBack(k), Mathf.Lerp(1.06f, 1f, k), 1f);
                     });
 
                     flippedCount++;
-                    if (flippedCount >= n)
+                    bool triggerSpotlight = allowSpotlight && spotlightSet.Contains(idx);
+                    if (triggerSpotlight)
                     {
-                        if (tipLbl) tipLbl.text = "十星归位！点击任意好汉可细赏，或进入庆典结算";
-                        if (flipAllBtn) Ui.SetBtnText(flipAllBtn, "查看十连结算");
-                        Tween.Run(root, 0.65f, _ => { }, () =>
+                        spotlightSet.Remove(idx);
+                        spotlightActive = true;
+                        Tween.Run(root, 0.28f, _ => { }, () =>
                         {
-                            if (!finished && root) GoSummary();
+                            if (finished || !root) return;
+                            ShowSingleRecruitStage(layer, pl, () =>
+                            {
+                                spotlightActive = false;
+                                if (finished || !root) return;
+                                if (flippedCount >= n) CheckAllFlipped();
+                                else onAfterFlip?.Invoke();
+                            }, false, "fx_pull_spotlight", true, GoSummary);
                         });
+                        return;
                     }
-                    else if (allowSpotlight && r >= 4 && pl.New)
-                    {
-                        // 新传说手动点翻时可短暂定格高光，不强阻断连翻
-                        Haptic(root, 3);
-                    }
+
+                    if (flippedCount >= n) CheckAllFlipped();
+                    else onAfterFlip?.Invoke();
                 }
 
                 if (backNode)
                 {
-                    Tween.Run(backNode, 0.10f, k =>
+                    float hitStop = r >= 4 ? 0.045f : 0f;
+                    Tween.Run(backNode, 0.095f, k =>
                     {
-                        if (backNode) backNode.localScale = new Vector3(1f - k, 1.04f, 1f);
-                    }, ShowFront);
+                        if (backNode) backNode.localScale = new Vector3(1f - k, 1.05f, 1f);
+                    }, () =>
+                    {
+                        if (hitStop > 0f) Tween.Run(root, hitStop, _ => { }, ShowFront);
+                        else ShowFront();
+                    });
                 }
                 else ShowFront();
             }
+
+            // 丝滑波浪自动/加速翻牌（低品→高品，把最佳史诗/传说留作压轴全屏大特写！）
+            continueWave = fast =>
+            {
+                if (finished || !root || !boardReady || spotlightActive) return;
+                int myWave = ++waveToken;
+                var remain = new List<int>();
+                for (int i = 0; i < n; i++) if (!flipped[i]) remain.Add(i);
+                if (remain.Count == 0) { CheckAllFlipped(); return; }
+                remain.Sort((a, b) =>
+                {
+                    bool sa = spotlightSet.Contains(a), sb = spotlightSet.Contains(b);
+                    if (sa != sb) return sa ? 1 : -1; // 压轴高光卡永远最后翻！
+                    int rr = Defs.Hero(pulls[a].Hero).Rarity.CompareTo(Defs.Hero(pulls[b].Hero).Rarity);
+                    if (rr != 0) return rr;
+                    return a.CompareTo(b);
+                });
+
+                int cursor = 0;
+                void StepNext()
+                {
+                    if (finished || !root || myWave != waveToken || spotlightActive) return;
+                    while (cursor < remain.Count && flipped[remain[cursor]]) cursor++;
+                    if (cursor >= remain.Count) { CheckAllFlipped(); return; }
+                    int nextIdx = remain[cursor++];
+                    int rNext = Defs.Hero(pulls[nextIdx].Hero).Rarity;
+                    bool isSpot = spotlightSet.Contains(nextIdx);
+                    float stepGap = fast ? (rNext >= 3 ? 0.095f : 0.055f) : (rNext >= 4 ? 0.24f : rNext == 3 ? 0.18f : 0.105f);
+                    if (isSpot)
+                    {
+                        FlipCardAt(nextIdx, true, () =>
+                        {
+                            if (!finished && root && myWave == waveToken)
+                                Tween.Run(root, 0.10f, _ => { }, StepNext);
+                        });
+                    }
+                    else
+                    {
+                        FlipCardAt(nextIdx, false);
+                        Tween.Run(root, stepGap, _ => { }, StepNext);
+                    }
+                }
+                StepNext();
+            };
 
             flipAllBtn = Ui.Btn(actionBar, "一键全翻", new Vector2(400f, 108f), new Vector2(0f, -12f), Pal.Gold, () =>
             {
                 if (!boardReady) return;
                 if (flippedCount >= n) { GoSummary(); return; }
-                if (flippingAll) return;
-                flippingAll = true;
-                int order = 0;
-                // 先翻低品再翻高品，把传说留作压轴高潮！
-                var idxs = new List<int>();
-                for (int i = 0; i < n; i++) if (!flipped[i]) idxs.Add(i);
-                idxs.Sort((a, b) => Defs.Hero(pulls[a].Hero).Rarity.CompareTo(Defs.Hero(pulls[b].Hero).Rarity));
-                foreach (int idx in idxs)
-                {
-                    int captured = idx;
-                    Tween.Run(root, 0.001f, _ => { }, () => FlipCardAt(captured, false), order * 0.075f);
-                    order++;
-                }
+                userInteracted = true;
+                if (fastFlipping) return;
+                fastFlipping = true;
+                Ui.SetBtnText(flipAllBtn, "连翻揭晓中...");
+                continueWave?.Invoke(true);
             }, 38, null, Pal.Hex("542F06"));
 
-            // 预建 10 个 2×5 卡背席位
+            // 预建 10 个 2×5 卡背席位（史诗紫缝 + 传说金缝 + 四角星辉 + 天柱背光！）
             for (int i = 0; i < n; i++)
             {
                 int col = i % 5;
@@ -1043,25 +1590,39 @@ namespace Liangshan
                 int r = Defs.Hero(pulls[i].Hero).Rarity;
                 Color qCol = BeamColor(r);
 
-                // 高品卡背呼吸外晕 + 漆金/紫微溢光边框（一眼看出传说金与史诗紫的翻牌悬念！）
+                // 高品席位微光天柱 + 呼吸外晕 + 漆金/紫电发光边框
                 if (r >= 3)
                 {
-                    var bGlow = Ui.Box(seat, new Vector2(cardSz.x * 1.56f, cardSz.y * 1.40f), Vector2.zero,
-                        qCol.A(r >= 4 ? 0.80f : 0.56f), Art.SoftDot, "backGlow");
+                    var seatShaft = Ui.Icon(seat, "ui/fx_summon_pillar", cardSz.y * 1.65f, new Vector2(0f, 12f), "seatShaft");
+                    seatShaft.preserveAspect = false;
+                    seatShaft.rectTransform.sizeDelta = new Vector2(cardSz.x * (r >= 4 ? 0.92f : 0.72f), cardSz.y * (r >= 4 ? 1.72f : 1.48f));
+                    seatShaft.color = Color.Lerp(Color.white, qCol, 0.35f).A(r >= 4 ? 0.42f : 0.28f);
+                    seatShaft.raycastTarget = false;
+
+                    var bGlow = Ui.Box(seat, new Vector2(cardSz.x * 1.62f, cardSz.y * 1.46f), Vector2.zero,
+                        qCol.A(r >= 4 ? 0.84f : 0.62f), Art.SoftDot, "backGlow");
                     bGlow.raycastTarget = false;
-                    var bRim = Ui.Box(seat, new Vector2(cardSz.x + 12f, cardSz.y + 12f), Vector2.zero,
-                        qCol.A(r >= 4 ? 0.92f : 0.70f), Art.Rounded, "backRim");
+                    var bRim = Ui.Box(seat, new Vector2(cardSz.x + 14f, cardSz.y + 14f), Vector2.zero,
+                        qCol.A(r >= 4 ? 0.95f : 0.78f), Art.Rounded, "backRim");
                     bRim.raycastTarget = false;
                     if (!qaBacksOnly)
                     {
+                        int ci = i;
                         Tween.Run(bGlow, 999f, k =>
                         {
-                            float ph = Mathf.Sin(k * 999f * 4.2f + i);
-                            float a = (r >= 4 ? 0.58f : 0.38f) + (r >= 4 ? 0.24f : 0.16f) * ph;
+                            float ph = Mathf.Sin(k * 999f * 4.5f + ci);
+                            float a = (r >= 4 ? 0.60f : 0.42f) + (r >= 4 ? 0.26f : 0.20f) * ph;
                             if (bGlow) bGlow.color = qCol.A(a);
-                            if (bRim) bRim.color = qCol.A(Mathf.Clamp01(a + 0.20f));
+                            if (bRim) bRim.color = qCol.A(Mathf.Clamp01(a + 0.22f));
+                            if (seatShaft) seatShaft.color = Color.Lerp(Color.white, qCol, 0.35f).A(Mathf.Clamp01((r >= 4 ? 0.36f : 0.24f) + 0.12f * ph));
                         });
                     }
+                }
+                else
+                {
+                    var rRim = Ui.Box(seat, new Vector2(cardSz.x + 6f, cardSz.y + 6f), Vector2.zero,
+                        qCol.A(0.28f), Art.Rounded, "backRim");
+                    rRim.raycastTarget = false;
                 }
 
                 var backNode = Ui.Rect(seat, "cardBack");
@@ -1070,21 +1631,72 @@ namespace Liangshan
                 backImg.preserveAspect = true;
                 backImg.rectTransform.sizeDelta = cardSz;
 
-                if (r >= 4)
+                // 传说炽金光缝 + 史诗紫电光缝 + 四角星芒闪耀！
+                if (r >= 3)
                 {
-                    var slit = Ui.Box(backNode, new Vector2(cardSz.x * 0.14f, cardSz.y * 0.92f), Vector2.zero,
-                        Pal.Hex("FFF2B0").A(0.45f), Art.SoftDot, "goldSlit");
+                    var slit = Ui.Box(backNode, new Vector2(cardSz.x * (r >= 4 ? 0.16f : 0.12f), cardSz.y * (r >= 4 ? 0.92f : 0.84f)),
+                        Vector2.zero, (r >= 4 ? Pal.Hex("FFF2B0") : Pal.Hex("E9C4FF")).A(r >= 4 ? 0.56f : 0.42f), Art.SoftDot, r >= 4 ? "goldSlit" : "epicSlit");
                     slit.raycastTarget = false;
+                    AttachAmbientCornerStars(backNode, cardSz, qCol, r, qaBacksOnly);
                 }
 
                 int captured = i;
-                Ui.Tap(backImg, () => FlipCardAt(captured, true), backNode);
+                Ui.Tap(backImg, () =>
+                {
+                    if (!boardReady) return;
+                    userInteracted = true;
+                    FlipCardAt(captured, true);
+                }, backNode);
                 seat.localScale = qaBacksOnly ? Vector3.one : Vector3.zero;
             }
 
             if (qaBacksOnly)
             {
-                tintVeil.color = maxRarity >= 4 ? new Color(0.08f, 0.05f, 0.02f, 0.28f) : new Color(0.03f, 0.05f, 0.10f, 0.24f);
+                tintVeil.color = maxRarity >= 4
+                    ? new Color(0.08f, 0.05f, 0.02f, 0.26f)
+                    : maxRarity == 3 ? new Color(0.06f, 0.03f, 0.11f, 0.26f) : new Color(0.03f, 0.05f, 0.10f, 0.24f);
+
+                if (qaMidFlip)
+                {
+                    // QA Act IV 翻牌进行态定格：下方 5 张已翻（带青光余波）+ 上排中位史诗正在紫芒横斩光爆 + 两侧保留悬念卡背！
+                    for (int i = 0; i < n; i++)
+                    {
+                        bool flipThis = i >= 5 || i == 2 || i == 4;
+                        if (!flipThis) continue;
+                        var seat = seats[i];
+                        var bn = seat.Find("cardBack");
+                        var bg = seat.Find("backGlow");
+                        var br = seat.Find("backRim");
+                        var ss = seat.Find("seatShaft");
+                        if (bn) Object.Destroy(bn.gameObject);
+                        if (bg) Object.Destroy(bg.gameObject);
+                        if (br) Object.Destroy(br.gameObject);
+                        if (ss) Object.Destroy(ss.gameObject);
+
+                        var pl = pulls[i];
+                        var hd = Defs.Hero(pl.Hero);
+                        var front = BuildLacquerHeroCard(seat, hd, pl.New, pl.Shards, cardSz, false, null, 0f, true);
+                        AttachAmbientCornerStars(front, cardSz, BeamColor(hd.Rarity), hd.Rarity, true);
+
+                        if (i == 2)
+                        {
+                            Color ec = BeamColor(hd.Rarity);
+                            SpawnPillarBurst(fxLayer, seatPos[i] + new Vector2(0f, 40f), 150f, 640f, ec, 1f, 0.82f, true);
+                            var eb = Ui.Icon(fxLayer, "ui/fx_gacha_burst", 330f, seatPos[i], "qaFlipBurst");
+                            eb.color = (hd.Rarity == 3 ? Pal.Hex("A858FF") : Color.Lerp(Color.white, ec, 0.32f)).A(0.92f);
+                            eb.raycastTarget = false;
+                            SpawnArcSlash(fxLayer, seatPos[i], 460f, 64f, ec, -10f, 1f, 0.90f, true);
+                            SpawnStarSparks(fxLayer, seatPos[i], 8, ec, 145f, 1f, true);
+                        }
+                        else if (i == 5 || i == 7)
+                        {
+                            Color rc = BeamColor(hd.Rarity);
+                            SpawnShockBurst(fxLayer, seatPos[i], 190f, rc, 1f, 0.70f, true);
+                            SpawnStarSparks(fxLayer, seatPos[i], 4, rc, 95f, 1f, true);
+                        }
+                    }
+                    tipLbl.text = "史诗紫电绽放！星芒横斩连翻进行中";
+                }
                 return;
             }
 
@@ -1092,39 +1704,48 @@ namespace Liangshan
             void DropMeteorsToBoard()
             {
                 if (finished || !root) return;
-                // 隐去中央旋涡，爆发十道水墨彗星流星弧线落阵！
-                Tween.Run(vSwirl, 0.26f, k =>
+                // 隐去中央气旋/横幅，冲霄光柱+速度线+十道水墨彗星流星弧线落阵！
+                Tween.Run(vSwirl, 0.24f, k =>
                 {
                     if (vSwirl) vSwirl.color = vSwirl.color.A(1f - k);
+                    if (vSwirlOuter) vSwirlOuter.color = vSwirlOuter.color.A(0.65f * (1f - k));
                     if (vGlow) vGlow.color = vGlow.color.A(0.45f * (1f - k));
+                    if (heraldCg) heraldCg.alpha = 1f - k;
+                    if (stageVig) stageVig.color = new Color(0.02f, 0.02f, 0.06f, Mathf.Lerp(0.54f, 0.20f, k));
+                    if (boardAura) boardAura.color = peakCol.A(Mathf.Lerp(0f, maxRarity >= 4 ? 0.24f : 0.20f, k));
                 });
 
-                var centerBurst = Ui.Icon(fxLayer, "ui/fx_gacha_burst", 860f, new Vector2(0f, 90f), "tenBurst");
-                centerBurst.color = Color.Lerp(Color.white, peakCol, 0.35f);
+                SpawnPillarBurst(fxLayer, altarPos + new Vector2(0f, 30f), maxRarity >= 4 ? 380f : 280f, uiH + 180f, peakCol, 0.44f, 0.80f);
+                SpawnSpeedLinesPulse(stageWorld, peakCol, maxRarity >= 4 ? 0.48f : 0.34f, 0.38f);
+                var centerBurst = Ui.Icon(fxLayer, "ui/fx_gacha_burst", 880f, altarPos, "tenBurst");
+                centerBurst.color = maxRarity >= 4 ? Color.Lerp(Color.white, peakCol, 0.32f) : maxRarity == 3 ? Pal.Hex("A858FF") : Pal.Hex("5CCBFF");
                 centerBurst.raycastTarget = false;
-                Tween.Run(centerBurst, 0.38f, k =>
+                Tween.Run(centerBurst, 0.40f, k =>
                 {
-                    centerBurst.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.4f, 1.38f, Tween.OutCubic(k));
+                    if (!centerBurst) return;
+                    centerBurst.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.4f, 1.42f, Tween.OutCubic(k));
                     centerBurst.color = centerBurst.color.A(1f - k * k);
                 }, () => { if (centerBurst) Object.Destroy(centerBurst.gameObject); });
 
-                Sfx.Play(maxRarity >= 4 ? Snd.Jackpot : Snd.Unlock, 0.88f);
+                Sfx.Play(maxRarity >= 4 ? Snd.Jackpot : Snd.Unlock, 0.90f);
                 Haptic(root, maxRarity >= 4 ? 3 : 2);
 
-                Vector2 origin = new Vector2(0f, 180f);
+                Vector2 origin = new Vector2(0f, 190f);
                 for (int i = 0; i < n; i++)
                 {
                     int idx = i;
                     int r = Defs.Hero(pulls[idx].Hero).Rarity;
                     Color mCol = BeamColor(r);
-                    float delay = idx * 0.045f;
+                    float delay = idx * 0.042f;
                     Tween.Run(root, 0.001f, _ => { }, () =>
                     {
                         if (finished || !root) return;
-                        LaunchSkyMeteor(fxLayer, origin, seatPos[idx], mCol, 0.24f, () =>
+                        LaunchSkyMeteor(fxLayer, origin, seatPos[idx], mCol, 0.22f, () =>
                         {
                             if (finished || !seats[idx]) return;
-                            Sfx.Play(Snd.Card, 0.55f, 0.96f + idx * 0.025f);
+                            Sfx.Play(Snd.Card, r >= 3 ? 0.68f : 0.56f, 0.94f + idx * 0.03f);
+                            SpawnShockBurst(fxLayer, seatPos[idx], r >= 4 ? 300f : r == 3 ? 235f : 178f, mCol, 0.28f, r >= 3 ? 0.88f : 0.70f);
+                            SpawnStarSparks(fxLayer, seatPos[idx], r >= 4 ? 6 : r == 3 ? 4 : 2, mCol, r >= 4 ? 125f : 86f, 0.32f);
                             Tween.Run(seats[idx], 0.18f, k =>
                             {
                                 if (seats[idx]) seats[idx].localScale = Vector3.one * Tween.OutBack(k);
@@ -1133,67 +1754,202 @@ namespace Liangshan
                     }, delay);
                 }
 
-                Tween.Run(root, 0.68f, _ => { }, () =>
+                Tween.Run(root, 0.64f, _ => { }, () =>
                 {
                     if (finished || !root) return;
                     boardReady = true;
-                    Tween.Fade(titleCg, 0f, 1f, 0.22f);
-                    Tween.Fade(actionCg, 0f, 1f, 0.24f);
+                    Tween.Fade(titleCg, 0f, 1f, 0.20f);
+                    Tween.Fade(actionCg, 0f, 1f, 0.22f);
+
+                    // 告别死等发呆：若 0.72 秒内未手动点牌，自动启动「低品→高品」丝滑波浪连翻！
+                    Tween.Run(root, 0.72f, _ => { }, () =>
+                    {
+                        if (!finished && root && !userInteracted && !fastFlipping && !spotlightActive && flippedCount < n)
+                            continueWave?.Invoke(false);
+                    });
                 });
             }
 
-            // Act I：擂鼓聚星（0.00–0.52s）
-            Sfx.Play(Snd.Drum, 0.95f);
-            Haptic(root, 1);
-            Color omenStart = maxRarity >= 4 ? BeamColor(3) : peakCol; // 出传说先演紫气悬念！
-            Tween.Run(vSwirl, 0.48f, k =>
+            // Act I：擂鼓开天盘 + 双旋水墨气旋 + 20 枚聚星流萤（0.00–0.56s）
+            Color omenStart = maxRarity >= 4 ? BeamColor(3) : maxRarity == 3 ? BeamColor(2) : peakCol;
+            string omenShout = maxRarity >= 4 ? "星盘泛紫！大将欲出！"
+                : maxRarity == 3 ? "擂鼓聚星！青光凝阵！"
+                : "擂鼓招贤！十星齐聚！";
+            ShowHerald(omenShout, omenStart, Pal.Hex("FFF6CE"));
+
+            void StrikeDrum(float vol, float pitch, float scaleKick)
             {
-                if (vSwirl) vSwirl.color = Color.Lerp(Color.white, omenStart, 0.45f).A(k * 0.92f);
-                if (vGlow) vGlow.color = omenStart.A(k * 0.42f);
-                vortexWrap.localScale = Vector3.one * Mathf.Lerp(0.62f, 1.08f, Tween.OutCubic(k));
-                stageWorld.localScale = Vector3.one * Mathf.Lerp(1f, 1.07f, Tween.OutCubic(k));
+                if (!drumImg || finished) return;
+                Sfx.Play(Snd.Drum, vol, pitch);
+                Haptic(root, 1);
+                SpawnShockBurst(fxLayer, altarPos, 360f * scaleKick, omenStart, 0.32f, 0.78f);
+                Tween.Run(drumImg, 0.20f, k =>
+                {
+                    if (!drumImg) return;
+                    float sx = k < 0.28f ? Mathf.Lerp(1f, 1.18f * scaleKick, k / 0.28f) : Mathf.Lerp(1.18f * scaleKick, 1f, Tween.OutBack((k - 0.28f) / 0.72f));
+                    float sy = k < 0.28f ? Mathf.Lerp(1f, 0.84f, k / 0.28f) : Mathf.Lerp(0.84f, 1f, Tween.OutBack((k - 0.28f) / 0.72f));
+                    drumImg.rectTransform.localScale = new Vector3(sx, sy, 1f);
+                });
+            }
+
+            drumImg.color = Color.white;
+            StrikeDrum(0.92f, 0.96f, 1.0f);
+            SpawnConvergingSpirits(fxLayer, altarPos, 20, omenStart, 0.48f);
+
+            // 第二声急鼓 + 蓄力音频爬升
+            Tween.Run(root, 0.24f, _ => { }, () =>
+            {
+                if (finished || !root) return;
+                StrikeDrum(1.0f, 1.12f, 1.10f);
+                Sfx.Play(Snd.Spell, 0.78f, 1.05f);
+            });
+
+            Tween.Run(vSwirl, 0.54f, k =>
+            {
+                if (finished) return;
+                if (vSwirl) vSwirl.color = Color.Lerp(Color.white, omenStart, 0.42f).A(k * 0.94f);
+                if (vSwirlOuter) vSwirlOuter.color = Color.Lerp(Color.white, omenStart, 0.55f).A(k * 0.62f);
+                if (vGlow) vGlow.color = omenStart.A(k * 0.46f);
+                if (stageVig) stageVig.color = new Color(0.02f, 0.02f, 0.06f, k * 0.54f);
+                vortexWrap.localScale = Vector3.one * Mathf.Lerp(0.64f, 1.10f, Tween.OutCubic(k));
+                stageWorld.localScale = Vector3.one * Mathf.Lerp(1f, 1.09f, Tween.OutCubic(k));
             }, () =>
             {
                 if (finished || !root) return;
+                // 战鼓化光爆散，进入 Act II 全品阶高潮！
+                if (drumImg)
+                {
+                    Tween.Run(drumImg, 0.16f, k =>
+                    {
+                        if (!drumImg) return;
+                        drumImg.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 1.48f, k);
+                        drumImg.color = Color.white.A(1f - k);
+                    });
+                }
+
                 if (maxRarity >= 4)
                 {
-                    // Act II 逆袭：65ms 凝固顿帧 → 紫极生金天雷撕屏！
+                    // Act II-A 传说大逆袭：65ms 凝固顿帧 → 紫极生金双雷裂空 + 九霄金柱 + 双星芒横斩 + 动漫速度线！
                     vSpin = 0f;
                     Tween.Run(root, 0.065f, _ => { }, () =>
                     {
                         if (finished || !root) return;
-                        vSpin = 220f;
-                        vGlow.color = peakCol.A(0.62f);
-                        vSwirl.color = Color.Lerp(Color.white, peakCol, 0.25f).A(1f);
+                        vSpin = 240f;
+                        vGlow.color = peakCol.A(0.66f);
+                        vSwirl.color = Color.Lerp(Color.white, peakCol, 0.22f).A(1f);
+                        if (vSwirlOuter) vSwirlOuter.color = Color.Lerp(Color.white, peakCol, 0.34f).A(0.84f);
                         Sfx.Play(Snd.Thunder, 1f);
+                        Sfx.Play(Snd.Awaken, 0.88f);
                         Haptic(root, 3);
-                        Tween.Run(flashImg, 0.30f, k => { if (flashImg) flashImg.color = Pal.Hex("FFF0B2").A(0.76f * (1f - Tween.OutCubic(k))); });
-                        Tween.Run(stageWorld, 0.28f, k =>
-                        {
-                            float d = 1f - k;
-                            stageWorld.anchoredPosition = new Vector2(Mathf.Sin(k * 56f) * 14f * d, Mathf.Cos(k * 44f) * 10f * d);
-                        }, () => { if (stageWorld) stageWorld.anchoredPosition = Vector2.zero; });
+                        TenFlash(Pal.Hex("FFF0B2"), 0.80f, 0.34f);
+                        TenShake(15f, 0.32f);
+                        ShowHerald("紫极生金！天罡猛将现世！", peakCol, Pal.Hex("FFF6BE"));
 
-                        var crack = Ui.Icon(fxLayer, "ui/fx_gacha_crack", 820f, new Vector2(0f, 90f), "tenCrack");
-                        crack.color = Color.Lerp(peakCol, Color.white, 0.35f);
+                        SpawnPillarBurst(fxLayer, altarPos + new Vector2(0f, 40f), 460f, uiH + 240f, peakCol, 0.54f, 0.92f);
+                        SpawnSpeedLinesPulse(stageWorld, peakCol, 0.62f, 0.48f);
+                        SpawnArcSlash(fxLayer, altarPos, 1180f, 118f, peakCol, -11f, 0.34f);
+                        SpawnArcSlash(fxLayer, altarPos, 1100f, 84f, Pal.Hex("FFF4C0"), 14f, 0.30f, 0.86f);
+                        SpawnStarSparks(fxLayer, altarPos, 14, peakCol, 380f, 0.46f);
+
+                        var crack = Ui.Icon(fxLayer, "ui/fx_gacha_crack", 860f, altarPos, "tenCrack");
+                        crack.color = Color.Lerp(peakCol, Color.white, 0.32f);
                         crack.raycastTarget = false;
-                        Tween.Run(crack, 0.42f, k =>
+                        Tween.Run(crack, 0.44f, k =>
                         {
-                            crack.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.6f, 1.42f, Tween.OutCubic(k));
+                            if (!crack) return;
+                            crack.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.58f, 1.44f, Tween.OutCubic(k));
                             crack.color = crack.color.A(1f - k * k);
                         }, () => { if (crack) Object.Destroy(crack.gameObject); });
 
-                        Tween.Run(root, 0.34f, _ => { }, () =>
+                        var bolt = Ui.Icon(fxLayer, "ui/fx_lightning_crack", 780f, altarPos, "tenBolt");
+                        bolt.color = Color.Lerp(Color.white, peakCol, 0.25f).A(0.85f);
+                        bolt.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 18f);
+                        bolt.raycastTarget = false;
+                        Tween.Run(bolt, 0.38f, k =>
                         {
-                            Tween.Run(stageWorld, 0.32f, k => stageWorld.localScale = Vector3.one * Mathf.Lerp(1.07f, 1f, Tween.OutCubic(k)));
+                            if (!bolt) return;
+                            bolt.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.65f, 1.38f, Tween.OutCubic(k));
+                            bolt.color = bolt.color.A(0.85f * (1f - k * k));
+                        }, () => { if (bolt) Object.Destroy(bolt.gameObject); });
+
+                        Tween.Run(root, 0.46f, _ => { }, () =>
+                        {
+                            if (finished || !root) return;
+                            Tween.Run(stageWorld, 0.32f, k => { if (stageWorld) stageWorld.localScale = Vector3.one * Mathf.Lerp(1.09f, 1f, Tween.OutCubic(k)); });
+                            DropMeteorsToBoard();
+                        });
+                    });
+                }
+                else if (maxRarity == 3)
+                {
+                    // Act II-B 史诗破云逆袭（覆盖绝大多数十连！）：45ms 顿帧 → 青极生紫双裂空 + 紫霄天柱 + 星芒横斩 + 速度线！
+                    vSpin = 0f;
+                    Tween.Run(root, 0.045f, _ => { }, () =>
+                    {
+                        if (finished || !root) return;
+                        vSpin = 200f;
+                        vGlow.color = peakCol.A(0.58f);
+                        vSwirl.color = Color.Lerp(Color.white, peakCol, 0.28f).A(1f);
+                        if (vSwirlOuter) vSwirlOuter.color = Color.Lerp(Color.white, peakCol, 0.38f).A(0.78f);
+                        Sfx.Play(Snd.ThunderCast, 0.95f);
+                        Sfx.Play(Snd.Spell, 0.85f, 1.15f);
+                        Haptic(root, 2);
+                        TenFlash(Pal.Hex("ECD2FF"), 0.54f, 0.28f);
+                        TenShake(10f, 0.26f);
+                        ShowHerald("紫电破云！史诗好汉降临！", peakCol, Pal.Hex("F5E6FF"));
+
+                        SpawnPillarBurst(fxLayer, altarPos + new Vector2(0f, 40f), 360f, uiH + 220f, peakCol, 0.48f, 0.86f);
+                        SpawnSpeedLinesPulse(stageWorld, peakCol, 0.50f, 0.42f);
+                        SpawnArcSlash(fxLayer, altarPos, 1040f, 94f, peakCol, -10f, 0.32f);
+                        SpawnStarSparks(fxLayer, altarPos, 10, peakCol, 320f, 0.42f);
+
+                        var crack = Ui.Icon(fxLayer, "ui/fx_gacha_crack", 760f, altarPos, "epicCrack");
+                        crack.color = Color.Lerp(peakCol, Color.white, 0.34f);
+                        crack.raycastTarget = false;
+                        Tween.Run(crack, 0.40f, k =>
+                        {
+                            if (!crack) return;
+                            crack.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.60f, 1.38f, Tween.OutCubic(k));
+                            crack.color = crack.color.A(1f - k * k);
+                        }, () => { if (crack) Object.Destroy(crack.gameObject); });
+
+                        var bolt = Ui.Icon(fxLayer, "ui/fx_lightning_crack", 660f, altarPos, "epicBolt");
+                        bolt.color = Color.Lerp(Color.white, peakCol, 0.32f).A(0.76f);
+                        bolt.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -15f);
+                        bolt.raycastTarget = false;
+                        Tween.Run(bolt, 0.34f, k =>
+                        {
+                            if (!bolt) return;
+                            bolt.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.66f, 1.32f, Tween.OutCubic(k));
+                            bolt.color = bolt.color.A(0.76f * (1f - k * k));
+                        }, () => { if (bolt) Object.Destroy(bolt.gameObject); });
+
+                        Tween.Run(root, 0.40f, _ => { }, () =>
+                        {
+                            if (finished || !root) return;
+                            Tween.Run(stageWorld, 0.30f, k => { if (stageWorld) stageWorld.localScale = Vector3.one * Mathf.Lerp(1.09f, 1f, Tween.OutCubic(k)); });
                             DropMeteorsToBoard();
                         });
                     });
                 }
                 else
                 {
-                    Tween.Run(stageWorld, 0.28f, k => stageWorld.localScale = Vector3.one * Mathf.Lerp(1.07f, 1f, Tween.OutCubic(k)));
-                    DropMeteorsToBoard();
+                    // Act II-C 稀有青锋破阵（零哑火！照样有青光天柱+星芒斩+震屏）
+                    vSpin = 165f;
+                    Sfx.Play(Snd.Spell, 0.88f, 1.10f);
+                    TenFlash(Pal.Hex("CBEBFF"), 0.34f, 0.24f);
+                    TenShake(6f, 0.20f);
+                    ShowHerald("青锋破阵！群英齐聚！", peakCol, Pal.Hex("E4F5FF"));
+                    SpawnPillarBurst(fxLayer, altarPos + new Vector2(0f, 30f), 280f, uiH + 180f, peakCol, 0.38f, 0.76f);
+                    SpawnArcSlash(fxLayer, altarPos, 920f, 76f, peakCol, -8f, 0.28f);
+                    SpawnStarSparks(fxLayer, altarPos, 8, peakCol, 260f, 0.36f);
+
+                    Tween.Run(root, 0.30f, _ => { }, () =>
+                    {
+                        if (finished || !root) return;
+                        Tween.Run(stageWorld, 0.28f, k => { if (stageWorld) stageWorld.localScale = Vector3.one * Mathf.Lerp(1.09f, 1f, Tween.OutCubic(k)); });
+                        DropMeteorsToBoard();
+                    });
                 }
             });
         }
@@ -1263,14 +2019,30 @@ namespace Liangshan
                 : new Color(0.02f, 0.04f, 0.09f, 0.34f);
 
             Color themeCol = BeamColor(maxRarity);
-            var softSky = Ui.Box(stageWorld, new Vector2(1280f, 880f), new Vector2(0f, 240f), themeCol.A(0.20f), Art.SoftDot, "softSky");
+            var softSky = Ui.Box(stageWorld, new Vector2(1280f, 880f), new Vector2(0f, 240f), themeCol.A(0.24f), Art.SoftDot, "softSky");
             softSky.raycastTarget = false;
-            SpawnGoldLeafEmbers(stageWorld, maxRarity >= 4 ? 30 : 18, Pal.Hex("FFD868"), instantQa);
-            if (!instantQa) Sfx.Play(maxRarity >= 4 ? Snd.Jackpot : Snd.Reward, 0.92f);
+            SpawnGoldLeafEmbers(stageWorld, maxRarity >= 4 ? 32 : 22, Pal.Hex("FFD868"), instantQa);
+            if (!instantQa)
+            {
+                Sfx.Play(maxRarity >= 4 ? Snd.Jackpot : Snd.Reward, 0.94f);
+                SpawnSpeedLinesPulse(stageWorld, themeCol, maxRarity >= 4 ? 0.44f : 0.30f, 0.48f);
+            }
 
             // 1) 顶部皇家冠冕与收获胶囊
             float topSafe = uiH * 0.5f - Ui.SafeTop;
             float crownY = Mathf.Min(topSafe - 118f, 690f);
+            if (!instantQa)
+            {
+                var crownFlare = Ui.Icon(stageWorld, "ui/fx_gacha_burst", 760f, new Vector2(0f, crownY), "crownFlare");
+                crownFlare.color = Color.Lerp(Color.white, themeCol, 0.36f).A(0.82f);
+                crownFlare.raycastTarget = false;
+                Tween.Run(crownFlare, 0.52f, k =>
+                {
+                    if (!crownFlare) return;
+                    crownFlare.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.45f, 1.38f, Tween.OutCubic(k));
+                    crownFlare.color = crownFlare.color.A(0.82f * (1f - k * k));
+                }, () => { if (crownFlare) Object.Destroy(crownFlare.gameObject); });
+            }
             var crown = Ui.Rect(root, "sumCrown");
             crown.anchoredPosition = new Vector2(0f, crownY);
             crown.sizeDelta = new Vector2(820f, 168f);
@@ -1348,14 +2120,26 @@ namespace Liangshan
                 slotWrap.sizeDelta = cardSz;
 
                 var capturedPull = new Pull { Hero = mp.Hero, New = mp.AnyNew, Shards = mp.GainShards };
-                BuildLacquerHeroCard(slotWrap, mp.Def, mp.AnyNew, mp.GainShards, cardSz, true,
+                var builtCard = BuildLacquerHeroCard(slotWrap, mp.Def, mp.AnyNew, mp.GainShards, cardSz, true,
                     () => ShowSingleRecruitStage(layer, capturedPull, null, false),
                     0.16f + i * 0.05f, instantQa);
+                AttachAmbientCornerStars(builtCard, cardSz, BeamColor(mp.Def.Rarity), mp.Def.Rarity, instantQa);
 
                 if (!instantQa)
                 {
                     slotWrap.localScale = Vector3.zero;
-                    Tween.Run(slotWrap, 0.20f, k => { if (slotWrap) slotWrap.localScale = Vector3.one * Tween.OutBack(k); }, null, 0.06f + i * 0.045f);
+                    int rCard = mp.Def.Rarity;
+                    Vector2 cardPos = new Vector2(x, y);
+                    float popDelay = 0.06f + i * 0.045f;
+                    Tween.Run(slotWrap, 0.20f, k => { if (slotWrap) slotWrap.localScale = Vector3.one * Tween.OutBack(k); }, () =>
+                    {
+                        if (rCard >= 3 && root)
+                        {
+                            Color rc = BeamColor(rCard);
+                            SpawnShockBurst(stageWorld, cardPos, rCard >= 4 ? 260f : 210f, rc, 0.34f, rCard >= 4 ? 0.84f : 0.68f);
+                            SpawnStarSparks(stageWorld, cardPos, rCard >= 4 ? 5 : 3, rc, 108f, 0.38f);
+                        }
+                    }, popDelay);
                 }
             }
 

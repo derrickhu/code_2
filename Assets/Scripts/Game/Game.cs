@@ -1042,6 +1042,40 @@ namespace Liangshan
             CloseModals();
             yield return WaitReal(0.25f);
 
+            // 5b) 非传说史诗十连 Act II 紫电破云高潮定格 + Act IV 翻牌星芒斩光爆定格（证明非传说十连同样满血燃炸！）
+            var demoEpicTen = new List<Pull>
+            {
+                new Pull { Hero = HeroId.WuSong, New = true, Shards = 0 },
+                new Pull { Hero = HeroId.HuaRong, New = false, Shards = 8 },
+                new Pull { Hero = HeroId.LingZhen, New = true, Shards = 0 },
+                new Pull { Hero = HeroId.ShiXiu, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.XieZhen, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.XieBao, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.KongLiang, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.TangLong, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.RuanXiaoqi, New = false, Shards = 4 },
+                new Pull { Hero = HeroId.ShiQian, New = false, Shards = 4 },
+            };
+            MetaUi.ShowTenPullClimaxForQa(_home.Layer, demoEpicTen);
+            yield return WaitReal(0.55f);
+            yield return Snap("v110_07_tenpull_epic_climax");
+            CloseModals();
+            yield return WaitReal(0.20f);
+
+            // 5c) 传说十连 Act II 紫极生金天罡逆袭高潮定格
+            MetaUi.ShowTenPullClimaxForQa(_home.Layer, demoTen);
+            yield return WaitReal(0.55f);
+            yield return Snap("v110_08_tenpull_legend_climax");
+            CloseModals();
+            yield return WaitReal(0.20f);
+
+            // 5d) 非传说史诗十连 Act IV 翻牌光爆进行态（全品阶光爆 + 史诗星芒斩 + 高品紫缝卡背悬念）
+            MetaUi.ShowTenPullMidFlipForQa(_home.Layer, demoEpicTen);
+            yield return WaitReal(0.55f);
+            yield return Snap("v110_09_tenpull_epic_board");
+            CloseModals();
+            yield return WaitReal(0.20f);
+
             // 6) 新手 L1 通关首抽史诗花荣：宋风画卷 + 一键上阵升级
             var sGuide = Meta.NewSave(Profile.Now);
             sGuide.Day = Profile.Today;
