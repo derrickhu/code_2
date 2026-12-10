@@ -1817,8 +1817,89 @@ namespace Liangshan
             yield return WaitReal(0.20f);
         }
 
+        /// <summary>v1.3.1 业界顶级宋风常驻主城底栏视觉与动效连拍验收（5签全态 + 4签新手态 + 滑移御台/手风琴/扫光星屑过渡帧）。</summary>
+        IEnumerator NavBarQaShots()
+        {
+            _autoSkill = -1;
+            Sfx.On = false;
+            Sfx.Music = false;
+
+            var s = Meta.ExpectedSave(12);
+            s.Cleared = 12;
+            s.Selected = 12;
+            s.Day = Profile.Today;
+            s.TutorialDone = 1;
+            s.GuideStage = Meta.GuideLoopDone;
+            s.GuideFlags = ~0;
+            s.Tokens = 5;
+            s.Copper = 15000;
+            s.Iron = 60;
+            s.HeroLv[(int)HeroId.HuaRong] = 8;
+            s.HeroLv[(int)HeroId.WuSong] = 8;
+            s.HeroLv[(int)HeroId.LinChong] = 8;
+            s.HeroLv[(int)HeroId.LingZhen] = 8;
+            s.Lineup = new[] { (int)HeroId.WuSong, (int)HeroId.HuaRong, (int)HeroId.LinChong, (int)HeroId.LingZhen };
+            Profile.Use(s);
+
+            // 1. 主城「出征」中位核心态
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(0.65f);
+            yield return Snap("nav_01_battle_active");
+
+            // 2. 切至「商城」最左位（检验左如意见角衔接与隔棱自适应淡出）
+            _home.SetTab(HomeScreen.TabShop);
+            yield return WaitReal(0.55f);
+            yield return Snap("nav_02_shop_active");
+
+            // 3. 切至「好汉」二号位
+            _home.SetTab(HomeScreen.TabHero);
+            yield return WaitReal(0.55f);
+            yield return Snap("nav_03_hero_active");
+
+            // 4. 切至「寨主」四号位（检验浅色羊皮纸背景上的对比度与御台破檐层次）
+            _home.SetTab(HomeScreen.TabForge);
+            yield return WaitReal(0.55f);
+            yield return Snap("nav_04_forge_active");
+
+            // 5. 切至「山寨」最右位（检验右如意见角与满地图融合）
+            _home.SetTab(HomeScreen.TabFort);
+            yield return WaitReal(0.55f);
+            yield return Snap("nav_05_fort_active");
+
+            // 6. 物理弹簧过渡连拍（商城 -> 出征：0.025s 启滑、0.065s 中段扫光+星屑、0.155s 落地微弹）
+            _home.SetTab(HomeScreen.TabBattle);
+            yield return WaitReal(0.35f);
+            _home.NavBar.SimulateTransitionForQa(HomeScreen.TabShop, HomeScreen.TabBattle, 0.025f);
+            yield return new WaitForEndOfFrame();
+            Shot("nav_07_motion_t1");
+            _home.NavBar.SimulateTransitionForQa(HomeScreen.TabShop, HomeScreen.TabBattle, 0.065f);
+            yield return new WaitForEndOfFrame();
+            Shot("nav_08_motion_t2");
+            _home.NavBar.SimulateTransitionForQa(HomeScreen.TabShop, HomeScreen.TabBattle, 0.155f);
+            yield return new WaitForEndOfFrame();
+            Shot("nav_09_motion_t3");
+
+            // 7. 新手前 2 关 4 页签均衡手风琴态（隐藏山寨）
+            var s4 = Meta.NewSave(Profile.Now);
+            s4.Day = Profile.Today;
+            s4.Cleared = 1;
+            s4.Selected = 2;
+            s4.TutorialDone = 1;
+            s4.GuideStage = Meta.GuideLoopDone;
+            Profile.Use(s4);
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(0.55f);
+            yield return Snap("nav_06_newbie_4tabs");
+        }
+
         IEnumerator SelfCheck()
         {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-navqa") >= 0)
+            {
+                yield return NavBarQaShots();
+                Application.Quit(0);
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sprintcqa") >= 0)
             {
                 yield return SprintCQaShots();

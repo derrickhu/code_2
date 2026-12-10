@@ -13,7 +13,9 @@ namespace Liangshan
         public const int TabShop = 0, TabHero = 1, TabBattle = 2, TabForge = 3, TabFort = 4;
 
         RectTransform _root, _page;
+        HomeNavBar _navBar;
         public RectTransform Layer { get; private set; }
+        public HomeNavBar NavBar => _navBar;
         int _tab = TabBattle;
         /// <summary>好汉页职业筛选：-1 全部。</summary>
         int _roleFilter = -1;
@@ -35,6 +37,7 @@ namespace Liangshan
             var h = rt.gameObject.AddComponent<HomeScreen>();
             h._root = rt;
             h._tab = tab;
+            h._navBar = HomeNavBar.Create(rt, h);
             h.Layer = Ui.Rect(rt, "layer");
             Stretch(h.Layer);
             h.Rebuild(true);
@@ -155,9 +158,10 @@ namespace Liangshan
                 });
             }
             BuildTopBar();
-            BuildTabs();
+            SyncTabs(anim);
             BuildGm();
-            Layer.SetAsLastSibling();
+            if (_navBar != null) _navBar.Rect.SetSiblingIndex(1);
+            if (Layer != null) Layer.SetSiblingIndex(2);
         }
 
         RectTransform Top(float x, float y, Vector2 size, string name) => Ui.Top(_page, x, y + Ui.SafeTop, size, name);
@@ -272,61 +276,13 @@ namespace Liangshan
         public const float TabH = 156;
         const int AidPerDay = 5;
 
-        void BuildTabs()
+        void SyncTabs(bool anim)
         {
-            var bar = Ui.Rect(_page, "tabs");
-            bar.anchorMin = new Vector2(0, 0);
-            bar.anchorMax = new Vector2(1, 0);
-            bar.sizeDelta = new Vector2(0, TabH);
-            bar.anchoredPosition = new Vector2(0, TabH * 0.5f);
-            var under = Ui.Box(bar, new Vector2(1080, TabH), Vector2.zero, Pal.Hex("243E56"), Art.Rounded, "under");
-            Stretch(under.rectTransform);
-            under.rectTransform.offsetMin = new Vector2(0, -Ui.SafeBottom - 40);
-            // 顶边收到普通图标的头顶。选中的盾还会再高出一截，不把底色铺到它上面。
-            under.rectTransform.offsetMax = new Vector2(0, -15);
-            under.raycastTarget = true;
-            var mask = under.gameObject.AddComponent<Mask>();
-            mask.showMaskGraphic = true;
-            var lip = Ui.Rect(under.transform, "lip");
-            lip.anchorMin = new Vector2(0f, 1f);
-            lip.anchorMax = new Vector2(1f, 1f);
-            lip.pivot = new Vector2(0.5f, 1f);
-            lip.sizeDelta = new Vector2(0f, 28f);
-            lip.anchoredPosition = Vector2.zero;
-            var lipImg = lip.gameObject.AddComponent<Image>();
-            lipImg.sprite = Art.FadeDown;
-            lipImg.color = Pal.Hex("F4F8FC").A(0.38f);
-            lipImg.raycastTarget = false;
-            string[] names = { "商城", "好汉", "出征", "寨主", "山寨" };
-            string[] icons = { "tab_shop", "tab_hero", "tab_battle", "tab_forge", "tab_fort" };
+            if (_navBar == null) return;
             // 降噪原则：当前激活页签不重复挂红点；前 2 关先展示核心 4 页签居中平铺，通第 3 关展开第 5 页签「山寨」
             bool[] dots = { ShopBadge(), HeroBadge(), false, ForgeBadge(), FortBadge() };
             bool showFort = Meta.GuideShowFortTab(S);
-            int tabCount = showFort ? 5 : 4;
-            float tabW = showFort ? 212f : 262f;
-            for (int i = 0; i < tabCount; i++)
-            {
-                float x = (i - (tabCount - 1) * 0.5f) * tabW;
-                bool on = i == _tab;
-                var tab = Ui.Rect(bar, "tab" + i);
-                tab.anchoredPosition = new Vector2(x, 0);
-                tab.sizeDelta = new Vector2(tabW, TabH);
-                GuideAnchor.Bind(tab, "tab_" + i);
-                var face = Ui.Box(tab, new Vector2(tabW - 8f, TabH), Vector2.zero, new Color(0, 0, 0, 0), Art.White, "face");
-                face.raycastTarget = true;
-                if (on)
-                {
-                    Ui.Box(tab, new Vector2(250, 190), new Vector2(0, 34), Pal.Hex("5AD4FF").A(0.28f), Art.SoftDot, "glow");
-                    Ui.Icon(tab, "ui/h_tab_on", 178, new Vector2(0, 28), "badge");
-                }
-                var ic = Ui.Icon(tab, icons[i], on ? 128 : 94, new Vector2(0, on ? 44 : 16));
-                if (on) Tween.Run(ic, 999f, k => ic.rectTransform.anchoredPosition = new Vector2(0, 44 + 4 * Mathf.Sin(k * 999f * 3f)));
-                if (on) Ui.Outlined(tab, names[i], 30, Color.white, new Vector2(0, -48), new Vector2(210, 40), AzureDeep, 2f);
-                else Ui.Outlined(tab, names[i], 26, Pal.Hex("B8CDE0"), new Vector2(0, -50), new Vector2(210, 40), Ink, 1.5f);
-                if (dots[i] && !on) MetaUi.Dot(tab, new Vector2(54, 48));
-                int ti = i;
-                Ui.Tap(face, () => SetTab(ti), tab, false);
-            }
+            _navBar.Sync(_tab, showFort, dots, anim);
         }
 
         // 看视频才有的次数不亮红点，只有手里有招募令或寻宝锤才提醒。

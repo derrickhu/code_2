@@ -34,6 +34,7 @@ namespace Liangshan
         string _curId;
         string _curAnchor;
         bool _curBlocking;
+        public static bool IsBlocking => _inst != null && _inst._showing && _inst._curBlocking;
         int _curSoftFlag;
         Rect _lastRect;
         float _animT, _shakeT, _missingT, _pauseRemain;
@@ -1397,6 +1398,7 @@ namespace Liangshan
             _holeFrame = _holeGlow = _tipBox = _hand = null;
             _handRipple = null;
             _curId = null;
+            _curBlocking = false;
             _showing = false;
         }
 
