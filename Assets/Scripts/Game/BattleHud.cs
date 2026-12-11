@@ -247,7 +247,7 @@ namespace Liangshan
             MetaUi.Fit(_title, 32);
             _wavePill = TopRt(0, 126, new Vector2(292, 54), "wave");
             Ui.Pill(_wavePill, new Vector2(292, 54), Vector2.zero, Ui.PillStyle.Obsidian, "waveBg");
-            _wave = Ui.Outlined(_wavePill, $"波次：1/{B.Stage.Waves}", 31, Pal.Cream, new Vector2(0, 1), new Vector2(268, 48), Pal.Hex("0D1824"), 2f);
+            _wave = Ui.Outlined(_wavePill, $"波次：{Mathf.Max(1, B.Stage.StartWaveNo)}/{B.Stage.Waves}", 31, Pal.Cream, new Vector2(0, 1), new Vector2(268, 48), Pal.Hex("0D1824"), 2f);
             if (B.Stage.BuffRole.HasValue)
             {
                 var buff = TopRt(-282, 126, new Vector2(246, 48), "buff");
@@ -3138,10 +3138,24 @@ namespace Liangshan
             RectTransform snd = null;
             snd = Ui.Btn(panel, Sfx.On ? "音效：开" : "音效：关", new Vector2(460, 112), new Vector2(0, -10), Pal.Blue, () =>
             {
-                Sfx.On = !Sfx.On;
-                Sfx.Music = Sfx.On;
-                Sfx.PlayMusic(Sfx.On ? Bgm.Battle : Bgm.None);
-                Ui.SetBtnText(snd, Sfx.On ? "音效：开" : "音效：关");
+                bool on = !Sfx.On;
+                Sfx.On = on;
+                Sfx.Music = on;
+                if (on)
+                {
+                    if (Sfx.SfxVolume <= 0.01f) Sfx.SfxVolume = 0.70f;
+                    if (Sfx.BgmVolume <= 0.01f) Sfx.BgmVolume = 0.70f;
+                }
+                if (Profile.S != null)
+                {
+                    Profile.S.Sound = on ? 1 : 0;
+                    Profile.S.Music = on ? 1 : 0;
+                    Profile.Save();
+                }
+                Sfx.SavePrefs();
+                bool bossBgm = B != null && B.Stage != null && B.Stage.Mode == StageMode.Main && B.Stage.IsChapterBoss;
+                Sfx.PlayMusic(on ? (bossBgm ? Bgm.Boss : Bgm.Battle) : Bgm.None);
+                Ui.SetBtnText(snd, on ? "音效：开" : "音效：关");
             }, 42);
             bool refund = Game.I.CanRefundStamina();
             Ui.Btn(panel, "重新开始", new Vector2(460, 112), new Vector2(0, -140), Pal.Orange, () => { CloseModal(); Game.I.Restart(); }, 42);

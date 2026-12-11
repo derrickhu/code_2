@@ -114,7 +114,16 @@ namespace Liangshan.Sim
         public float BuffPct;
         public float WallHp = 6000;
         public int StartCoins = 100;
+        /// <summary>v1.4.0 Sprint D3：极速波次跃迁起始波（默认 1；跃迁态为 3，开局直入第 3 波高潮）。</summary>
+        public int StartWaveNo = 1;
         public StageMode Mode = StageMode.Main;
+
+        public LevelDef WithStartWave(int startWave)
+        {
+            var copy = (LevelDef)MemberwiseClone();
+            copy.StartWaveNo = System.Math.Max(1, System.Math.Min(System.Math.Max(1, Waves - 1), startWave));
+            return copy;
+        }
         public string Title => Mode == StageMode.Main ? $"第{No}关 · {Name}" : Name;
         public string BossName => Defs.Enemy(BossKind).Name;
         public bool IsChapterBoss => Index == 5 || Index == 10;
@@ -2006,19 +2015,27 @@ namespace Liangshan.Sim
             };
         }
 
-        /// <summary>v1.2.0 Sprint B2：前 8 位高频主 C 专属 4 星满星觉醒大形态贴图名（无则返回 null）。</summary>
+        /// <summary>v1.4.0 Sprint D1：全 10 位传说好汉 + 6 位人气史诗共 16 位专属 4 星满星觉醒大形态贴图名（无则返回 null）。</summary>
         public static string Star4Art(HeroId h)
         {
             switch (h)
             {
-                case HeroId.HuaRong:   return "hero_huarong_s4";
-                case HeroId.WuSong:    return "hero_wusong_s4";
-                case HeroId.LinChong:  return "hero_linchong_s4";
-                case HeroId.GuanSheng: return "hero_guansheng_s4";
-                case HeroId.LingZhen:  return "hero_lingzhen_s4";
-                case HeroId.GongSun:   return "hero_gongsun_s4";
-                case HeroId.LuZhiShen: return "hero_luzhishen_s4";
-                case HeroId.YanQing:   return "hero_yanqing_s4";
+                case HeroId.HuaRong:    return "hero_huarong_s4";
+                case HeroId.WuSong:     return "hero_wusong_s4";
+                case HeroId.LinChong:   return "hero_linchong_s4";
+                case HeroId.GuanSheng:  return "hero_guansheng_s4";
+                case HeroId.LingZhen:   return "hero_lingzhen_s4";
+                case HeroId.GongSun:    return "hero_gongsun_s4";
+                case HeroId.LuZhiShen:  return "hero_luzhishen_s4";
+                case HeroId.YanQing:    return "hero_yanqing_s4";
+                case HeroId.LuJunyi:    return "hero_lujunyi_s4";
+                case HeroId.QinMing:    return "hero_qinming_s4";
+                case HeroId.FanRui:     return "hero_fanrui_s4";
+                case HeroId.HuSanniang: return "hero_husanniang_s4";
+                case HeroId.AnDaoquan:  return "hero_andaoquan_s4";
+                case HeroId.DaiZong:    return "hero_daizong_s4";
+                case HeroId.LiKui:      return "hero_likui_s4";
+                case HeroId.WuYong:     return "hero_wuyong_s4";
                 default: return null;
             }
         }
@@ -2029,16 +2046,113 @@ namespace Liangshan.Sim
         {
             switch (h)
             {
-                case HeroId.HuaRong:   return "金翎神臂 · 满星觉醒";
-                case HeroId.WuSong:    return "醉拳伏虎 · 满星觉醒";
-                case HeroId.LinChong:  return "风雪枪神 · 满星觉醒";
-                case HeroId.GuanSheng: return "青龙武圣 · 满星觉醒";
-                case HeroId.LingZhen:  return "轰天雷尊 · 满星觉醒";
-                case HeroId.GongSun:   return "紫微雷尊 · 满星觉醒";
-                case HeroId.LuZhiShen: return "金刚禅师 · 满星觉醒";
-                case HeroId.YanQing:   return "天巧金弩 · 满星觉醒";
+                case HeroId.HuaRong:    return "金翎神臂 · 满星觉醒";
+                case HeroId.WuSong:     return "醉拳伏虎 · 满星觉醒";
+                case HeroId.LinChong:   return "风雪枪神 · 满星觉醒";
+                case HeroId.GuanSheng:  return "青龙武圣 · 满星觉醒";
+                case HeroId.LingZhen:   return "轰天雷尊 · 满星觉醒";
+                case HeroId.GongSun:    return "紫微雷尊 · 满星觉醒";
+                case HeroId.LuZhiShen:  return "金刚禅师 · 满星觉醒";
+                case HeroId.YanQing:    return "天巧金弩 · 满星觉醒";
+                case HeroId.LuJunyi:    return "金甲麒麟 · 满星觉醒";
+                case HeroId.QinMing:    return "熔火炎尊 · 满星觉醒";
+                case HeroId.FanRui:     return "玄风魔尊 · 满星觉醒";
+                case HeroId.HuSanniang: return "绯凰武神 · 满星觉醒";
+                case HeroId.AnDaoquan:  return "青囊济世 · 满星觉醒";
+                case HeroId.DaiZong:    return "甲马神行 · 满星觉醒";
+                case HeroId.LiKui:      return "狂风战煞 · 满星觉醒";
+                case HeroId.WuYong:     return "天机八卦 · 满星觉醒";
                 default: return "天罡满星觉醒";
             }
+        }
+
+        /// <summary>v1.4.0 Sprint D2：水浒三系元素反应联招（火借风势 / 雷火轰鸣 / 水雷感电）。</summary>
+        public enum ElementReactKind { None = 0, FireWind = 1, FireThunder = 2, WaterThunder = 3 }
+
+        public sealed class ElementReactDef
+        {
+            public ElementReactKind Kind;
+            public string Name, Tag, Formula, Desc, ColorHex;
+        }
+
+        public static readonly ElementReactDef[] ElementReactions =
+        {
+            new ElementReactDef
+            {
+                Kind = ElementReactKind.FireWind,
+                Name = "火借风势",
+                Tag = "火 + 风",
+                Formula = "火系灼烧 × 风系命中",
+                Desc = "卷起烈焰旋风 +22% 范围伤并扩散灼烧至周边官军",
+                ColorHex = "FF7A28",
+            },
+            new ElementReactDef
+            {
+                Kind = ElementReactKind.FireThunder,
+                Name = "雷火轰鸣",
+                Tag = "火 + 雷",
+                Formula = "火系灼烧 × 雷系轰击",
+                Desc = "引爆天雷超载 +27% 范围爆裂并震晕小怪 0.2 秒",
+                ColorHex = "C864FF",
+            },
+            new ElementReactDef
+            {
+                Kind = ElementReactKind.WaterThunder,
+                Name = "水雷感电",
+                Tag = "水寒 + 雷",
+                Formula = "水寒减速 × 雷系电弧",
+                Desc = "激发 2 链跃动电弧 +20% 雷伤并附加 3 秒 10% 易伤",
+                ColorHex = "2EB8FF",
+            },
+        };
+
+        public static bool HeroHasFire(HeroId h)
+        {
+            var d = Hero(h);
+            return d.Kind != Sim.Role.Support && d.Element == "火系";
+        }
+
+        public static bool HeroHasWind(HeroId h)
+        {
+            var d = Hero(h);
+            return d.Kind != Sim.Role.Support && (d.Element == "风系" || d.Shot == ShotKind.Wind);
+        }
+
+        public static bool HeroHasThunder(HeroId h)
+        {
+            var d = Hero(h);
+            return d.Kind != Sim.Role.Support && (d.Element == "雷系" || d.Shot == ShotKind.Lightning);
+        }
+
+        public static bool HeroHasWaterFrost(HeroId h)
+        {
+            var d = Hero(h);
+            return d.Kind != Sim.Role.Support && (d.Element == "水系" || d.Shot == ShotKind.Frost || d.Slow > 0f || h == HeroId.RuanXiaoqi);
+        }
+
+        public static List<ElementReactDef> ActiveElementReactions(HeroId[] lineup)
+        {
+            var list = new List<ElementReactDef>();
+            if (lineup == null || lineup.Length == 0) return list;
+            bool fire = false, wind = false, thunder = false, water = false;
+            for (int i = 0; i < lineup.Length; i++)
+            {
+                var h = lineup[i];
+                if (HeroHasFire(h)) fire = true;
+                if (HeroHasWind(h)) wind = true;
+                if (HeroHasThunder(h)) thunder = true;
+                if (HeroHasWaterFrost(h)) water = true;
+            }
+            if (fire && wind) list.Add(ElementReactions[0]);
+            if (fire && thunder) list.Add(ElementReactions[1]);
+            if (water && thunder) list.Add(ElementReactions[2]);
+            return list;
+        }
+
+        public static ElementReactDef ElementReactionOf(ElementReactKind kind)
+        {
+            int idx = (int)kind - 1;
+            return idx >= 0 && idx < ElementReactions.Length ? ElementReactions[idx] : null;
         }
 
         /// <summary>v1.2.0 Sprint B1：双寨联防异步合作本（6 波高密精英 + 借兄台两位 2★ 王牌直守右翼）。</summary>

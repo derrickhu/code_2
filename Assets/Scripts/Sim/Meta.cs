@@ -340,8 +340,14 @@ namespace Liangshan.Sim
             if (s.Lineup == null || s.Lineup.Length != 4) s.Lineup = StarterLineup();
             if (s.Presets == null || s.Presets.Length != PresetCount * 4)
             {
+                var old = s.Presets;
+                int oldSlots = old != null && old.Length % 4 == 0 ? old.Length / 4 : 0;
                 s.Presets = new int[PresetCount * 4];
-                for (int i = 0; i < PresetCount; i++) Array.Copy(s.Lineup, 0, s.Presets, i * 4, 4);
+                for (int i = 0; i < PresetCount; i++)
+                {
+                    if (i < oldSlots) Array.Copy(old, i * 4, s.Presets, i * 4, 4);
+                    else Array.Copy(s.Lineup, 0, s.Presets, i * 4, 4);
+                }
             }
             s.Preset = Math.Max(0, Math.Min(PresetCount - 1, s.Preset));
             if (s.PresetNames == null || s.PresetNames.Length != PresetCount)
@@ -533,7 +539,12 @@ namespace Liangshan.Sim
             return r;
         }
 
-        public const int PresetCount = 3;
+        public const int PresetCount = 6;
+
+        /// <summary>v1.4.0 Sprint D3：极速波次跃迁资格（已通主线第5关+可直跳第3波；双寨联防通关1次后解锁直跳第3波）。</summary>
+        public const int WaveLeapTarget = 3;
+        public static bool CanWaveLeapMain(SaveData s, int stageNo) => s != null && stageNo >= 5 && s.Cleared >= stageNo;
+        public static bool CanWaveLeapCoop(SaveData s) => s != null && s.CoopClears >= 1;
 
         /// <summary>把好汉放到第 slot 位；他已在阵上就和原位互换。同步写回当前方案。</summary>
         public static void SetLineup(SaveData s, int slot, HeroId h)

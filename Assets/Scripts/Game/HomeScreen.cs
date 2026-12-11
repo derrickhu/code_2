@@ -644,10 +644,12 @@ namespace Liangshan
 
             float roleSyn = Defs.RoleSynergyBonus(lu);
             var bonds = Defs.ActiveBonds(lu);
+            var elemReacts = Defs.ActiveElementReactions(lu);
             float totalSyn = roleSyn;
             foreach (var bnd in bonds) totalSyn += Mathf.Max(bnd.Dmg, Mathf.Max(bnd.Elite, Mathf.Max(bnd.Crit, bnd.FlyCav)));
             int synPct = Mathf.RoundToInt(totalSyn * 100f);
             string bondNum = synPct > 0 ? $"+{synPct}%" : "";
+            string bondTitle = elemReacts.Count > 0 ? $"羁绊·联招{elemReacts.Count}" : "羁绊";
 
             // 灰底胶囊按字宽撑开：羁绊用标题字，数值用伤害数字那套艺术字并着绿色，单行收在框内
             const float bpH = 48f;
@@ -655,9 +657,9 @@ namespace Liangshan
             var bondBody = Ui.Rect(bondHolder, "body");
             bondBody.sizeDelta = new Vector2(180, bpH);
 
-            var nameLbl = Ui.Label(bondBody, "羁绊", 26, Pal.Hex("F4F6F8"), Vector2.zero, new Vector2(80, 40),
+            var nameLbl = Ui.Label(bondBody, bondTitle, elemReacts.Count > 0 ? 22 : 26, elemReacts.Count > 0 ? Pal.Hex("FFE694") : Pal.Hex("F4F6F8"), Vector2.zero, new Vector2(130, 40),
                 TextAnchor.MiddleCenter, Fonts.Heavy, "name");
-            nameLbl.fontSize = 26;
+            nameLbl.fontSize = elemReacts.Count > 0 ? 22 : 26;
             nameLbl.horizontalOverflow = HorizontalWrapMode.Overflow;
             nameLbl.verticalOverflow = VerticalWrapMode.Overflow;
             var nameCs = nameLbl.gameObject.AddComponent<CrispStroke>();
@@ -726,12 +728,32 @@ namespace Liangshan
             pwLbl.rectTransform.sizeDelta = new Vector2(pwW + 12f, 48f);
             pwLbl.rectTransform.anchoredPosition = new Vector2(-totalPwW * 0.5f + swSz + swGap + (pwW + 12f) * 0.5f, 1f);
 
-            // 4) 底部核心行动区：全场唯一鎏金焦点「开始挑战」主按钮 + 左右切关三角箭头
-            var start = Ui.SubBtn(_page, "开始挑战", "ic_wine", Meta.BattleStamina.ToString(), new Vector2(468f, 142f), Vector2.zero,
-                Pal.Gold, () => Game.I.StartLevel(S.Selected), 50, 26, true);
+            // 4) 底部核心行动区：全场唯一鎏金焦点「开始挑战」主按钮 + 左右切关三角箭头 + 左侧已通高关「极速跃迁3波」开关
+            bool canLeapMain = Meta.CanWaveLeapMain(S, S.Selected);
+            bool leapMainOn = canLeapMain && PlayerPrefs.GetInt("wave_leap_main", 0) != 0;
+            var start = Ui.SubBtn(_page, leapMainOn ? "极速开战" : "开始挑战", "ic_wine", Meta.BattleStamina.ToString(), new Vector2(468f, 142f), Vector2.zero,
+                Pal.Gold, () => Game.I.StartLevel(S.Selected, false, false, leapMainOn), 50, 26, true);
             start.anchorMin = start.anchorMax = new Vector2(0.5f, 0f);
             start.anchoredPosition = new Vector2(0f, startY);
             GuideAnchor.Bind(start, "home_start_btn");
+
+            if (canLeapMain)
+            {
+                var lp = Bottom(-428f, startY, new Vector2(158f, 76f), "waveLeapBtn");
+                var lpFace = Ui.Pill(lp, new Vector2(158f, 72f), Vector2.zero, leapMainOn ? Ui.PillStyle.Jade : Ui.PillStyle.Obsidian, "face");
+                Ui.Outlined(lpFace.transform, "极速跃迁", 22, leapMainOn ? Color.white : Pal.Hex("D6E2F0"),
+                    new Vector2(0, 14f), new Vector2(140f, 30f), Pal.Ink, 1.5f);
+                Ui.Outlined(lpFace.transform, leapMainOn ? "直冲3波·开" : "直冲3波·关", 17, leapMainOn ? Pal.Hex("FFF6A8") : Pal.Hex("98AEC4"),
+                    new Vector2(0, -14f), new Vector2(140f, 26f), Pal.Ink, 1.3f);
+                Ui.Tap(lpFace, () =>
+                {
+                    PlayerPrefs.SetInt("wave_leap_main", leapMainOn ? 0 : 1);
+                    PlayerPrefs.Save();
+                    Sfx.Play(Snd.Tap, 0.72f);
+                    Ui.Toast(leapMainOn ? "已关闭极速跃迁：本关从第 1 波正常开打" : "已开启极速跃迁：直冲第 3 波，开局银两 +180 极速爽刷！", 200f);
+                    Rebuild(false);
+                }, lp);
+            }
 
             if (S.Selected > 1) StageArrow(startY, -292f, -1);
             if (S.Selected <= S.Cleared && S.Selected < Defs.LevelCount) StageArrow(startY, 292f, 1);
@@ -1156,17 +1178,17 @@ namespace Liangshan
             _popSlot = -1;
 
             float pgY = luY + 200;
-            const float gap = 18f;
+            const float gap = 12f;
             var widths = new float[Meta.PresetCount];
             float row = 0f;
             for (int i = 0; i < Meta.PresetCount; i++)
             {
                 if (i == S.Preset)
                 {
-                    float textW = Mathf.Max(108f, Meta.PresetName(S, i).Length * 34f);
-                    widths[i] = 36f + textW + 62f;
+                    float textW = Mathf.Clamp(Meta.PresetName(S, i).Length * 32f, 112f, 168f);
+                    widths[i] = 74f + textW + 58f;
                 }
-                else widths[i] = 72f;
+                else widths[i] = 60f;
                 row += widths[i];
             }
             row += gap * (Meta.PresetCount - 1);
@@ -1181,27 +1203,28 @@ namespace Liangshan
                 var dot = Top(cx, pgY, new Vector2(w, 80), "preset" + i);
                 if (!on)
                 {
-                    var face = Ui.Box(dot, Vector2.one * 64, Vector2.zero, Pal.Hex("3E4E5E"), Art.Circle, "face");
-                    Ui.Box(dot, Vector2.one * 54, Vector2.zero, Pal.Hex("536577"), Art.Circle, "inner");
-                    Ui.Outlined(dot, (i + 1).ToString(), 28, Color.white, new Vector2(0, 1), new Vector2(64, 56), Ink, 1.3f);
+                    var face = Ui.Box(dot, Vector2.one * 56, Vector2.zero, Pal.Hex("3E4E5E"), Art.Circle, "face");
+                    Ui.Box(dot, Vector2.one * 48, Vector2.zero, Pal.Hex("536577"), Art.Circle, "inner");
+                    Ui.Outlined(dot, (i + 1).ToString(), 25, Color.white, new Vector2(0, 1), new Vector2(56, 52), Ink, 1.3f);
                     Ui.Tap(face, () => SwitchPreset(pi), dot);
                     continue;
                 }
-                float badgeX = -w * 0.5f + 36f;
-                float pillW = w - 28f;
+                float badgeX = -w * 0.5f + 34f;
+                float pillW = w - 24f;
                 float pillX = badgeX + pillW * 0.5f - 8f;
-                var shadow = Ui.Box(dot, new Vector2(pillW, 64), new Vector2(pillX, -3f), Pal.Hex("3A2414"), Art.Pill, "shade");
+                var shadow = Ui.Box(dot, new Vector2(pillW, 60), new Vector2(pillX, -3f), Pal.Hex("3A2414"), Art.Pill, "shade");
                 shadow.raycastTarget = false;
-                Ui.Box(dot, new Vector2(pillW, 64), new Vector2(pillX, 0), Pal.Hex("6B4528"), Art.Pill, "pill");
-                Ui.Box(dot, Vector2.one * 76, new Vector2(badgeX, 0), Pal.Hex("C98412"), Art.Circle, "rim");
-                var badge = Ui.Box(dot, Vector2.one * 64, new Vector2(badgeX, 0), Pal.Hex("F6C53A"), Art.Circle, "badge");
-                Ui.Outlined(badge.transform, (i + 1).ToString(), 34, Pal.Hex("543006"), new Vector2(0, 1), new Vector2(64, 56), Pal.Hex("FFF1C2"), 1.1f);
-                float penX = w * 0.5f - 30f;
+                Ui.Box(dot, new Vector2(pillW, 60), new Vector2(pillX, 0), Pal.Hex("6B4528"), Art.Pill, "pill");
+                Ui.Box(dot, Vector2.one * 70, new Vector2(badgeX, 0), Pal.Hex("C98412"), Art.Circle, "rim");
+                var badge = Ui.Box(dot, Vector2.one * 58, new Vector2(badgeX, 0), Pal.Hex("F6C53A"), Art.Circle, "badge");
+                Ui.Outlined(badge.transform, (i + 1).ToString(), 31, Pal.Hex("543006"), new Vector2(0, 1), new Vector2(58, 52), Pal.Hex("FFF1C2"), 1.1f);
+                float penX = w * 0.5f - 28f;
                 float nameLeft = badgeX + 36f;
-                float nameW = Mathf.Max(72f, penX - 22f - nameLeft);
-                var name = Ui.Label(dot, Meta.PresetName(S, i), 30, Pal.Hex("F6E6C4"), new Vector2(nameLeft + nameW * 0.5f, 1f), new Vector2(nameW, 56), TextAnchor.MiddleCenter, Fonts.Heavy, "name");
+                float nameW = Mathf.Max(104f, penX - 18f - nameLeft);
+                var name = Ui.Label(dot, Meta.PresetName(S, i), 25, Pal.Hex("F6E6C4"), new Vector2(nameLeft + nameW * 0.5f, 1f), new Vector2(nameW, 54), TextAnchor.MiddleCenter, Fonts.Heavy, "name");
+                name.horizontalOverflow = HorizontalWrapMode.Overflow;
                 name.raycastTarget = false;
-                var pen = Ui.Box(dot, new Vector2(44, 48), new Vector2(penX, 2f), Pal.Hex("F4E4C2"), Art.Quill, "pen");
+                var pen = Ui.Box(dot, new Vector2(40, 44), new Vector2(penX, 2f), Pal.Hex("F4E4C2"), Art.Quill, "pen");
                 Ui.Tap(pen, () => RenamePreset(pi), pen.rectTransform);
             }
 
@@ -1700,11 +1723,11 @@ namespace Liangshan
             Ui.Outlined(infoRim.transform, "!", 24, Color.white, new Vector2(0, 1), new Vector2(38, 38), Pal.Hex("0E1B28"), 1.4f);
             Ui.Tap(infoBtn, () => MetaUi.LordStats(Layer), infoRim.transform);
 
-            // 装备+图腾 3 套配装方案胶囊栏（手绘 h_capsule 金属底 + 「配装方案」明文 + 1/2/3 + ? 提示，底边与强化齐平）
-            var eqPre = Top(stageX, stageY + 322f, new Vector2(396, 60), "eqPresetBar");
-            Ui.Skin(eqPre, "h_capsule", new Vector2(396, 56), Vector2.zero, -1f, null, "bg");
-            Ui.Outlined(eqPre, "配装方案", 21, Pal.Hex("E8F2FC"), new Vector2(-126, 1), new Vector2(126, 38), Pal.Hex("0D1926"), 1.4f);
-            Ui.Box(eqPre, new Vector2(2, 26), new Vector2(-58, 0), Pal.Hex("8BB4D8").A(0.45f), Art.White);
+            // 装备+图腾 6 套全能配装方案胶囊栏（v1.4.0 Sprint D3：1~6 一键切换，底边与强化齐平）
+            var eqPre = Top(stageX, stageY + 322f, new Vector2(464, 60), "eqPresetBar");
+            Ui.Skin(eqPre, "h_capsule", new Vector2(464, 56), Vector2.zero, -1f, null, "bg");
+            Ui.Outlined(eqPre, "方案", 20, Pal.Hex("E8F2FC"), new Vector2(-194, 1), new Vector2(66, 36), Pal.Hex("0D1926"), 1.4f);
+            Ui.Box(eqPre, new Vector2(2, 26), new Vector2(-158, 0), Pal.Hex("8BB4D8").A(0.45f), Art.White);
 
             int equippedTotemCnt = 0, openTotemCnt = 0, activeAffixCnt = 0;
             for (int si = 0; si < Meta.Equips.Length; si++)
@@ -1719,16 +1742,16 @@ namespace Liangshan
                     if (S.TotemEquipped[si * Meta.TotemSocketsPerSlot + k] > 0) equippedTotemCnt++;
                 }
             }
-            Action showPresetHint = () => Ui.Hint(eqPre, $"配装方案（当前：方案 {S.EquipPreset + 1}）",
-                $"可独立保存 3 套装备、兽魂图腾与天罡披风词条搭配，点击数字一键切换应对不同首领与关卡。\n当前方案已镶图腾 {equippedTotemCnt}/{openTotemCnt}，生效神兵词条 {activeAffixCnt} 条。");
+            Action showPresetHint = () => Ui.Hint(eqPre, $"全能配装方案（当前：方案 {S.EquipPreset + 1}/6）",
+                $"可独立保存 6 套装备、兽魂图腾与天罡披风词条搭配，点击数字一键切换应对主线、首领、双寨联防与元素联招阵容。\n当前方案已镶图腾 {equippedTotemCnt}/{openTotemCnt}，生效神兵词条 {activeAffixCnt} 条。");
 
             for (int pi = 0; pi < Meta.EquipPresetCount; pi++)
             {
                 bool on = pi == S.EquipPreset;
-                float px = -14f + pi * 58f;
-                var rim = Ui.Box(eqPre, Vector2.one * (on ? 44f : 38f), new Vector2(px, 0), on ? Pal.Hex("C98412") : Pal.Hex("243648"), Art.Circle, "ep" + pi);
-                var face = Ui.Box(rim.transform, Vector2.one * (on ? 38f : 32f), Vector2.zero, on ? Pal.Hex("F6C53A") : Pal.Hex("3E556C"), Art.Circle);
-                Ui.Outlined(face.transform, (pi + 1).ToString(), on ? 23 : 20, on ? Pal.Hex("542F06") : Color.white, new Vector2(0, 1), new Vector2(40, 36),
+                float px = -124f + pi * 49f;
+                var rim = Ui.Box(eqPre, Vector2.one * (on ? 42f : 36f), new Vector2(px, 0), on ? Pal.Hex("C98412") : Pal.Hex("243648"), Art.Circle, "ep" + pi);
+                var face = Ui.Box(rim.transform, Vector2.one * (on ? 36f : 30f), Vector2.zero, on ? Pal.Hex("F6C53A") : Pal.Hex("3E556C"), Art.Circle);
+                Ui.Outlined(face.transform, (pi + 1).ToString(), on ? 22 : 19, on ? Pal.Hex("542F06") : Color.white, new Vector2(0, 1), new Vector2(38, 34),
                     on ? Pal.Hex("FFF2C4") : Pal.Ink, 1.2f);
                 int capPi = pi;
                 Ui.Tap(face, () =>
@@ -1741,7 +1764,7 @@ namespace Liangshan
                     Rebuild(false);
                 }, rim.transform);
             }
-            var preHelpRim = Ui.Box(eqPre, new Vector2(36, 36), new Vector2(162, 0), Pal.Hex("0E1B28"), Art.Circle, "preHelpRim");
+            var preHelpRim = Ui.Box(eqPre, new Vector2(36, 36), new Vector2(196, 0), Pal.Hex("0E1B28"), Art.Circle, "preHelpRim");
             Ui.Box(preHelpRim.transform, new Vector2(32, 32), Vector2.zero, Pal.Hex("7298BA"), Art.Circle);
             var preHelpBtn = Ui.Box(preHelpRim.transform, new Vector2(28, 28), Vector2.zero, Pal.Hex("233E58"), Art.Circle, "preHelp");
             Ui.Outlined(preHelpRim.transform, "?", 21, Color.white, new Vector2(0, 1), new Vector2(32, 32), Pal.Hex("0E1B28"), 1.2f);

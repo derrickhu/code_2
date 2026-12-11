@@ -340,11 +340,15 @@ namespace Liangshan
             go();
         }
 
-        public void StartLevel(int no, bool bonus2Star = false, bool gearTrial = false)
+        public void StartLevel(int no, bool bonus2Star = false, bool gearTrial = false, bool waveLeap = false)
         {
             _bonus2Star = bonus2Star;
             _gearTrial = gearTrial;
-            if (!Play(Defs.Level(Mathf.Min(no, Profile.S.Cleared + 1)))) { _bonus2Star = false; _gearTrial = false; }
+            int targetNo = Mathf.Min(no, Profile.S.Cleared + 1);
+            var st = Defs.Level(targetNo);
+            if (waveLeap && Meta.CanWaveLeapMain(Profile.S, targetNo))
+                st = st.WithStartWave(Meta.WaveLeapTarget);
+            if (!Play(st)) { _bonus2Star = false; _gearTrial = false; }
         }
 
         bool _bonus2Star;
@@ -358,10 +362,13 @@ namespace Liangshan
 
         public void StartEscort() => Play(Defs.EscortStage(Profile.S.Cleared));
 
-        public void StartCoop(CoopAllySnapshot ally)
+        public void StartCoop(CoopAllySnapshot ally, bool waveLeap = false)
         {
             _coopAlly = ally;
-            if (!Play(Defs.CoopStage(Profile.S.Cleared, ally?.Name ?? "梁山兄台"))) _coopAlly = null;
+            var st = Defs.CoopStage(Profile.S.Cleared, ally?.Name ?? "梁山兄台");
+            if (waveLeap && Meta.CanWaveLeapCoop(Profile.S))
+                st = st.WithStartWave(Meta.WaveLeapTarget);
+            if (!Play(st)) _coopAlly = null;
         }
 
         /// <summary>出征检查体力和次数：主线耗体力，校场演武、生辰纲与双寨联防免体力。</summary>
@@ -423,7 +430,8 @@ namespace Liangshan
             if (!_spentStaminaThisRun || _settled || _battle == null || _battle.B == null) return false;
             var b = _battle.B;
             if (b.Stage.Mode != StageMode.Main) return false;
-            return b.Wave <= 2 && b.Wall >= b.WallMax - 0.5f && Profile.S.FreeRetreats < 10;
+            int safeWave = b.WaveLeaped ? b.Stage.StartWaveNo : 2;
+            return b.Wave <= safeWave && b.Wall >= b.WallMax - 0.5f && Profile.S.FreeRetreats < 10;
         }
 
         public void QuitFromPause()
@@ -484,6 +492,11 @@ namespace Liangshan
                 && st.Mode == StageMode.Main && st.No == 1;
             _seed = _autoSkill >= 0 ? 20261031 + _autoSkill : Environment.TickCount;
             _battle.Begin(_seed, st, lo, tutorial);
+            if (_battle.B.WaveLeaped)
+            {
+                _battle.Hud?.QueueCoin(180);
+                _battle.Hud?.Banner("极速波次跃迁 · 直冲第 3 波！", "开局银两 +180 · 起步主力已就位 · 极速畅刷！", Pal.Hex("1D9E6E"), "ic_flag", true);
+            }
             if (_guideLv2Debut)
             {
                 _guideLv2Debut = false;
@@ -1892,8 +1905,134 @@ namespace Liangshan
             yield return Snap("nav_06_newbie_4tabs");
         }
 
+        /// <summary>v1.4.0 Sprint D 专项双分辨率实机验收：16 位 4★ 满星预览、三系元素反应联招、极速波次跃迁、6 套方案与双轨音量滑条。</summary>
+        IEnumerator SprintDQaShots()
+        {
+            var s = Meta.NewSave(Profile.Now);
+            s.Day = Profile.Today;
+            s.Cleared = 16;
+            s.Selected = 12;
+            s.CoopClears = 2;
+            s.Copper = 180000;
+            s.Ingots = 3600;
+            s.ForgeStones = 240;
+            s.RefineStones = 180;
+            s.TutorialDone = 1;
+            s.GuideStage = Meta.GuideLoopDone;
+            s.GuideFlags = ~0;
+            for (int i = 0; i < Defs.HeroCount; i++) { s.HeroLv[i] = 15; s.Shards[i] = 40; }
+            s.Lineup = new[] { (int)HeroId.QinMing, (int)HeroId.FanRui, (int)HeroId.GongSun, (int)HeroId.ShanTinggui };
+            Meta.Normalize(s);
+            Meta.SetPresetName(s, 0, "元素联招");
+            Meta.SetPresetName(s, 1, "速推主线");
+            Meta.SetPresetName(s, 2, "双寨联防");
+            Meta.SetPresetName(s, 3, "首领爆破");
+            Meta.SetPresetName(s, 4, "全传说阵");
+            Meta.SetPresetName(s, 5, "休闲摸鱼");
+            PlayerPrefs.SetInt("wave_leap_main", 1);
+            PlayerPrefs.SetInt("wave_leap_coop", 1);
+            Sfx.BgmVolume = 0.70f;
+            Sfx.SfxVolume = 1.0f;
+            Sfx.Music = true;
+            Sfx.On = true;
+            Sfx.SavePrefs();
+            Profile.Use(s);
+
+            // 1. 主城出征页：羁绊·联招3 + 左侧极速跃迁3波开关 + 宋风底栏
+            ShowHome(HomeScreen.TabBattle);
+            yield return WaitReal(0.55f);
+            yield return Snap("sd_01_home_leap_synergy");
+
+            // 2. 聚义羁绊与水浒三系元素联招总览弹窗（全部 3 项联招高亮生效）
+            MetaUi.BondTip(_home.Layer, Meta.Lineup(s));
+            yield return WaitReal(0.35f);
+            yield return Snap("sd_02_bond_reactions");
+
+            // 3. 好汉详情页 4★ 满星觉醒预览（卢俊义·金甲麒麟 & 扈三娘·绯凰武神）
+            MetaUi.HeroDetail(_home.Layer, HeroId.LuJunyi, true);
+            yield return WaitReal(0.45f);
+            yield return Snap("sd_03_hero_s4_lujunyi");
+
+            MetaUi.HeroDetail(_home.Layer, HeroId.HuSanniang, true);
+            yield return WaitReal(0.45f);
+            yield return Snap("sd_04_hero_s4_husanniang");
+
+            // 4. 好汉名册页：6 套全能阵容方案栏（1~6）
+            ShowHome(HomeScreen.TabHero);
+            yield return WaitReal(0.50f);
+            yield return Snap("sd_05_squad_6presets");
+
+            // 5. 寨主装备页：6 套全能配装方案胶囊栏（1~6）+ 披风天罡战氅 6 方案弹窗实拍（验证 P0-1 零溢出）
+            ShowHome(HomeScreen.TabForge);
+            yield return WaitReal(0.50f);
+            yield return Snap("sd_06_forge_6presets");
+
+            MetaUi.Cloak(_home.Layer);
+            yield return WaitReal(0.40f);
+            yield return Snap("sd_10_cloak_6presets");
+
+            // 6. 设置页：双轨 BGM / SFX 独立四档音量微调 + 2x2 开关
+            MetaUi.Settings(_home.Layer);
+            yield return WaitReal(0.40f);
+            yield return Snap("sd_07_settings_mixer");
+
+            // 7. 双寨联防大厅：极速跃迁3波开关已解锁
+            ShowHome(HomeScreen.TabFort);
+            yield return WaitReal(0.30f);
+            MetaUi.CoopHub(_home.Layer);
+            yield return WaitReal(0.45f);
+            yield return Snap("sd_08_coop_waveleap");
+
+            // 8. 实战：极速波次跃迁（直冲第 3 波且首帧零锦囊拦截）+ 6 位新 4★ 传说满星阵 + 三系元素反应实景
+            var leapSt = Defs.Level(12).WithStartWave(Meta.WaveLeapTarget);
+            Play(leapSt);
+            yield return WaitReal(0.35f);
+            if (_battle != null && _battle.B != null)
+            {
+                var b = _battle.B;
+                HeroId[] showcase = { HeroId.LuJunyi, HeroId.QinMing, HeroId.FanRui, HeroId.GongSun, HeroId.HuSanniang, HeroId.WuYong };
+                for (int i = 0; i < showcase.Length && i < b.Slots.Count; i++)
+                    b.Slots[i].Unit = new Unit { Id = 9000 + i, Hero = showcase[i], Star = 4, Cd = 0.08f };
+                b.Events.Add(new BattleEvent { Type = Ev.Move });
+                _battle.Speed = 1.5f;
+                for (int k = 0; k < 18; k++)
+                {
+                    yield return WaitReal(0.10f);
+                    if (b.Enemies.Count >= 6) break;
+                }
+                var ePos = b.Enemies.Count > 0 ? b.Enemies[0].Pos : new V2(0.3f, 0.9f);
+                var ePos2 = b.Enemies.Count > 1 ? b.Enemies[1].Pos : new V2(-1.7f, 0.3f);
+                var ePos3 = b.Enemies.Count > 2 ? b.Enemies[2].Pos : new V2(1.7f, 1.8f);
+                b.Events.Add(new BattleEvent
+                {
+                    Type = Ev.ElementReact, Slot = (int)Defs.ElementReactKind.FireThunder,
+                    Value = 4860, Pos = ePos, From = ePos, Radius = 1.6f, Hero = HeroId.GongSun,
+                });
+                yield return WaitReal(0.22f);
+                b.Events.Add(new BattleEvent
+                {
+                    Type = Ev.ElementReact, Slot = (int)Defs.ElementReactKind.FireWind,
+                    Value = 3240, Pos = ePos2, From = ePos2, Radius = 1.8f, Hero = HeroId.FanRui,
+                });
+                yield return WaitReal(0.22f);
+                b.Events.Add(new BattleEvent
+                {
+                    Type = Ev.ElementReact, Slot = (int)Defs.ElementReactKind.WaterThunder,
+                    Value = 2680, Pos = ePos3, From = ePos, Radius = 2f, Hero = HeroId.GongSun,
+                });
+                yield return WaitReal(0.08f);
+                yield return Snap("sd_09_battle_reactions_leap");
+            }
+        }
+
         IEnumerator SelfCheck()
         {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sprintdqa") >= 0)
+            {
+                yield return SprintDQaShots();
+                Application.Quit(0);
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-navqa") >= 0)
             {
                 yield return NavBarQaShots();

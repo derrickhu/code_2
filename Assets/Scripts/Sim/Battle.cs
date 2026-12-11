@@ -65,6 +65,8 @@ namespace Liangshan.Sim
         public bool Raged;
         /// <summary>灼烧：剩余时长、每秒伤害、下一跳计时、点火的好汉、是否附带60%减疗。破绽：剩余时长、受伤加成。</summary>
         public float BurnT, BurnDps, BurnTick, VulnT, Vuln;
+        /// <summary>v1.4.0 Sprint D2：水浒三系元素附着计时（火印/风印/水潮/雷电）与单目标反应冷却(4.5s防刷屏与防膨胀)。</summary>
+        public float FireT, WindT, WetT, ShockT, ReactCd;
         public HeroId BurnBy;
         public bool AntiHeal;
         public bool Diving => DiveT > 0;
@@ -140,6 +142,8 @@ namespace Liangshan.Sim
         BoonOffer,
         /// <summary>v1.1.0 城墙角楼「滚木天火」主动救场大杀器释放（Value=1免费 / 2看广告天火援军回血）。</summary>
         WallRescue,
+        /// <summary>v1.4.0 Sprint D2：水浒三系元素反应联招触发（Slot=1火借风势/2雷火轰鸣/3水雷感电, Value=反应伤, Pos=中心, From=连锁端）。</summary>
+        ElementReact,
     }
 
     public enum BossSkill { Hammer = 1, Charge, Summon, Ball, Shield, Drum, Leap, Ram, Volley }
@@ -248,6 +252,10 @@ namespace Liangshan.Sim
         public float BoonHasteT, BoonCritBurnT;
         public bool BoonCritBurn => BoonCritBurnT > 0f;
         bool _inBoonSplash;
+        bool _inReaction;
+        public bool WaveLeaped { get; private set; }
+        public int ReactionCount { get; private set; }
+        public readonly int[] ReactionHits = new int[4];
 
         public int WallRescueUsed;
         public float WallRescueCd;
@@ -316,6 +324,20 @@ namespace Liangshan.Sim
                 {
                     var sl = Slots[startSlot + i];
                     sl.Unit = new Unit { Id = _nextId++, Hero = Lo.CoopAllyHeroes[i], Star = 2, IsAlly = true };
+                }
+            }
+            // v1.4.0 Sprint D3：极速波次跃迁（直冲第 3 波，附带充沛银两与起步主力，75~90s 爽快完赛）
+            if (Stage.StartWaveNo > 1 && Stage.StartWaveNo < Stage.Waves)
+            {
+                WaveLeaped = true;
+                Coins += 180;
+                int leapUnits = Stage.Mode == StageMode.Coop ? 1 : 2;
+                int leapStar = Stage.Mode == StageMode.Coop ? 2 : 1;
+                for (int k = 0; k < leapUnits && k < Slots.Count && Lineup != null && Lineup.Length > 0; k++)
+                {
+                    if (Slots[k].Unit != null) continue;
+                    var hPick = Lineup[k % Lineup.Length];
+                    Slots[k].Unit = new Unit { Id = _nextId++, Hero = hPick, Star = leapStar, Cd = 0.6f };
                 }
             }
             foreach (var id in Lo.StartPerks)
@@ -1422,9 +1444,10 @@ namespace Liangshan.Sim
         {
             if (Wave == 0)
             {
-                Wave = 1;
+                int sw = Stage.StartWaveNo > 1 && Stage.StartWaveNo < Stage.Waves ? Stage.StartWaveNo : 1;
+                Wave = sw;
                 WaveStartT = 0f;
-                StartWave(1);
+                StartWave(sw);
             }
             if (Lull)
             {
@@ -1535,7 +1558,8 @@ namespace Liangshan.Sim
             }
             _queue.Sort((x, y) => y.at.CompareTo(x.at));
             Emit(Ev.WaveStart, default, -1, w);
-            if (w == 3 && !ScriptedTutorial && !BoonOffered && (Stage.Mode != StageMode.Main || Stage.No >= 2))
+            int boonWave = WaveLeaped ? Math.Min(Stage.Waves, Stage.StartWaveNo + 1) : 3;
+            if (w == boonWave && !ScriptedTutorial && !BoonOffered && (Stage.Mode != StageMode.Main || Stage.No >= 2))
             {
                 BoonOffered = true;
                 BoonPending = true;
@@ -3716,9 +3740,148 @@ namespace Liangshan.Sim
                 e.Vuln = e.VulnT > 0 ? Math.Max(e.Vuln, vuln) : vuln;
                 e.VulnT = Math.Max(e.VulnT, kit.Trait == TraitKind.ZoneVuln && Stat(h, Eff.Vuln) <= 0 ? (h == HeroId.ZhuWu && HasLv20(h) ? 4f : 2.5f) : Defs.VulnDur);
             }
+            if (!e.Dead && !_inReaction)
+                TryElementReaction(e, dmg, h);
         }
 
-        /// <summary>灼烧/中毒每半秒跳一次；破绽倒计时。</summary>
+        /// <summary>
+        /// v1.4.0 Sprint D2：水浒三系元素反应联招（单目标 5.2s/6.0s 内置冷却防刷屏防膨胀、_inReaction 严禁递归）：
+        /// 1) 雷火轰鸣（火+雷）：+27% 范围爆裂并震晕小怪 0.2s（首领免晕）；
+        /// 2) 火借风势（火+风，双向对称）：+22% 烈焰旋风范围伤并扩散灼烧至周边敌军；
+        /// 3) 水雷感电（水寒+雷）：2 链跃动电弧 +20% 雷伤 + 3s 10% 易伤。
+        /// </summary>
+        void TryElementReaction(Enemy e, float dmg, HeroId h)
+        {
+            bool isFire = Defs.HeroHasFire(h);
+            bool isWind = Defs.HeroHasWind(h);
+            bool isThunder = Defs.HeroHasThunder(h);
+            bool isWater = Defs.HeroHasWaterFrost(h);
+            if (!isFire && !isWind && !isThunder && !isWater) return;
+
+            bool hasFire = e.BurnT > 0f || e.FireT > 0f;
+            bool hasWind = e.WindT > 0f;
+            bool hasShock = e.ShockT > 0f;
+            bool hasWet = e.WetT > 0f || e.SlowT > 0f;
+            bool triggered = false;
+
+            if (e.ReactCd <= 0f)
+            {
+                _inReaction = true;
+                try
+                {
+                    if ((hasFire && isThunder) || (hasShock && isFire))
+                    {
+                        triggered = true;
+                        e.ReactCd = 5.2f;
+                        e.ShockT = 0f;
+                        e.FireT = 0f;
+                        float rd = Math.Max(6f, dmg * 0.27f);
+                        int hit = 0;
+                        for (int i = 0; i < Enemies.Count && hit < 3; i++)
+                        {
+                            var t = Enemies[i];
+                            if (t.Dead || t.Diving || t.Escaped) continue;
+                            if (V2.Dist(t.Pos, e.Pos) > 1.45f) continue;
+                            Deal(t, rd, h, false, false, false);
+                            if (!t.Dead && !t.Def.IsBoss)
+                            {
+                                t.Stun = Math.Max(t.Stun, 0.20f);
+                            }
+                            hit++;
+                        }
+                        ReactionCount++;
+                        ReactionHits[(int)Defs.ElementReactKind.FireThunder]++;
+                        Events.Add(new BattleEvent
+                        {
+                            Type = Ev.ElementReact, Slot = (int)Defs.ElementReactKind.FireThunder,
+                            Value = (int)Math.Round(rd), Pos = e.Pos, From = e.Pos, Radius = 1.45f, Hero = h, EnemyId = e.Id,
+                        });
+                    }
+                    else if ((hasFire && isWind) || (hasWind && isFire))
+                    {
+                        triggered = true;
+                        e.ReactCd = 6.0f;
+                        e.WindT = 0f;
+                        e.FireT = 0f;
+                        float rd = Math.Max(5f, dmg * 0.22f);
+                        float spreadDps = Math.Max(e.BurnDps * 0.65f, rd * 0.10f);
+                        HeroId burnSrc = e.BurnT > 0f ? e.BurnBy : h;
+                        int hit = 0;
+                        for (int i = 0; i < Enemies.Count && hit < 3; i++)
+                        {
+                            var t = Enemies[i];
+                            if (t.Dead || t.Diving || t.Escaped) continue;
+                            if (V2.Dist(t.Pos, e.Pos) > 1.65f) continue;
+                            Deal(t, rd, h, false, false, false);
+                            if (!t.Dead)
+                            {
+                                t.BurnT = Math.Max(t.BurnT, 2.5f);
+                                t.BurnDps = Math.Max(t.BurnDps, spreadDps);
+                                if (t.BurnTick <= 0f) t.BurnTick = Defs.BurnEvery;
+                                t.BurnBy = burnSrc;
+                            }
+                            hit++;
+                        }
+                        ReactionCount++;
+                        ReactionHits[(int)Defs.ElementReactKind.FireWind]++;
+                        Events.Add(new BattleEvent
+                        {
+                            Type = Ev.ElementReact, Slot = (int)Defs.ElementReactKind.FireWind,
+                            Value = (int)Math.Round(rd), Pos = e.Pos, From = e.Pos, Radius = 1.65f, Hero = h, EnemyId = e.Id,
+                        });
+                    }
+                    else if ((hasWet && isThunder) || (hasShock && isWater))
+                    {
+                        triggered = true;
+                        e.ReactCd = 6.0f;
+                        e.WetT = 0f;
+                        e.ShockT = 0f;
+                        float rd = Math.Max(5f, dmg * 0.20f);
+                        Deal(e, rd, h, false, false, false);
+                        if (!e.Dead)
+                        {
+                            e.Vuln = e.VulnT > 0f ? Math.Max(e.Vuln, 0.10f) : 0.10f;
+                            e.VulnT = Math.Max(e.VulnT, 3.0f);
+                        }
+                        V2 chainEnd = e.Pos;
+                        int chained = 0;
+                        for (int i = 0; i < Enemies.Count && chained < 2; i++)
+                        {
+                            var t = Enemies[i];
+                            if (t == e || t.Dead || t.Diving || t.Escaped) continue;
+                            if (V2.Dist(t.Pos, e.Pos) > 2.30f) continue;
+                            Deal(t, rd, h, false, false, false);
+                            if (!t.Dead)
+                            {
+                                t.Vuln = t.VulnT > 0f ? Math.Max(t.Vuln, 0.10f) : 0.10f;
+                                t.VulnT = Math.Max(t.VulnT, 3.0f);
+                            }
+                            chainEnd = t.Pos;
+                            chained++;
+                        }
+                        ReactionCount++;
+                        ReactionHits[(int)Defs.ElementReactKind.WaterThunder]++;
+                        Events.Add(new BattleEvent
+                        {
+                            Type = Ev.ElementReact, Slot = (int)Defs.ElementReactKind.WaterThunder,
+                            Value = (int)Math.Round(rd), Pos = e.Pos, From = chainEnd, Radius = chained + 1, Hero = h, EnemyId = e.Id,
+                        });
+                    }
+                }
+                finally
+                {
+                    _inReaction = false;
+                }
+            }
+
+            if (e.Dead || triggered) return;
+            if (isFire) e.FireT = Math.Max(e.FireT, 4.0f);
+            if (isWind) e.WindT = Math.Max(e.WindT, 4.0f);
+            if (isThunder) e.ShockT = Math.Max(e.ShockT, 4.0f);
+            if (isWater) e.WetT = Math.Max(e.WetT, 4.5f);
+        }
+
+        /// <summary>灼烧/中毒每半秒跳一次；破绽与元素附着/反应冷却倒计时。</summary>
         void UpdateDots(float dt)
         {
             for (int i = 0; i < Enemies.Count; i++)
@@ -3726,6 +3889,11 @@ namespace Liangshan.Sim
                 var e = Enemies[i];
                 if (e.Dead) continue;
                 if (e.VulnT > 0) e.VulnT -= dt;
+                if (e.FireT > 0) e.FireT -= dt;
+                if (e.WindT > 0) e.WindT -= dt;
+                if (e.WetT > 0) e.WetT -= dt;
+                if (e.ShockT > 0) e.ShockT -= dt;
+                if (e.ReactCd > 0) e.ReactCd -= dt;
                 if (e.BurnT <= 0) continue;
                 e.BurnT -= dt;
                 e.BurnTick -= dt;

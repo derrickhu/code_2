@@ -1494,8 +1494,8 @@ namespace Liangshan
         public static void Settings(Transform layer)
         {
             WxProfile.Hide();
-            var modal = Modal(layer, "settings", "设置", new Vector2(900, 1210), out var p, Pal.Hex("3A6E98"));
-            var card = Ui.Skin(p, "modal_well", new Vector2(820, 240), new Vector2(0, 444), 1f);
+            var modal = Modal(layer, "settings", "设置", new Vector2(900, 1360), out var p, Pal.Hex("3A6E98"));
+            var card = Ui.Skin(p, "modal_well", new Vector2(820, 240), new Vector2(0, 494), 1f);
 
             var av = Ui.Rect(card.transform, "av");
             av.sizeDelta = new Vector2(148, 148);
@@ -1558,31 +1558,33 @@ namespace Liangshan
             }, 30);
 
             var stage = Defs.Level(S.Selected);
-            StatCol(p, -270, "关卡进度", $"第{stage.No}关", stage.Name, 198f);
-            StatCol(p, 0, "战力", Ui.Num(Meta.TeamPower(S)), $"通关 {S.Cleared}", 198f);
-            StatCol(p, 270, "胜场", S.Wins.ToString(), $"共战 {S.Battles}", 198f);
+            StatCol(p, -270, "关卡进度", $"第{stage.No}关", stage.Name, 266f);
+            StatCol(p, 0, "战力", Ui.Num(Meta.TeamPower(S)), $"通关 {S.Cleared}", 266f);
+            StatCol(p, 270, "胜场", S.Wins.ToString(), $"共战 {S.Battles}", 266f);
 
-            Ui.Label(p, "声音与画面", 30, WarmTitle, new Vector2(-280, 62), new Vector2(320, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
-            SwitchCell(p, "音乐", S.Music == 1, new Vector2(-198, -14), () =>
+            Ui.Label(p, "声音与画面", 30, WarmTitle, new Vector2(-280, 146), new Vector2(320, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
+            SwitchCell(p, "音乐", S.Music == 1, new Vector2(-198, 74), () =>
             {
                 bool on = S.Music == 0;
                 S.Music = on ? 1 : 0;
                 Sfx.Music = on;
+                if (on && Sfx.BgmVolume <= 0.01f) Sfx.BgmVolume = 0.70f;
                 Sfx.SavePrefs();
                 Save();
                 Sfx.PlayMusic(on ? Bgm.Menu : Bgm.None);
                 Settings(layer);
             });
-            SwitchCell(p, "音效", S.Sound == 1, new Vector2(198, -14), () =>
+            SwitchCell(p, "音效", S.Sound == 1, new Vector2(198, 74), () =>
             {
                 bool on = S.Sound == 0;
                 S.Sound = on ? 1 : 0;
                 Sfx.On = on;
+                if (on && Sfx.SfxVolume <= 0.01f) Sfx.SfxVolume = 0.70f;
                 Sfx.SavePrefs();
                 Save();
                 Settings(layer);
             });
-            SwitchCell(p, "武将语音", S.VoiceMuted == 0, new Vector2(-198, -124), () =>
+            SwitchCell(p, "武将语音", S.VoiceMuted == 0, new Vector2(-198, -28), () =>
             {
                 bool on = S.VoiceMuted != 0;
                 S.VoiceMuted = on ? 0 : 1;
@@ -1593,7 +1595,7 @@ namespace Liangshan
                 if (on) Sfx.PlayVoice("vo_songjiang_start", 0.9f, true);
                 Settings(layer);
             });
-            SwitchCell(p, "流畅省电", S.LowPerf != 0, new Vector2(198, -124), () =>
+            SwitchCell(p, "流畅省电", S.LowPerf != 0, new Vector2(198, -28), () =>
             {
                 bool on = S.LowPerf == 0;
                 S.LowPerf = on ? 1 : 0;
@@ -1604,14 +1606,32 @@ namespace Liangshan
                 Settings(layer);
             }, "低端/鸿蒙更丝滑");
 
-            Ui.Label(p, "福利与分享", 30, WarmTitle, new Vector2(-300, -234), new Vector2(280, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Btn(p, "口令兑换", new Vector2(376, 94), new Vector2(-202, -326), Pal.Gold, () =>
+            // v1.4.0 Sprint D3：BGM / SFX 双轨独立音量四档微调（0% / 35% / 70% / 100%，本地持久化）
+            VolumeBarRow(p, "音乐音量", S.Music == 1 ? Sfx.BgmVolume : 0f, -132f, v =>
+            {
+                Sfx.SetBgmVolume(v);
+                S.Music = Sfx.Music ? 1 : 0;
+                Save();
+                Sfx.PlayMusic(Sfx.Music ? Bgm.Menu : Bgm.None);
+                Settings(layer);
+            });
+            VolumeBarRow(p, "音效音量", S.Sound == 1 ? Sfx.SfxVolume : 0f, -202f, v =>
+            {
+                Sfx.SetSfxVolume(v);
+                S.Sound = Sfx.On ? 1 : 0;
+                Save();
+                if (Sfx.On) Sfx.Play(Snd.Tap, 0.85f);
+                Settings(layer);
+            });
+
+            Ui.Label(p, "福利与分享", 30, WarmTitle, new Vector2(-300, -286), new Vector2(280, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Btn(p, "口令兑换", new Vector2(376, 94), new Vector2(-202, -380), Pal.Gold, () =>
             {
                 GiftCode(layer, () => { if (layer) Settings(layer); });
             }, 36, null, Pal.Hex("543008"));
 
             bool canInviteReward = Meta.CanClaimShareBragReward(S, Profile.Today);
-            var invBtn = Ui.Btn(p, "邀请好友", new Vector2(376, 94), new Vector2(202, -326), Pal.Teal, () =>
+            var invBtn = Ui.Btn(p, "邀请好友", new Vector2(376, 94), new Vector2(202, -380), Pal.Teal, () =>
             {
                 TriggerSettingsInvite(layer);
             }, 36);
@@ -1622,10 +1642,39 @@ namespace Liangshan
                 Ui.Outlined(pill.transform, $"+{Meta.ShareBragIngots}元宝", 19, Color.white, Vector2.zero, new Vector2(138, 32), Pal.RedDeep, 1.5f).raycastTarget = false;
             }
 
-            _versionLabel = Ui.Label(p, AppVersionInfo.FormatFooter("宋江别慌张", GameManage.PlayerCode), 24, WarmSub, new Vector2(0, -488), new Vector2(780, 44));
+            _versionLabel = Ui.Label(p, AppVersionInfo.FormatFooter("宋江别慌张", GameManage.PlayerCode), 24, WarmSub, new Vector2(0, -568), new Vector2(780, 44));
             VersionTapTrigger.Reset();
-            var verHit = Ui.Box(p, new Vector2(780, 72), new Vector2(0, -488), new Color(1f, 1f, 1f, 0f), null, "verHit");
+            var verHit = Ui.Box(p, new Vector2(780, 72), new Vector2(0, -568), new Color(1f, 1f, 1f, 0f), null, "verHit");
             Ui.Tap(verHit, () => OnVersionTap(layer), null, false);
+        }
+
+        static readonly float[] VolSteps = { 0f, 0.35f, 0.70f, 1.0f };
+        static readonly string[] VolLabels = { "静音", "35%", "70%", "100%" };
+
+        static void VolumeBarRow(Transform p, string title, float curVol, float y, Action<float> onPick)
+        {
+            var row = Ui.Skin(p, "row", new Vector2(792, 58), new Vector2(0, y), 0.72f, null, "vol_" + title);
+            Ui.Label(row.transform, title, 23, WarmTitle, new Vector2(-304, 0), new Vector2(146, 40), TextAnchor.MiddleLeft, Fonts.Heavy);
+            int curIdx = 0;
+            float bestDiff = 99f;
+            for (int i = 0; i < VolSteps.Length; i++)
+            {
+                float diff = Mathf.Abs(curVol - VolSteps[i]);
+                if (diff < bestDiff) { bestDiff = diff; curIdx = i; }
+            }
+            for (int i = 0; i < VolSteps.Length; i++)
+            {
+                bool active = i == curIdx;
+                float bx = -148f + i * 122f;
+                var seg = Ui.Pill(row.transform, new Vector2(110, 40), new Vector2(bx, 0),
+                    active ? (i == 0 ? Ui.PillStyle.Crimson : Ui.PillStyle.Jade) : Ui.PillStyle.Obsidian, "seg" + i);
+                Ui.Outlined(seg.transform, VolLabels[i], 19, active ? Color.white : Pal.Hex("B8C8D8"),
+                    Vector2.zero, new Vector2(96, 32), Pal.Ink, 1.3f);
+                float val = VolSteps[i];
+                Ui.Tap(seg, () => onPick(val), seg.transform);
+            }
+            Ui.Outlined(row.transform, $"{Mathf.RoundToInt(curVol * 100f)}%", 21, curVol > 0.01f ? Pal.Hex("237C46") : WarmSub,
+                new Vector2(344, 0), new Vector2(82, 36), Color.white.A(0f), 0f, TextAnchor.MiddleRight);
         }
 
         static Text _versionLabel;
@@ -2237,7 +2286,7 @@ namespace Liangshan
         }
 
         /// <summary>参考视频的好汉详情：头像压在框顶，伤害/职业两格，三个六边形技能（点选看说明），等级里程碑，底部碎片、铜钱和大号升级键。</summary>
-        public static void HeroDetail(Transform layer, HeroId h)
+        public static void HeroDetail(Transform layer, HeroId h, bool previewStar4 = false)
         {
             OpenHeroId = h;
             var d = Defs.Hero(h);
@@ -2247,21 +2296,25 @@ namespace Liangshan
             var m = Modal(layer, "hero", null, new Vector2(980, 1560), out var p, null, -130);
             var rc = RarityColor(d.Rarity);
 
-            // 抬头：稀有度光晕 + 头像压在框顶
-            Ui.Box(p, new Vector2(940, 320), new Vector2(0, 680), rc.A(0.4f), Art.SoftDot, "headGlow");
+            string s4Art = Defs.Star4Art(h);
+            bool hasS4 = !string.IsNullOrEmpty(s4Art) && Art.Has(s4Art);
+            bool showS4 = previewStar4 && hasS4;
+
+            // 抬头：稀有度光晕 + 头像压在框顶（支持全 16 位 4★ 满星觉醒形态一键切换预览）
+            Ui.Box(p, new Vector2(940, 320), new Vector2(0, 680), (showS4 ? Pal.Hex("FFD24C") : rc).A(showS4 ? 0.56f : 0.4f), Art.SoftDot, "headGlow");
             var medal = Ui.Icon(p, "ui/medal", 250, new Vector2(0, 776), "medal");
-            medal.color = Color.Lerp(rc, Color.white, 0.3f);
-            float detDraw = 254f;
-            float detBaseY = 668f;
-            if (Art.Animated(d.Art) && AnimMeta.Info.TryGetValue(d.Art, out var detMeta))
+            medal.color = Color.Lerp(showS4 ? Pal.Gold : rc, Color.white, 0.3f);
+            float detDraw = showS4 ? 276f : 254f;
+            float detBaseY = showS4 ? 662f : 668f;
+            if (!showS4 && Art.Animated(d.Art) && AnimMeta.Info.TryGetValue(d.Art, out var detMeta))
             {
                 detDraw = 224f / Mathf.Max(0.28f, detMeta.Body);
                 detBaseY = 672f - detDraw * detMeta.Foot;
             }
-            var art = Ui.Icon(p, d.Art, detDraw, new Vector2(0, detBaseY), "art");
+            var art = Ui.Icon(p, showS4 ? s4Art : d.Art, detDraw, new Vector2(0, detBaseY), "art");
             art.rectTransform.pivot = new Vector2(0.5f, 0f);
-            if (!owned) art.color = new Color(0.3f, 0.3f, 0.34f);
-            if (Art.Animated(d.Art))
+            if (!owned && !showS4) art.color = new Color(0.3f, 0.3f, 0.34f);
+            if (!showS4 && Art.Animated(d.Art))
             {
                 string detKey = d.Art;
                 Art.Late(art, detKey, () =>
@@ -2271,6 +2324,28 @@ namespace Liangshan
                 });
             }
             Tween.Run(art, 999f, k => art.rectTransform.anchoredPosition = new Vector2(0, detBaseY + 5 * Mathf.Sin(k * 999f * 2f)));
+
+            if (hasS4)
+            {
+                var s4Btn = Ui.Pill(p, new Vector2(216f, 48f), new Vector2(266f, 720f),
+                    showS4 ? Ui.PillStyle.Azure : Ui.PillStyle.Gold, "star4Toggle");
+                var s4Lbl = Ui.Outlined(s4Btn.transform, showS4 ? "返回原形态" : "★ 预览4★觉醒", 21, Color.white,
+                    Vector2.zero, new Vector2(194f, 38f), showS4 ? Pal.Ink : Pal.Hex("542B04"), 1.6f);
+                Fit(s4Lbl, 17);
+                Ui.Tap(s4Btn, () =>
+                {
+                    Sfx.Play(showS4 ? Snd.Tap : Snd.Awaken, 0.68f);
+                    HeroDetail(layer, h, !showS4);
+                }, s4Btn.transform);
+
+                if (showS4)
+                {
+                    var titlePill = Ui.Pill(p, new Vector2(262f, 46f), new Vector2(-286f, 720f), Ui.PillStyle.Obsidian, "star4Title");
+                    var tLbl = Ui.Outlined(titlePill.transform, Defs.Star4Title(h), 20, Pal.Hex("FFE26A"),
+                        Vector2.zero, new Vector2(236f, 36f), Pal.Ink, 1.5f);
+                    Fit(tLbl, 16);
+                }
+            }
 
             const float nameY = 636f;
             var lvc = Ui.Icon(p, "ui/lv", 78, new Vector2(-168, nameY), "lv");

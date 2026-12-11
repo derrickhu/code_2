@@ -289,7 +289,7 @@ namespace Liangshan
         }
 
         // ============================================================
-        // 2. 披风 · 天罡战氅（洗炼即升级 1..10 阶 + 3 套方案 + 罡风护主）
+        // 2. 披风 · 天罡战氅（洗炼即升级 1..10 阶 + 6 套方案 + 罡风护主）
         // ============================================================
 
         public static void Cloak(Transform layer, Action changed = null)
@@ -322,15 +322,16 @@ namespace Liangshan
             Ui.Label(p, $"已开词条槽 {openSlots}/{Meta.CloakSlotsMax} · 升阶显著提升传说/不朽词条概率",
                 19, Pal.Hex("FFE69E"), new Vector2(66, top - 242), new Vector2(560, 32), TextAnchor.MiddleLeft, Fonts.Bold);
 
-            // 2) 配装方案 1/2/3 联动切换胶囊（披风词条随方案同步切换）
+            // 2) 配装方案 1..6 联动切换胶囊（v1.4.0 Sprint D3：严格收束在 900px 井宽 [-450, +450] 内）
             float barY = top - 320f;
-            Ui.Label(p, "披风词条（支持重复叠加）", 26, WarmTitle, new Vector2(-240, barY), new Vector2(420, 40), TextAnchor.MiddleLeft, Fonts.Heavy);
+            var cloakLbl = Ui.Label(p, "披风词条（可叠加）", 23, WarmTitle, new Vector2(-324, barY), new Vector2(252, 40), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Fit(cloakLbl, 19);
             for (int pi = 0; pi < Meta.EquipPresetCount; pi++)
             {
                 bool on = pi == S.EquipPreset;
-                float px = 160f + pi * 92f;
-                var btn = Ui.Box(p, new Vector2(82, 46), new Vector2(px, barY), on ? Pal.Hex("D68A12") : Pal.Hex("3E556C"), Art.RoundedSmall, "cp" + pi);
-                Ui.Outlined(btn.transform, $"方案{pi + 1}", 20, on ? Pal.Hex("FFF6D8") : Pal.Hex("D8E6F2"), Vector2.zero, new Vector2(80, 42), Pal.Ink, 1.3f);
+                float px = -86f + pi * 98f;
+                var btn = Ui.Pill(p, new Vector2(92f, 44f), new Vector2(px, barY), on ? Ui.PillStyle.Gold : Ui.PillStyle.Obsidian, "cp" + pi);
+                Ui.Outlined(btn.transform, $"方案{pi + 1}", 19, on ? Pal.Hex("FFF8DC") : Pal.Hex("D8E6F2"), Vector2.zero, new Vector2(82, 36), Pal.Ink, 1.3f);
                 int cpi = pi;
                 Ui.Tap(btn, () =>
                 {
