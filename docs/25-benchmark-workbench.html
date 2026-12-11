@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>宋江别慌张 vs 永远的蔚蓝星球 — 十维对标工作台</title>
+<style>
+  :root { --bg:#0B1220; --card:#121C2E; --line:#24354F; --text:#E8EFF9; --muted:#8CA3C0; --gold:#F5B83D; --blue:#4AA8FF; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:28px 20px 56px; background:var(--bg); color:var(--text); font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif; }
+  .wrap { max-width:1220px; margin:0 auto; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px; border-bottom:1px solid var(--line); padding-bottom:18px; margin-bottom:24px; }
+  h1 { margin:0; font-size:24px; color:#FFF7E2; }
+  .meta { color:var(--muted); font-size:13px; margin-top:6px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-bottom:24px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .kpi .lbl { color:var(--muted); font-size:12px; }
+  .kpi .val { font-size:32px; font-weight:800; margin:4px 0; }
+  .grid2 { display:grid; grid-template-columns:520px 1fr; gap:20px; margin-bottom:24px; }
+  @media (max-width:980px) { .grid2 { grid-template-columns:1fr; } }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-bottom:20px; }
+  h2 { margin:0 0 14px; font-size:17px; color:#FFE29A; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { padding:10px 8px; border-bottom:1px solid #1E2C42; text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td.ours { color:var(--gold); font-weight:700; }
+  td.bm { color:var(--blue); }
+  .tag { display:inline-block; background:#1E2F4A; color:#9BC4F2; padding:1px 6px; border-radius:5px; font-size:11px; font-weight:700; margin-right:4px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; white-space:nowrap; }
+  .muted { color:var(--muted); font-size:12px; }
+  .sub { color:#9FB7D4; font-size:12px; margin-top:4px; }
+  .bar-wrap { position:relative; height:10px; background:#1A263A; border-radius:999px; overflow:hidden; min-width:110px; }
+  .bar-bm { position:absolute; top:0; left:0; bottom:0; background:rgba(74,168,255,0.28); border-right:2px solid #4AA8FF; }
+  .bar-ours { position:absolute; top:2px; left:0; bottom:2px; border-radius:999px; }
+  .knives { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; }
+  .knife-card { background:#0E1626; border:1px solid #22344E; border-radius:12px; padding:14px 16px; }
+  .knife-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .knife-score { font-weight:800; font-size:15px; white-space:nowrap; }
+  .knife-body { font-size:12.5px; color:#D8E4F4; margin-bottom:6px; }
+  .knife-fix { font-size:12.5px; color:#9CE8B4; }
+  .roads { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+  .road-card { background:#0E1626; border:1px solid #263B59; border-radius:12px; padding:16px; }
+  .road-title { font-weight:800; font-size:15px; color:#FFE29A; margin-bottom:4px; }
+  .road-meta { font-size:12px; color:#8FB6E0; margin-bottom:8px; }
+  .road-goal { font-size:13px; color:#E8EFF9; margin-bottom:8px; }
+  .road-card ul { margin:0; padding-left:18px; color:#C4D5EB; font-size:12.5px; }
+  .road-card li { margin-bottom:4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>宋江别慌张（v1.5.0）vs 永远的蔚蓝星球 — 顶级竞品十维对标工作台</h1>
+      <div class="meta">评估日期：2026-12-12 · 品类：竖屏肉鸽合成防守（水浒Q版轻量化IAA） · 商业模式：纯 IAA 轻量化小游戏（无重度滚服内购） vs 中重度混变（IAP+IAA+滚服生态） · 引擎：genre-benchmark-pipeline v2.0</div>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi">
+      <div class="lbl">我方综合加权得分</div>
+      <div class="val" style="color:#34C77B">79.9 <span class="muted">/ 100</span></div>
+      <div><span class="pill" style="background:#34C77B22;color:#34C77B;border:1px solid #34C77B55">T1 · 一线商业精品</span></div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">T0 标杆综合得分（永远的蔚蓝星球）</div>
+      <div class="val" style="color:#F5B83D">88.6 <span class="muted">/ 100</span></div>
+      <div><span class="pill" style="background:#F5B83D22;color:#F5B83D;border:1px solid #F5B83D55">T0 · 行业天花板</span></div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">综合分差 / 距 T0 门槛(85)</div>
+      <div class="val" style="color:#F5B83D">-8.7</div>
+      <div class="muted">距 T0 (85.0) 还差 5.1 分</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">UI 美术精细度（微观 7 刀均分）</div>
+      <div class="val" style="color:#F06262">71.0 <span class="muted">vs 92.0</span></div>
+      <div class="muted">差距 -21.0 分（第一肉眼短板）</div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="panel" style="margin-bottom:0">
+      <h2>十维能力雷达对比图</h2>
+      <svg viewBox="0 0 540 475" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="十维对标雷达图">
+<rect x="0" y="0" width="540" height="475" rx="14" fill="#101826"/>
+<polygon points="270.0,202.0 289.4,208.3 301.4,224.8 301.4,245.2 289.4,261.7 270.0,268.0 250.6,261.7 238.6,245.2 238.6,224.8 250.6,208.3" fill="none" stroke="#223147" stroke-width="1.2"/>
+<text x="274.0" y="206.0" fill="#7A93B4" font-size="10">20</text>
+<polygon points="270.0,169.0 308.8,181.6 332.8,214.6 332.8,255.4 308.8,288.4 270.0,301.0 231.2,288.4 207.2,255.4 207.2,214.6 231.2,181.6" fill="none" stroke="#223147" stroke-width="1.2"/>
+<text x="274.0" y="173.0" fill="#7A93B4" font-size="10">40</text>
+<polygon points="270.0,136.0 328.2,154.9 364.2,204.4 364.2,265.6 328.2,315.1 270.0,334.0 211.8,315.1 175.8,265.6 175.8,204.4 211.8,154.9" fill="none" stroke="#334763" stroke-width="1.2"/>
+<text x="274.0" y="140.0" fill="#7A93B4" font-size="10">60</text>
+<polygon points="270.0,103.0 347.6,128.2 395.5,194.2 395.5,275.8 347.6,341.8 270.0,367.0 192.4,341.8 144.5,275.8 144.5,194.2 192.4,128.2" fill="none" stroke="#334763" stroke-width="1.2" stroke-dasharray="4 3"/>
+<text x="274.0" y="107.0" fill="#7A93B4" font-size="10">80</text>
+<polygon points="270.0,70.0 367.0,101.5 426.9,184.0 426.9,286.0 367.0,368.5 270.0,400.0 173.0,368.5 113.1,286.0 113.1,184.0 173.0,101.5" fill="none" stroke="#334763" stroke-width="1.2"/>
+<text x="274.0" y="74.0" fill="#7A93B4" font-size="10">100</text>
+<line x1="270" y1="235" x2="270.0" y2="70.0" stroke="#233349" stroke-width="1"/>
+<text x="270.0" y="44.0" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="middle">D1 UI精细度</text>
+<text x="270.0" y="58.0" fill="#8FA8C8" font-size="10.5" text-anchor="middle">71 vs 92</text>
+<line x1="270" y1="235" x2="367.0" y2="101.5" stroke="#233349" stroke-width="1"/>
+<text x="382.3" y="80.5" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="start">D2 角色与音画</text>
+<text x="382.3" y="94.5" fill="#8FA8C8" font-size="10.5" text-anchor="start">77 vs 90</text>
+<line x1="270" y1="235" x2="426.9" y2="184.0" stroke="#233349" stroke-width="1"/>
+<text x="451.7" y="176.0" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="start">D3 手感与高潮</text>
+<text x="451.7" y="190.0" fill="#8FA8C8" font-size="10.5" text-anchor="start">82 vs 91</text>
+<line x1="270" y1="235" x2="426.9" y2="286.0" stroke="#233349" stroke-width="1"/>
+<text x="451.7" y="294.0" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="start">D4 新手FTUE</text>
+<text x="451.7" y="308.0" fill="#8FA8C8" font-size="10.5" text-anchor="start">82 vs 88</text>
+<line x1="270" y1="235" x2="367.0" y2="368.5" stroke="#233349" stroke-width="1"/>
+<text x="382.3" y="389.5" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="start">D5 策略与BD</text>
+<text x="382.3" y="403.5" fill="#8FA8C8" font-size="10.5" text-anchor="start">83 vs 89</text>
+<line x1="270" y1="235" x2="270.0" y2="400.0" stroke="#233349" stroke-width="1"/>
+<text x="270.0" y="426.0" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="middle">D6 长线与终局</text>
+<text x="270.0" y="440.0" fill="#8FA8C8" font-size="10.5" text-anchor="middle">81 vs 90</text>
+<line x1="270" y1="235" x2="173.0" y2="368.5" stroke="#233349" stroke-width="1"/>
+<text x="157.7" y="389.5" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="end">D7 轻量减负</text>
+<text x="157.7" y="403.5" fill="#8FA8C8" font-size="10.5" text-anchor="end">91 vs 68</text>
+<line x1="270" y1="235" x2="113.1" y2="286.0" stroke="#233349" stroke-width="1"/>
+<text x="88.3" y="294.0" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="end">D8 社交裂变</text>
+<text x="88.3" y="308.0" fill="#8FA8C8" font-size="10.5" text-anchor="end">74 vs 93</text>
+<line x1="270" y1="235" x2="113.1" y2="184.0" stroke="#233349" stroke-width="1"/>
+<text x="88.3" y="176.0" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="end">D9 商业化效率</text>
+<text x="88.3" y="190.0" fill="#8FA8C8" font-size="10.5" text-anchor="end">78 vs 90</text>
+<line x1="270" y1="235" x2="173.0" y2="101.5" stroke="#233349" stroke-width="1"/>
+<text x="157.7" y="80.5" fill="#DCE8F8" font-size="11.5" font-weight="600" text-anchor="end">D10 工程与性能</text>
+<text x="157.7" y="94.5" fill="#8FA8C8" font-size="10.5" text-anchor="end">87 vs 89</text>
+<polygon points="270.0,83.2 357.3,114.9 412.8,188.6 408.1,279.9 356.3,353.8 270.0,383.5 204.1,325.8 124.1,282.4 128.8,189.1 183.7,116.2" fill="rgba(74,168,255,0.18)" stroke="#4AA8FF" stroke-width="2.2"/>
+<polygon points="270.0,117.9 344.7,132.2 398.7,193.2 398.7,276.8 350.5,345.8 270.0,368.6 181.7,356.5 153.9,272.7 147.6,195.2 185.6,118.9" fill="rgba(245,184,61,0.28)" stroke="#F5B83D" stroke-width="2.6"/>
+<circle cx="270.0" cy="83.2" r="3.5" fill="#4AA8FF"/>
+<circle cx="270.0" cy="117.9" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<circle cx="357.3" cy="114.9" r="3.5" fill="#4AA8FF"/>
+<circle cx="344.7" cy="132.2" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<circle cx="412.8" cy="188.6" r="3.5" fill="#4AA8FF"/>
+<circle cx="398.7" cy="193.2" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<circle cx="408.1" cy="279.9" r="3.5" fill="#4AA8FF"/>
+<circle cx="398.7" cy="276.8" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<circle cx="356.3" cy="353.8" r="3.5" fill="#4AA8FF"/>
+<circle cx="350.5" cy="345.8" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<circle cx="270.0" cy="383.5" r="3.5" fill="#4AA8FF"/>
+<circle cx="270.0" cy="368.6" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<circle cx="204.1" cy="325.8" r="3.5" fill="#4AA8FF"/>
+<circle cx="181.7" cy="356.5" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<circle cx="124.1" cy="282.4" r="3.5" fill="#4AA8FF"/>
+<circle cx="153.9" cy="272.7" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<circle cx="128.8" cy="189.1" r="3.5" fill="#4AA8FF"/>
+<circle cx="147.6" cy="195.2" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<circle cx="183.7" cy="116.2" r="3.5" fill="#4AA8FF"/>
+<circle cx="185.6" cy="118.9" r="4.2" fill="#F5B83D" stroke="#101826" stroke-width="1.2"/>
+<rect x="120" y="438" width="14" height="10" rx="2" fill="#F5B83D"/>
+<text x="140" y="447" fill="#F4EFE2" font-size="12" font-weight="600">宋江别慌张 (79.9)</text>
+<rect x="305" y="438" width="14" height="10" rx="2" fill="#4AA8FF"/>
+<text x="325" y="447" fill="#DCE8F8" font-size="12" font-weight="600">永远的蔚蓝星球 (88.6)</text>
+</svg>
+    </div>
+    <div class="panel" style="margin-bottom:0">
+      <h2>ROI 最高追赶优先级（Top 5 必攻短板）</h2>
+      <table>
+        <thead><tr><th>优先级</th><th>维度</th><th style="text-align:right">分差</th><th style="text-align:right">加权拖累</th><th style="text-align:right">ROI</th></tr></thead>
+        <tbody>
+          <tr><td><strong>#1</strong></td><td><span class="tag">D1</span> 首印象与 UI 美术精细度</td><td class="num" style="color:#F06262">-21</td><td class="num">-3.15</td><td class="num" style="color:#F5B83D;font-weight:700">19.69</td></tr><tr><td><strong>#2</strong></td><td><span class="tag">D3</span> 核心循环手感与局内高潮密度</td><td class="num" style="color:#F06262">-9</td><td class="num">-1.35</td><td class="num" style="color:#F5B83D;font-weight:700">9.74</td></tr><tr><td><strong>#3</strong></td><td><span class="tag">D8</span> 社交裂变与轻协作生态</td><td class="num" style="color:#F06262">-19</td><td class="num">-1.52</td><td class="num" style="color:#F5B83D;font-weight:700">8.50</td></tr><tr><td><strong>#4</strong></td><td><span class="tag">D2</span> 角色灵魂、动画与音画沉浸</td><td class="num" style="color:#F06262">-13</td><td class="num">-1.56</td><td class="num" style="color:#F5B83D;font-weight:700">7.80</td></tr><tr><td><strong>#5</strong></td><td><span class="tag">D6</span> 中长线内容纵深与终局目标</td><td class="num" style="color:#F06262">-9</td><td class="num">-0.90</td><td class="num" style="color:#F5B83D;font-weight:700">4.50</td></tr>
+        </tbody>
+      </table>
+      <h2 style="margin-top:20px">我方差异化反超护城河</h2>
+      <ul style="margin:0;padding-left:18px;color:#9CE8B4;font-size:13px">
+        <li><strong>D7 轻量化减负与玩家体面度（+23 分）</strong>：我方最大差异化反超护城河（+23分）！绝不能为了学竞品而丢掉轻量化基因，反而要把「不逼氪、不逼肝、爽快减负」打成核心卖点。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>十大通用顶级维度全量拆解</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:23%">维度（权重）</th>
+          <th style="text-align:right">我方</th>
+          <th style="text-align:right">标杆</th>
+          <th style="text-align:right">分差</th>
+          <th style="width:14%">进度对比</th>
+          <th>状态</th>
+          <th style="width:36%">诊断与提质落子</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="tag">D1</span> <strong>首印象与 UI 美术精细度</strong> <span class="muted">(15%)</span></td>
+          <td class="num ours">71</td>
+          <td class="num bm">92</td>
+          <td class="num" style="color:#F06262;font-weight:700">-21</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:92%"></div>
+              <div class="bar-ours" style="width:71%;background:#F06262"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#F0626222;color:#F06262;border:1px solid #F0626255">核心短板</span></td>
+          <td class="diag">第一肉眼短板（-21分）：工程级体检100分只保住了「不丑不重叠」底线，距T0大厂的「手绘材质厚重感+单主美统一线稿+动态活景扫光」仍差一整档。<div class="sub">动作：优先启动 Sprint E1：用 2×Retina 手绘纹理9-Slice底板替换锻造/英雄平涂卡片，全主按钮加Shader斜角扫光，战场/主城补轻量水波/落叶/火星微光层，并统一3大核心界面的标题艺术字。</div></td>
+        </tr>
+        <tr>
+          <td><span class="tag">D2</span> <strong>角色灵魂、动画与音画沉浸</strong> <span class="muted">(12%)</span></td>
+          <td class="num ours">77</td>
+          <td class="num bm">90</td>
+          <td class="num" style="color:#F5B83D;font-weight:700">-13</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:90%"></div>
+              <div class="bar-ours" style="width:77%;background:#F5B83D"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#F5B83D22;color:#F5B83D;border:1px solid #F5B83D55">中度差距</span></td>
+          <td class="diag">听觉与配音已追平大半，但动态肢体表现力与「活场景」沉浸感仍有-13分差距。<div class="sub">动作：不必全员重做Spine（保包体轻量），给宋江+Top6核心传说英雄加轻量分段骨骼/披风飘动+2D受击闪白拉伸+武器流光，十连抽/4★升星补全屏动态光束背景。</div></td>
+        </tr>
+        <tr>
+          <td><span class="tag">D3</span> <strong>核心循环手感与局内高潮密度</strong> <span class="muted">(15%)</span></td>
+          <td class="num ours">82</td>
+          <td class="num bm">91</td>
+          <td class="num" style="color:#F5B83D;font-weight:700">-9</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:91%"></div>
+              <div class="bar-ours" style="width:82%;background:#F5B83D"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#F5B83D22;color:#F5B83D;border:1px solid #F5B83D55">中度差距</span></td>
+          <td class="diag">机制完整度与爽点骨架已达T1上游，差在最后-9分的「满屏割草打击特效密度+中路战场质感」。<div class="sub">动作：强化战场中路石板景深与城墙底座接触阴影（AO），升级元素反应与4★满星大招的叠加发光Shader特效与暴击数字艺术挤压动画。</div></td>
+        </tr>
+        <tr>
+          <td><span class="tag">D4</span> <strong>黄金 3–15 分钟 FTUE 与破冰</strong> <span class="muted">(10%)</span></td>
+          <td class="num ours">82</td>
+          <td class="num bm">88</td>
+          <td class="num" style="color:#4AA8FF;font-weight:700">-6</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:88%"></div>
+              <div class="bar-ours" style="width:82%;background:#4AA8FF"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#4AA8FF22;color:#4AA8FF;border:1px solid #4AA8FF55">接近平齐</span></td>
+          <td class="diag">设计与防坑水位已很接近T0（-6分），关键待v1.5.0过审放量后用真实漏斗验证首关与第2~3关留存。<div class="sub">动作：v1.5.0上线放量48小时后拉取game-analysis漏斗，核查启动→L1完成→首次回山寨升级→L2开战四个断点并精准微调。</div></td>
+        </tr>
+        <tr>
+          <td><span class="tag">D5</span> <strong>策略深度与 BD 构筑乐趣</strong> <span class="muted">(10%)</span></td>
+          <td class="num ours">83</td>
+          <td class="num bm">89</td>
+          <td class="num" style="color:#4AA8FF;font-weight:700">-6</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:89%"></div>
+              <div class="bar-ours" style="width:83%;background:#4AA8FF"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#4AA8FF22;color:#4AA8FF;border:1px solid #4AA8FF55">接近平齐</span></td>
+          <td class="diag">骨架已成T1头部（-6分），仅在「局内3选1流派分支质变感」和「Boss克制提示显性化」上略逊一筹。<div class="sub">动作：在每章Boss开战前弹出1秒「Boss弱点元素提示」并高亮克制流派武将，让玩家更直观感受搭配带来的越战爽感。</div></td>
+        </tr>
+        <tr>
+          <td><span class="tag">D6</span> <strong>中长线内容纵深与终局目标</strong> <span class="muted">(10%)</span></td>
+          <td class="num ours">81</td>
+          <td class="num bm">90</td>
+          <td class="num" style="color:#F5B83D;font-weight:700">-9</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:90%"></div>
+              <div class="bar-ours" style="width:81%;background:#F5B83D"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#F5B83D22;color:#F5B83D;border:1px solid #F5B83D55">中度差距</span></td>
+          <td class="diag">v1.5.0补齐了100→200关断层短板，差距缩窄至-9分；后续缺「按双周轮换的轻主题活动与图鉴收集长线念想」。<div class="sub">动作：基于现有CloudBase热更配置，增加双周轮换「梁山奇袭/聚义冲榜」轻主题活动与英雄/神兵图鉴收集进度奖。</div></td>
+        </tr>
+        <tr>
+          <td><span class="tag">D7</span> <strong>轻量化减负与玩家体面度</strong> <span class="muted">(8%)</span></td>
+          <td class="num ours">91</td>
+          <td class="num bm">68</td>
+          <td class="num" style="color:#34C77B;font-weight:700">+23</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:68%"></div>
+              <div class="bar-ours" style="width:91%;background:#34C77B"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#34C77B22;color:#34C77B;border:1px solid #34C77B55">超越领先</span></td>
+          <td class="diag">我方最大差异化反超护城河（+23分）！绝不能为了学竞品而丢掉轻量化基因，反而要把「不逼氪、不逼肝、爽快减负」打成核心卖点。<div class="sub">动作：保持并放大优势：在宣传图/详情页与首日引导中显性强化「零逼氪、免费领神装皮肤、减负托管」口碑点。</div></td>
+        </tr>
+        <tr>
+          <td><span class="tag">D8</span> <strong>社交裂变与轻协作生态</strong> <span class="muted">(8%)</span></td>
+          <td class="num ours">74</td>
+          <td class="num bm">93</td>
+          <td class="num" style="color:#F06262;font-weight:700">-19</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:93%"></div>
+              <div class="bar-ours" style="width:74%;background:#F06262"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#F0626222;color:#F06262;border:1px solid #F0626255">核心短板</span></td>
+          <td class="diag">第二核心短板（-19分）：目前偏单机打榜，缺少「为了过关/拿福利主动甩给微信好友」的强社交抓手。<div class="sub">动作：启动 Sprint E2「轻社交聚义闭环」：不做重度跨服公会战，做30秒极简「聚义助战借将（借大佬4★神将过卡关+被借方拿元宝分红）」+「微信群战力/关卡炫耀卡」+「3人聚义小队周宝箱」。</div></td>
+        </tr>
+        <tr>
+          <td><span class="tag">D9</span> <strong>商业化结构与平台生态效率</strong> <span class="muted">(6%)</span></td>
+          <td class="num ours">78</td>
+          <td class="num bm">90</td>
+          <td class="num" style="color:#F5B83D;font-weight:700">-12</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:90%"></div>
+              <div class="bar-ours" style="width:78%;background:#F5B83D"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#F5B83D22;color:#F5B83D;border:1px solid #F5B83D55">中度差距</span></td>
+          <td class="diag">纯IAA模式下广告基础盘扎实，但距T0商业化天花板差-12分，关键突破口在「零广破冰转化」与「微信官方畅玩卡/激励政策吃满」。<div class="sub">动作：Sprint E3补齐微信官方畅玩卡深度露出+「首次看广必得传说碎片/双倍结算」零广破冰礼，叠加14日IAA战令与离线双倍锚点，推升广告渗透率至55%+。</div></td>
+        </tr>
+        <tr>
+          <td><span class="tag">D10</span> <strong>工程品质、性能与多端稳定性</strong> <span class="muted">(6%)</span></td>
+          <td class="num ours">87</td>
+          <td class="num bm">89</td>
+          <td class="num" style="color:#4AA8FF;font-weight:700">-2</td>
+          <td>
+            <div class="bar-wrap">
+              <div class="bar-bm" style="width:89%"></div>
+              <div class="bar-ours" style="width:87%;background:#4AA8FF"></div>
+            </div>
+          </td>
+          <td><span class="pill" style="background:#4AA8FF22;color:#4AA8FF;border:1px solid #4AA8FF55">接近平齐</span></td>
+          <td class="diag">工程底盘已无限接近T0（-2分），小团队做到这个自动化门禁与首包体积属于行业一流。<div class="sub">动作：持续保持：引入真实微信小游戏低端机30分钟长跑内存/帧率基线巡检，确保后续加视觉动效后不退化。</div></td>
+        </tr></tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>UI 美术精细度「微观 7 刀」显微镜（区分机械 100 分 vs 大厂顶作质感）</h2>
+    <div class="knives">
+        <div class="knife-card">
+          <div class="knife-head">
+            <span><span class="tag">K1</span> <strong>材质厚重感与统一光源</strong></span>
+            <span class="knife-score" style="color:#F06262">64 <span class="muted">/ 94 (-30)</span></span>
+          </div>
+          <div class="bar-wrap" style="margin:8px 0 10px">
+            <div class="bar-bm" style="width:94%"></div>
+            <div class="bar-ours" style="width:64%;background:#F06262"></div>
+          </div>
+          <div class="knife-body"><strong>病灶：</strong>06_home_forge（锻造）底部抽屉（#F3EFE6 扁平浅色圆角框 + 1px 细描边 + 素灰空格子 + 扁平灰分段条）与 03_home_hero（英雄）纯蓝平涂卡底，仍带明显「干净网页表单」观感，缺手绘石木/铜钉浮雕厚度、统一45°顶光与底边接触阴影（AO）。</div>
+          <div class="knife-fix"><strong>轻量化解法：</strong>保留现有布局零大改，用高定 2×Retina 手绘青石/鎏金卷轴 9-Slice 面板底图与雕花暗纹空格子替换平涂圆角框，统一为顶亮底暗+内高光边。</div>
+        </div>
+        <div class="knife-card">
+          <div class="knife-head">
+            <span><span class="tag">K2</span> <strong>单主美画风与线稿统一</strong></span>
+            <span class="knife-score" style="color:#F06262">68 <span class="muted">/ 93 (-25)</span></span>
+          </div>
+          <div class="bar-wrap" style="margin:8px 0 10px">
+            <div class="bar-bm" style="width:93%"></div>
+            <div class="bar-ours" style="width:68%;background:#F06262"></div>
+          </div>
+          <div class="knife-body"><strong>病灶：</strong>02_home_battle 顶部预览雄鹰（粗黑卡通扁平线）vs 展台4英雄（厚涂Q版）vs 06_home_forge 宋江（偏粗矢量描边）vs 09_home_shop 招募大鼓/水晶祭坛（高光写实插画），能隐约看出3~4批不同画风与线宽的「拼接感」。</div>
+          <div class="knife-fix"><strong>轻量化解法：</strong>建立《宋江别慌张》单页色板与线稿圣经（统一深褐细线+暖金受光+冷蓝环境反光），优先重绘差异最刺眼的顶部预览图标与锻造主角立绘，新图强制用参考图图生图锁画风。</div>
+        </div>
+        <div class="knife-card">
+          <div class="knife-head">
+            <span><span class="tag">K3</span> <strong>动态活景与微光生命力</strong></span>
+            <span class="knife-score" style="color:#F06262">62 <span class="muted">/ 92 (-30)</span></span>
+          </div>
+          <div class="bar-wrap" style="margin:8px 0 10px">
+            <div class="bar-bm" style="width:92%"></div>
+            <div class="bar-ours" style="width:62%;background:#F06262"></div>
+          </div>
+          <div class="knife-body"><strong>病灶：</strong>主城、山寨、战场背景全是静态贴图，无飘云/水波/火星/树叶漂浮；武将待机只有生硬正弦上下晃动；「开始战斗」「十连招募」等金按钮无斜角扫光流动，静止截帧和长看3秒都显得「偏静、偏平」。</div>
+          <div class="knife-fix"><strong>轻量化解法：</strong>零大包体增量：挂1个通用UI扫光Shader给所有核心金/红主按钮；主城与战场叠加轻量2D粒子（飘落金叶/火把余烬/水波闪光）与英雄披风/武器微动。</div>
+        </div>
+        <div class="knife-card">
+          <div class="knife-head">
+            <span><span class="tag">K4</span> <strong>字体艺术化与数字仪式感</strong></span>
+            <span class="knife-score" style="color:#F5B83D">74 <span class="muted">/ 91 (-17)</span></span>
+          </div>
+          <div class="bar-wrap" style="margin:8px 0 10px">
+            <div class="bar-bm" style="width:91%"></div>
+            <div class="bar-ours" style="width:74%;background:#F5B83D"></div>
+          </div>
+          <div class="knife-body"><strong>病灶：</strong>「擂鼓招募」「兽魂寻宝」「第18关」标题与战中暴击字（60K压在扁平橙色星芒上）均为同一套系统粗体字+单一黑描边，缺少牌匾金属渐变、立体挤出底影与大额伤害字阶梯缩放仪式。</div>
+          <div class="knife-fix"><strong>轻量化解法：</strong>为6大主Tab/弹窗主标题配置3段鎏金垂直渐变+硬阴影艺术字样式，重做战斗暴击星芒为多层高亮脉冲光效+数字先胀后回弹动画。</div>
+        </div>
+        <div class="knife-card">
+          <div class="knife-head">
+            <span><span class="tag">K5</span> <strong>战斗舞台层次与打击质感</strong></span>
+            <span class="knife-score" style="color:#F5B83D">76 <span class="muted">/ 92 (-16)</span></span>
+          </div>
+          <div class="bar-wrap" style="margin:8px 0 10px">
+            <div class="bar-bm" style="width:92%"></div>
+            <div class="bar-ours" style="width:76%;background:#F5B83D"></div>
+          </div>
+          <div class="knife-body"><strong>病灶：</strong>17_battle_live 实拍中，中路石板路面略显发白平淡、怪物间隙偏空；下方城墙槽位叠在深蓝砖墙前略微「贴纸感」；普通受击与元素爆燃的多层发光堆叠距《蔚蓝》差1.5档。</div>
+          <div class="knife-fix"><strong>轻量化解法：</strong>给中路石板加中心微暗景深渐变+战痕/旗影压脚，给6个城墙槽位加厚重底座AO接触影，升级冰火雷反应与4★满星大招的双层Additive光柱特效。</div>
+        </div>
+        <div class="knife-card">
+          <div class="knife-head">
+            <span><span class="tag">K6</span> <strong>品质梯度与贵气渴望感</strong></span>
+            <span class="knife-score" style="color:#F5B83D">74 <span class="muted">/ 92 (-18)</span></span>
+          </div>
+          <div class="bar-wrap" style="margin:8px 0 10px">
+            <div class="bar-bm" style="width:92%"></div>
+            <div class="bar-ours" style="width:74%;background:#F5B83D"></div>
+          </div>
+          <div class="knife-body"><strong>病灶：</strong>06_home_forge 中的蓝色装备卡面偏扁平、图标略小显朴素；紫/橙/红高阶品质卡虽有换色，但缺少金角雕饰、流光边框、背景暗纹与「一眼就很贵很想抽」的收集欲望感。</div>
+          <div class="knife-fix"><strong>轻量化解法：</strong>重做蓝/紫/橙/红/神锻5阶独立品质卡框（高阶叠角花纹+循环流光扫边），装备图标放大+15%并补内背光晕，把品质跃迁的心理爽感拉满。</div>
+        </div>
+        <div class="knife-card">
+          <div class="knife-head">
+            <span><span class="tag">K7</span> <strong>信息密度与视觉呼吸感</strong></span>
+            <span class="knife-score" style="color:#F5B83D">79 <span class="muted">/ 90 (-11)</span></span>
+          </div>
+          <div class="bar-wrap" style="margin:8px 0 10px">
+            <div class="bar-bm" style="width:90%"></div>
+            <div class="bar-ours" style="width:79%;background:#F5B83D"></div>
+          </div>
+          <div class="knife-body"><strong>病灶：</strong>09_home_shop 在精美大鼓插画上密集叠了黑条提示+代币栏+勾选框+3个按钮，略微遮挡主视觉焦点；锻造背包空格区显空荡。</div>
+          <div class="knife-fix"><strong>轻量化解法：</strong>招募页压缩说明文字进角落小问号图标、释放大鼓主体视觉呼吸区；背包空格加微弱玄铁印记暗纹与「一键熔炼/获取指引」轻柔占位。</div>
+        </div></div>
+  </section>
+
+  <section class="panel">
+    <h2>冲击 T0（85+ 分）分阶段作战路线图</h2>
+    <div class="roads">
+        <div class="road-card">
+          <div class="road-title">Sprint E1 · UI 精细度与活景动效大跃迁（最高 ROI，直击肉眼差距）</div>
+          <div class="road-meta">工期：4 天 · 预期收益：<strong>综合总分 79.9 → 83.2（+3.3 分）</strong></div>
+          <div class="road-goal">把 D1（71→85）与 D2（77→83）一次拉入准 T0 档，让玩家打开前 3 秒肉眼直接感到「这游戏精致得像大厂顶作」</div>
+          <ul><li>【K1 材质替换】锻造/英雄/招募二级面板平涂卡片全部替换为 2×Retina 手绘青石/鎏金卷轴 9-Slice 底板与雕花暗纹槽位</li><li>【K3 活景扫光】全核心金/红主按钮实装 Shader 斜角流光扫光；主城/战场叠加飘叶/火星/云影轻量动态粒子层</li><li>【K2+K4+K6 视觉贵气】统一锻造主角/主城预览图画风线宽，升级 6 大主标题鎏金艺术字与蓝/紫/橙/红/神锻 5 阶流光品质卡框</li></ul>
+        </div>
+        <div class="road-card">
+          <div class="road-title">Sprint E2 · 轻社交「聚义助战 + 微信群榜」裂变闭环</div>
+          <div class="road-meta">工期：5 天 · 预期收益：<strong>综合总分 83.2 → 84.5（+1.3 分）</strong></div>
+          <div class="road-goal">把 D8（74→86）从单机打榜升级为轻量化社交裂变引擎，拉动自然新增与卡关回流，同时坚守不逼肝体面基因</div>
+          <ul><li>【聚义借将分红】玩家卡关时可一键借好友/大佬 4★ 满星神将助战 1 局；被借方上线收「义气元宝分红」红点，天然双向拉活</li><li>【微信群战力/破关炫耀卡】通关整十关/百关破界/无尽新高自动生成高定战报分享图，进群自动触发群内排行比拼</li><li>【3 人聚义小队周宝箱】极简 3 人轻组队共同攒周活跃领传说碎片，零重度公会打卡负担</li></ul>
+        </div>
+        <div class="road-card">
+          <div class="road-title">Sprint E3 · 战斗割草打击层次 + 畅玩卡/零广破冰闭环（冲破 T0 门槛）</div>
+          <div class="road-meta">工期：3 天 · 预期收益：<strong>综合总分 84.5 → 86.1（正式迈入 T0 档！）</strong></div>
+          <div class="road-goal">结合 v1.5.0 线上 48h 真实漏斗，拉升 D3（82→88）与 D9（78→85），正式跨过 85.0 分 T0 行业天花板线</div>
+          <ul><li>【K5 战场层次与打击感】重调战场中路石板景深+城墙底座AO影，强化元素反应与 4★ 大招双层光柱+暴击数字挤压弹跳</li><li>【D9 零广破冰与畅玩卡】强化微信官方畅玩卡露出+「首看激励视频必得传说碎片」破冰任务，推升广告渗透率与 ARPDAU</li><li>【D4 实测漏斗精修】基于 v1.5.0 线上真实 15m/D1/D7 留存数据，对掉队率最高的 2 个关卡或节点做外科微调</li></ul>
+        </div></div>
+  </section>
+</div>
+</body>
+</html>
