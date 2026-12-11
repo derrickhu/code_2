@@ -46,7 +46,7 @@ namespace Liangshan
         /// <summary>8. 体力与集市补给（体力弹窗 +30 / 集市免费体力 / 集市免费元宝 / 每日福利再领一份）</summary>
         public const string Supply = "adunit-a5c4648f0684f5dd";
 
-        /// <summary>9. 巡山与副本加次（快速巡山 2 小时收益 / 主线扫荡 / 日常挑战加次数 / 智取生辰纲加次数 / 双寨联防加次数）</summary>
+        /// <summary>9. 巡山与副本加次（快速巡山 2 小时收益 / 主线扫荡 / 日常挑战加次数 / 智取生辰纲加次数 / 双寨联防加次数 / 无尽守寨加次数）</summary>
         public const string PatrolDungeon = "adunit-62f998d1facdad7d";
 
         // ==================== 插屏广告位（共 1 个） ====================
@@ -59,7 +59,7 @@ namespace Liangshan
         /// <summary>11. 主界面悬浮单格原生模板（可选；留空完全不创建，不影响界面）</summary>
         public const string CustomFloat = "";
 
-        /// <summary>游戏内全部 28 个激励视频细分埋点场景（与全工程 Ads.Show / FakeAd 调用点一一对齐，由 AdsIntegrityTests 自动校验）。</summary>
+        /// <summary>游戏内全部 29 个激励视频细分埋点场景（与全工程 Ads.Show / FakeAd 调用点一一对齐，由 AdsIntegrityTests 自动校验）。</summary>
         public static readonly string[] AllRewardedScenes =
         {
             "revive",
@@ -70,7 +70,7 @@ namespace Liangshan
             "recruit", "totem_pull",
             "gear_box", "gear_temper", "gear_melt2", "gear_smith_wash", "gear_smith_craft", "gear_trial",
             "stamina", "shop_stamina", "shop_ingot", "welfare_double",
-            "idle", "main_sweep", "daily_extra", "escort_extra", "coop_extra_try",
+            "idle", "main_sweep", "daily_extra", "escort_extra", "coop_extra_try", "endless_extra",
         };
 
         /// <summary>按细分场景解析微信激励视频 adUnitId。</summary>
@@ -123,6 +123,7 @@ namespace Liangshan
                 case "daily_extra":
                 case "escort_extra":
                 case "coop_extra_try":
+                case "endless_extra":
                     specific = PatrolDungeon;
                     break;
                 default:
@@ -167,7 +168,8 @@ namespace Liangshan
                 case "main_sweep":
                 case "daily_extra":
                 case "escort_extra":
-                case "coop_extra_try": return "reward_patrol_dungeon";
+                case "coop_extra_try":
+                case "endless_extra": return "reward_patrol_dungeon";
                 default: return "reward_default";
             }
         }

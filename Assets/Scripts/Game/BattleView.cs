@@ -96,6 +96,7 @@ namespace Liangshan
         };
 
         readonly GateDoor[] _doors = new GateDoor[2];
+        SpriteRenderer _affixGlow;
         public float GateOpen => _doors[0] == null ? 0f : Mathf.Max(_doors[0].Openness, _doors[1].Openness);
 
         void FitField()
@@ -110,6 +111,21 @@ namespace Liangshan
             float h = HeightFor(lay);
             float w = h * 1080f / 1920f;
             _bg.sprite = Art.Img(B.Stage.Bg);
+            // v1.5.0 第 11~20 章与无尽守寨专属天色氛围分级（零重画大图消除重复感）
+            var af = B.Stage.Affix;
+            _bg.color = af != null && !string.IsNullOrEmpty(af.TintHex) ? Pal.Hex(af.TintHex) : Color.white;
+            if (af != null && !string.IsNullOrEmpty(af.GlowHex))
+            {
+                if (_affixGlow == null)
+                    _affixGlow = WorldFx.Additive(WorldFx.Spr(_world, Art.SoftDot, Vector2.zero, 1f, -94, Color.clear, "affixGlow"));
+                _affixGlow.color = Pal.Hex(af.GlowHex).A(0.18f);
+                _affixGlow.transform.localPosition = new Vector2(0f, camTop - 2.4f);
+                _affixGlow.transform.localScale = new Vector3(w * 1.15f, h * 0.42f, 1f);
+            }
+            else if (_affixGlow != null)
+            {
+                _affixGlow.color = Color.clear;
+            }
             float cy = BgSeam + (lay.Seam - 0.5f) * h;
             _bg.transform.localPosition = new Vector2(0, cy);
             _bg.transform.localScale = Vector3.one * h;
@@ -932,7 +948,7 @@ namespace Liangshan
                     var body = p + new Vector2(0, 0.48f);
                     var fly = body - Layout.LordOrigin.ToV();
                     fly = fly.sqrMagnitude < 1e-4f ? Vector2.up : fly.normalized;
-                    Color skinTint = e.Value == 1 ? Pal.Hex("6AD4FF") : e.Value == 2 ? Pal.Hex("FF6B3A") : e.Value == 3 ? Pal.Hex("C682FF") : WorldFx.QiIce;
+                    Color skinTint = e.Value == 1 ? Pal.Hex("6AD4FF") : e.Value == 2 ? Pal.Hex("FF6B3A") : e.Value == 3 ? Pal.Hex("C682FF") : e.Value == 4 ? Pal.Hex("F6B848") : WorldFx.QiIce;
                     fx.CrimsonCrescent(body, fly, e.Crit);
                     fx.SlashHitFlare(body, e.Crit);
                     fx.Ring(body, e.Crit ? 0.85f : 0.66f, skinTint.A(0.88f), 0.24f, 9622);
@@ -1699,7 +1715,9 @@ namespace Liangshan
                 ? $"前排冰封！本局全军终伤 +{e.Value * 4}%（{e.Value}/5层）"
                 : e.Slot == 2
                     ? $"烈焰焚营！本局全军攻速 +{e.Value * 3}%（{e.Value}/5层）"
-                    : $"星宿破阵击退！本局全军终伤 +{e.Value * 5}%（{e.Value}/5层）";
+                    : e.Slot == 4
+                        ? $"天罡帅印破甲！本局全军终伤 +{e.Value * 6}% · 攻速 +{e.Value * 2.5f:0.#}%（{e.Value}/5层）"
+                        : $"星宿破阵击退！本局全军终伤 +{e.Value * 5}%（{e.Value}/5层）";
             Hud.Banner($"{d.Name} · {d.SkillName}", stackDesc, col, d.Portrait, true);
             fx.GroundWave(p, 6.2f, col, 0.72f, 159, 0.55f);
             fx.Ring(p, 8.4f, col, 0.75f);

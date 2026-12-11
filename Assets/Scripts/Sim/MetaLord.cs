@@ -52,7 +52,7 @@ namespace Liangshan.Sim
         // 1. 武器幻化（首批 4 把，收集永久加攻，穿戴改剑气机制）
         // ============================================================
 
-        public const int WeaponSkinCount = 4;
+        public const int WeaponSkinCount = 5;
 
         public static readonly WeaponSkinDef[] WeaponSkins =
         {
@@ -84,13 +84,20 @@ namespace Liangshan.Sim
                 Desc = "雷链斩首",
                 EffectDesc = "命中劈落 3 道连锁天雷（40% 伤），对首领 +25%。"
             },
+            new WeaponSkinDef
+            {
+                Id = 4, Name = "天罡太阿剑", Title = "至尊神剑", Icon = "wp_tai_e", TintHex = "F6B848",
+                CollectAtk = 75, FreeStage = 150, IngotCost = 2200,
+                Desc = "太阿破罡",
+                EffectDesc = "附挂火雷双印触发元素联招 + 追劈星穹雷斩，对首领 +35%。"
+            },
         };
 
         // ============================================================
-        // 1B. 华服 · 寨主法相（阶段三精装：真换装 + 收集属性 + 专属法相技）
+        // 1B. 华服 · 寨主法相（阶段三精装 + v1.5.0 破百大元帅：真换装 + 收集属性 + 专属法相技）
         // ============================================================
 
-        public const int LordSkinCount = 4;
+        public const int LordSkinCount = 5;
 
         public static readonly LordSkinDef[] LordSkins =
         {
@@ -125,6 +132,14 @@ namespace Liangshan.Sim
                 SkillDesc = "每2剑全屏击退破甲 · 终伤+5%×5",
                 SynergyDesc = "配「紫电惊雷」：追加 2 道锁头天雷",
                 CollectAtk = 48, CollectWallPct = 0.16f, FreeStage = 70, IngotCost = 1800, SynergyWeaponId = 3
+            },
+            new LordSkinDef
+            {
+                Id = 4, Name = "平辽大元帅", Title = "天罡", Portrait = "lord_marshal", BattleArt = "lord_marshal",
+                TintHex = "E69A28", SkillName = "天罡帅印", SkillTag = "破百·全能",
+                SkillDesc = "每2剑240%破甲24% · 终伤+6%×5",
+                SynergyDesc = "配「天罡太阿剑」：爆印回墙 3%",
+                CollectAtk = 72, CollectWallPct = 0.22f, FreeStage = 120, IngotCost = 2400, SynergyWeaponId = 4
             },
         };
 

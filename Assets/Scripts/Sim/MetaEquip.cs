@@ -943,6 +943,12 @@ namespace Liangshan.Sim
                 lo.StartCoins += 60;
                 lo.WallShieldPct = Math.Min(0.45f, lo.WallShieldPct + 0.15f);
             }
+            // v1.5.0「天罡神铸」共鸣光环（穿戴 T11+ 神兵 2/4/6 件自动激活，给 101~200 关掉装带来实质质变！）
+            int godCnt = GodForgeEquippedCount(s, gearTrial ? 1 : 0);
+            lo.GodForgeCount = godCnt;
+            if (godCnt >= 2) lo.ReactionDmgMul += 0.20f;
+            if (godCnt >= 4) { lo.Atk *= 1.12f; lo.StartCoins += 40; }
+            if (godCnt >= 6) { lo.DmgMul += 0.18f; lo.Star4WallHealPct += 0.05f; }
         }
     }
 }

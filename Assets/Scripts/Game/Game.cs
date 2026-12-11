@@ -323,7 +323,9 @@ namespace Liangshan
             if (st.BossWave > 0) Add(st.BossKind);
             foreach (var k in st.EliteKinds) Add(k);
             foreach (var t in st.Troops) Add(t.Kind);
-            if (st.PorterWaves.Length > 0) Add(EnemyKind.Porter);
+            if (st.PorterWaves.Length > 0 || st.Mode == StageMode.Endless) Add(EnemyKind.Porter);
+            if (st.Mode == StageMode.Endless)
+                foreach (var bk in Defs.BossOrder) Add(bk);
             return list;
         }
 
@@ -383,6 +385,12 @@ namespace Liangshan
             if (!Play(st)) _coopAlly = null;
         }
 
+        public void StartEndless()
+        {
+            Meta.EnsureEndlessWeek(Profile.S, Profile.TodayCst);
+            Play(Defs.EndlessStage(Meta.EndlessWeekOf(Profile.TodayCst)));
+        }
+
         /// <summary>出征检查体力和次数：主线耗体力，校场演武、生辰纲与双寨联防免体力。</summary>
         public bool Play(LevelDef st)
         {
@@ -392,6 +400,11 @@ namespace Liangshan
             int maxEscort = Meta.EscortTriesMax + s.AdEscortTries;
             if (st.Mode == StageMode.Daily && s.DailyTries >= maxDaily && !auto) { Ui.Toast("今日挑战次数已用完", 200); return false; }
             if (st.Mode == StageMode.Coop && Meta.CoopTriesLeft(s) <= 0 && !auto) { Ui.Toast("今日双寨联防次数已用完", 200); return false; }
+            if (st.Mode == StageMode.Endless)
+            {
+                Meta.EnsureEndlessWeek(s, Profile.TodayCst);
+                if (Meta.EndlessTriesLeft(s) <= 0 && !auto) { Ui.Toast("今日无尽守寨次数已用完", 200); return false; }
+            }
             if (st.Mode != StageMode.Coop) _coopAlly = null;
             bool freeFirstGuide = st.Mode == StageMode.Main && st.No == 1 && s.Cleared == 0 && s.Battles == 0 && s.GuideStage == Meta.GuideNone;
             bool needStamina = st.Mode == StageMode.Main && !freeFirstGuide;
@@ -429,6 +442,10 @@ namespace Liangshan
             if (st.Mode == StageMode.Coop)
             {
                 if (!auto) s.CoopTries++;
+            }
+            if (st.Mode == StageMode.Endless)
+            {
+                if (!auto) s.EndlessTries++;
             }
             if (st.Mode == StageMode.Main) s.Selected = st.No;
             Profile.Save();
@@ -504,6 +521,10 @@ namespace Liangshan
                 && st.Mode == StageMode.Main && st.No == 1;
             _seed = _autoSkill >= 0 ? 20261031 + _autoSkill : Environment.TickCount;
             _battle.Begin(_seed, st, lo, tutorial);
+            if (st.Affix != null)
+            {
+                _battle.Hud?.Banner($"天时 · {st.Affix.Name}", st.Affix.Desc, Pal.Hex(st.Affix.GlowHex), "ic_flag", true);
+            }
             if (_battle.B.WaveLeaped)
             {
                 _battle.Hud?.QueueCoin(180);
@@ -561,13 +582,28 @@ namespace Liangshan
             }
             _floatLayer.SetAsFirstSibling();
             Sfx.PlayMusic(st.Mode == StageMode.Main && st.IsChapterBoss ? Bgm.Boss : Bgm.Battle);
-            string mode = st.Mode == StageMode.Daily ? "daily" : st.Mode == StageMode.Escort ? "escort" : st.Mode == StageMode.Coop ? "coop" : "main";
+            string mode = st.Mode == StageMode.Daily ? "daily" : st.Mode == StageMode.Escort ? "escort" : st.Mode == StageMode.Coop ? "coop" : st.Mode == StageMode.Endless ? "endless" : "main";
             Analytics.LevelStart(st.No, st.Title, mode);
         }
 
         Rewards Compute(Battle b, bool win)
         {
             if (b.Stage.Mode == StageMode.Escort && _escortRecordOnly) return new Rewards();
+            if (b.Stage.Mode == StageMode.Endless)
+            {
+                var r = new Rewards();
+                int w = b.EndlessClearedWaves;
+                if (w > 0)
+                {
+                    r.Add(Cur.Copper, 800 + w * 260 + Math.Min(4000, b.Kills * 2));
+                    r.Add(Cur.Iron, 6 + w * 2);
+                    r.Add(Cur.ForgeStone, Math.Max(4, w * 2));
+                    r.Add(Cur.Silk, 80 + w * 28);
+                    if (w >= 10) r.Add(Cur.Meteor, Math.Min(8, w / 5));
+                    if (w >= 15) r.Add(Cur.Refine, Math.Min(6, w / 5));
+                }
+                return r;
+            }
             return Meta.BattleRewards(Profile.S, b.Stage, win, b.Wave, b.WallMax > 0 ? b.Wall / b.WallMax : 0, b.PortersKilled, new Rng(_seed ^ 0x5A5A));
         }
 
@@ -578,6 +614,19 @@ namespace Liangshan
         {
             if (_settled) return _last;
             _settled = true;
+            if (b.Stage.Mode == StageMode.Endless)
+            {
+                if (b.EndlessClearedWaves > 0) Analytics.LevelClear(b.EndlessClearedWaves, b.Kills);
+                else Analytics.LevelFail("endless_0", Math.Max(1, b.Wave), b.Kills);
+                var es = Profile.S;
+                var er = Meta.FinishEndless(es, Profile.TodayCst, b.EndlessClearedWaves, b.Kills, new Rng(_seed ^ 0x5A5A), out bool newRec);
+                if (newRec) Ui.Toast($"刷新本周无尽纪录：守住第 {b.EndlessClearedWaves} 波！", 240);
+                Meta.MarkSeen(es, b.Seen);
+                Profile.Save();
+                if (b.EndlessClearedWaves > 0) RankService.SubmitIfChanged();
+                _last = er;
+                return er;
+            }
             if (win) Analytics.LevelClear(b.Wave, b.Kills);
             else Analytics.LevelFail("lose", b.Wave, b.Kills);
             var s = Profile.S;

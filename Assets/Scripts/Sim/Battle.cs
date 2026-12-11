@@ -256,6 +256,9 @@ namespace Liangshan.Sim
         public bool WaveLeaped { get; private set; }
         public int ReactionCount { get; private set; }
         public readonly int[] ReactionHits = new int[4];
+        float _stormPulseT = 10f;
+        /// <summary>无尽守寨当前已成功守住的完整波次数（用于周榜排名与里程碑校验）。</summary>
+        public int EndlessClearedWaves => Stage.Mode == StageMode.Endless ? Math.Max(0, _cleared ? Wave : Wave - 1) : 0;
 
         public int WallRescueUsed;
         public float WallRescueCd;
@@ -826,6 +829,8 @@ namespace Liangshan.Sim
                     Coins += coin;
                     Emit(Ev.Coin, sb.Pos, b, coin, h);
                 }
+                if (star == 4 && Lo.Star4WallHealPct > 0f && Wall > 0f && Wall < WallMax)
+                    HealWall(WallMax * Lo.Star4WallHealPct, sb.Pos, sb.Unit.Hero);
                 if (star == 4 && !_starDone[(int)sb.Unit.Hero]) OpenStar(sb.Unit.Hero, sb);
                 return true;
             }
@@ -1367,6 +1372,26 @@ namespace Liangshan.Sim
                 ComboT -= dt;
                 if (ComboT <= 0f) { Combo = 0; ComboTier = 0; }
             }
+            if (Stage.Affix != null && Stage.Affix.StormShockPulse)
+            {
+                _stormPulseT -= dt;
+                if (_stormPulseT <= 0f)
+                {
+                    _stormPulseT = 12f;
+                    Enemy firstTarget = null;
+                    for (int i = 0; i < Enemies.Count; i++)
+                    {
+                        var e = Enemies[i];
+                        if (e.Dead || e.Escaped || e.Diving) continue;
+                        e.ShockT = Math.Max(e.ShockT, 5f);
+                        e.Vuln = Math.Max(e.Vuln, 0.12f);
+                        e.VulnT = Math.Max(e.VulnT, 5f);
+                        if (firstTarget == null || e.Pos.Y < firstTarget.Pos.Y) firstTarget = e;
+                    }
+                    if (firstTarget != null)
+                        Events.Add(new BattleEvent { Type = Ev.Hit, Shot = ShotKind.Lightning, From = new V2(firstTarget.Pos.X, firstTarget.Pos.Y + 3.4f), Pos = firstTarget.Pos, Hero = Lineup[0], EnemyId = firstTarget.Id, Radius = 1.6f });
+                }
+            }
             for (int i = 0; i < _ultHaste.Length; i++) if (_ultHaste[i] > 0) _ultHaste[i] -= dt;
             _nearWallEnemy = false;
             foreach (var e in Enemies)
@@ -1536,20 +1561,40 @@ namespace Liangshan.Sim
                 int pack = kind == EnemyKind.Hound ? 2 : 1;
                 for (int k = 0; k < pack; k++) _queue.Add((Math.Max(t0 + 0.1f, at + k * 0.32f), kind, gate));
             }
-            if (Array.IndexOf(Stage.EliteWaves, w) >= 0)
+            if (Stage.Mode == StageMode.Endless)
             {
-                var ek = EliteKind(w);
-                bool wave4Lead = Stage.BossWave == 0 && Stage.Mode == StageMode.Main && w == Balance.Current.WaveStage.MainBossWave;
-                _queue.Add((t0 + (wave4Lead ? 0.8f : 1.0f), ek, wave4Lead ? w % 2 : _rng.Int(2)));
-                Events.Add(new BattleEvent { Type = Ev.EliteComing, Slot = (int)ek, Value = w });
+                if (w >= 5 && w % 5 == 0)
+                {
+                    if (Wall > 0f && Wall < WallMax) HealWall(WallMax * 0.06f, new V2(0, Layout.WallRowY), Lineup[0]);
+                    var ek = Stage.EliteKinds[((w / 5 - 1 + Stage.EndlessWeek) % Stage.EliteKinds.Length + Stage.EliteKinds.Length) % Stage.EliteKinds.Length];
+                    _queue.Add((t0 + 1.0f, ek, w % 2));
+                    Events.Add(new BattleEvent { Type = Ev.EliteComing, Slot = (int)ek, Value = w });
+                    _queue.Add((t0 + 3.2f, EnemyKind.Porter, (w + 1) % 2));
+                }
+                if (w >= 10 && w % 10 == 0)
+                {
+                    var bk = Defs.BossOrder[((w / 10 - 1 + Stage.EndlessWeek) % Defs.BossOrder.Length + Defs.BossOrder.Length) % Defs.BossOrder.Length];
+                    _queue.Add((t0 + 0.8f, bk, w % 2));
+                    Events.Add(new BattleEvent { Type = Ev.BossComing, Slot = (int)bk, Value = w });
+                }
             }
-            if (Array.IndexOf(Stage.PorterWaves, w) >= 0)
-                for (int i = 0; i < Stage.PorterCount; i++)
-                    _queue.Add((t0 + 3f + i * 2.2f, EnemyKind.Porter, _rng.Int(2)));
-            if (w == Stage.BossWave)
+            else
             {
-                _queue.Add((t0 + 0.8f, Stage.BossKind, w % 2));
-                Events.Add(new BattleEvent { Type = Ev.BossComing, Slot = (int)Stage.BossKind, Value = w });
+                if (Array.IndexOf(Stage.EliteWaves, w) >= 0)
+                {
+                    var ek = EliteKind(w);
+                    bool wave4Lead = Stage.BossWave == 0 && Stage.Mode == StageMode.Main && w == Balance.Current.WaveStage.MainBossWave;
+                    _queue.Add((t0 + (wave4Lead ? 0.8f : 1.0f), ek, wave4Lead ? w % 2 : _rng.Int(2)));
+                    Events.Add(new BattleEvent { Type = Ev.EliteComing, Slot = (int)ek, Value = w });
+                }
+                if (Array.IndexOf(Stage.PorterWaves, w) >= 0)
+                    for (int i = 0; i < Stage.PorterCount; i++)
+                        _queue.Add((t0 + 3f + i * 2.2f, EnemyKind.Porter, _rng.Int(2)));
+                if (w == Stage.BossWave)
+                {
+                    _queue.Add((t0 + 0.8f, Stage.BossKind, w % 2));
+                    Events.Add(new BattleEvent { Type = Ev.BossComing, Slot = (int)Stage.BossKind, Value = w });
+                }
             }
             if (w == Stage.RageWave && !ScriptedTutorial)
             {
@@ -1572,8 +1617,12 @@ namespace Liangshan.Sim
             var def = Defs.Enemy(kind);
             bool stageLead = def.IsBoss || (!at.HasValue && def.Rank == EnemyRank.Elite && Stage.BossWave == 0
                 && Stage.Mode == StageMode.Main && Wave == Balance.Current.WaveStage.MainBossWave);
-            float tough = def.Big ? 1f : Defs.Tough(Wave);
-            float hp = def.Hp * Defs.HpScale(Wave) * tough * Stage.HpMul * (stageLead ? Stage.BossMul : 1f);
+            float tough = def.Big ? 1f : Defs.Tough(Stage.Mode == StageMode.Endless ? Math.Min(10, Wave) : Wave);
+            float waveHp = Stage.Mode == StageMode.Endless
+                ? Defs.HpScale(Math.Min(10, Wave)) * (float)Math.Pow(1.16, Math.Max(0, Wave - 1))
+                : Defs.HpScale(Wave);
+            float affixHp = Stage.Affix != null && Stage.Affix.EnemyHpMul > 0f ? Stage.Affix.EnemyHpMul : 1f;
+            float hp = def.Hp * waveHp * tough * Stage.HpMul * affixHp * (stageLead ? Stage.BossMul : 1f);
             if (ScriptedTutorial) hp *= stageLead ? 0.65f : 0.78f;
             int g = gate < 0 ? _rng.Int(2) : gate;
             float gx = Layout.GateX[g];
@@ -1630,6 +1679,7 @@ namespace Liangshan.Sim
         {
             float pace = e.Def.IsBoss ? Defs.BossPace : (e.IsStageLeader ? Math.Min(1f, 0.295f / Math.Max(0.12f, e.Def.Speed) * Defs.BossPace) : 1f);
             float s = e.Def.Speed * (Rage ? Balance.Current.WaveStage.RageSpeedMul : 1f) * pace;
+            if (Stage.Affix != null && Stage.Affix.EnemySpeedMul > 0f) s *= Stage.Affix.EnemySpeedMul;
             if (e.SlowT > 0) s *= 0.55f;
             if (e.ChargeT > 0) s *= 5f;
             if (e.Def.Kind == EnemyKind.ShiWen && e.Hp < e.MaxHp * 0.5f) s *= 1.3f;
@@ -1978,7 +2028,7 @@ namespace Liangshan.Sim
         public float HeroDmgMul(HeroId h)
         {
             var d = Defs.Hero(h);
-            float avatarDmg = Lo.LordSkin == 1 ? AvatarStacks * 0.04f : Lo.LordSkin == 3 ? AvatarStacks * 0.05f : 0f;
+            float avatarDmg = Lo.LordSkin == 1 ? AvatarStacks * 0.04f : Lo.LordSkin == 3 ? AvatarStacks * 0.05f : Lo.LordSkin == 4 ? AvatarStacks * 0.06f : 0f;
             float baseGlobal = Lo.DmgMul
                 + Math.Min(5, LordCastStacks) * Lo.LordCastDmgStack
                 + avatarDmg
@@ -1991,13 +2041,23 @@ namespace Liangshan.Sim
             m *= Math.Max(0.3f, 1f + Stat(h, Eff.Dmg)) * (1f + DmgAura);
             if (_awakened[(int)h]) m *= 1f + Defs.AwakenDmgBonus;
             if (Stage.BuffRole.HasValue && d.Kind == Stage.BuffRole.Value) m *= 1f + Stage.BuffPct;
+            if (Stage.Affix != null)
+            {
+                if (d.Kind == Role.Archer && Stage.Affix.ArcherDmgAdd > 0f) m *= 1f + Stage.Affix.ArcherDmgAdd;
+                if (d.Kind == Role.Bomber && Stage.Affix.BomberDmgAdd > 0f) m *= 1f + Stage.Affix.BomberDmgAdd;
+            }
             if (ForgeT > 0) m *= 1f + ForgeV;
             if (ScriptedTutorial) m *= 1.12f;
             return m;
         }
 
-        /// <summary>好汉攻击：伤害倍率 × 星级 × 等级带来的技能伤害。技能一下（或法师一跳）的伤害再乘系数。</summary>
-        public float HeroAtk(HeroId h, int star) => HeroDmgMul(h) * Defs.StarMul[star - 1] * Lo.SkillPow[(int)h];
+        /// <summary>好汉攻击：伤害倍率 × 星级 × 等级带来的技能伤害（含 Lv.45 星宿终焉 3★/4★ 终伤 +22%）。</summary>
+        public float HeroAtk(HeroId h, int star)
+        {
+            float m = HeroDmgMul(h) * Defs.StarMul[star - 1] * Lo.SkillPow[(int)h];
+            if (star >= 3 && Lo.HeroBreak45 != null && Lo.HeroBreak45[(int)h]) m *= 1.22f;
+            return m;
+        }
 
         public float AtkPower(HeroId h, int star) => Defs.Hero(h).Coef * HeroAtk(h, star);
 
@@ -2070,6 +2130,8 @@ namespace Liangshan.Sim
         {
             float m = Lo.AllSpeed * Lo.HeroSpeed[(int)h] * Math.Max(0.3f, 1f + Stat(h, Eff.Speed)) * (1f + Aura) * (HasteT > 0 ? HasteMul : 1f) * (_awakened[(int)h] ? 1f + Defs.AwakenSpeedBonus : 1f);
             if (Lo.LordSkin == 2 && AvatarStacks > 0) m *= 1f + AvatarStacks * 0.03f;
+            if (Lo.LordSkin == 4 && AvatarStacks > 0) m *= 1f + AvatarStacks * 0.025f;
+            if (Stage.Affix != null && Stage.Affix.AllSpeedAdd > 0f) m *= 1f + Stage.Affix.AllSpeedAdd;
             if (_mechFlagT > 0f) m *= 1f + _mechFlagSpd;
             if (_ultHaste[(int)h] > 0) m *= h == HeroId.YanQing ? 1.45f : 1.35f;
             if (h == HeroId.WuSong && _nearWallEnemy && HasSig(h)) m *= 1f + HeroKits.Of(h).SigV;
@@ -2097,7 +2159,23 @@ namespace Liangshan.Sim
         public float CritRate(HeroId h) => Math.Min(0.85f, Lo.Crit + _bondCrit + Stat(h, Eff.Crit) + (_mechFlagT > 0f ? _mechFlagCrit : 0f) + ComboCritBonus);
 
         public float UltCd(HeroId h)
-            => Defs.Hero(h).UltCd * Lo.UltCd * (Lo.Lv[(int)h] >= 25 ? 0.85f : 1f) * (1f - Math.Min(0.6f, Stat(h, Eff.UltCd)));
+        {
+            float cd = Defs.Hero(h).UltCd * Lo.UltCd * (Lo.Lv[(int)h] >= 25 ? 0.85f : 1f) * (1f - Math.Min(0.6f, Stat(h, Eff.UltCd)));
+            if (Lo.HeroBreak45 != null && Lo.HeroBreak45[(int)h])
+            {
+                var best = SlotOf(h);
+                if (best?.Unit != null && best.Unit.Star >= 3) cd *= 0.85f;
+            }
+            return cd;
+        }
+
+        float HeroCritMul(HeroId h)
+        {
+            float c = Lo.CritDmg;
+            if (Stage.Affix != null && Stage.Affix.CritDmgAdd > 0f) c += Stage.Affix.CritDmgAdd;
+            if (Lo.HeroBreak35 != null && Lo.HeroBreak35[(int)h]) c += 0.25f;
+            return c;
+        }
 
         /// <summary>控制效果：(时长, 几率)。自带必控（套索、渔网）的强化加时长，其余加几率。</summary>
         public (float dur, float chance) StunOf(HeroId h)
@@ -2948,8 +3026,9 @@ namespace Liangshan.Sim
                 s.Hit.Add(e.Id);
                 bool crit = s.Split || _rng.Chance(Math.Min(0.85f, Lo.Crit));
                 float dmg = crit ? s.Damage * Lo.CritDmg : s.Damage;
-                // 武器幻化「紫电惊雷」：对首领额外 +25% 伤害
+                // 武器幻化「紫电惊雷」+25% /「天罡太阿剑」+35% 首领斩杀
                 if (Lo.WeaponSkin == 3 && e.Def.IsBoss) dmg *= 1.25f;
+                else if (Lo.WeaponSkin == 4 && e.Def.IsBoss) dmg *= 1.35f;
                 DamageLord(e, dmg, crit);
                 if (!e.Dead)
                 {
@@ -2990,6 +3069,27 @@ namespace Liangshan.Sim
                             bolts++;
                             DamageLord(o, s.Damage * 0.40f, false);
                             Events.Add(new BattleEvent { Type = Ev.Hit, From = e.Pos, Pos = o.Pos, Shot = ShotKind.Lightning, Radius = 0.55f, EnemyId = o.Id });
+                        }
+                    }
+                    // 武器幻化 4「天罡太阿剑」：附挂火雷双印记触发元素联招 + 3 道星穹天雷（48%伤）
+                    else if (Lo.WeaponSkin == 4)
+                    {
+                        e.FireT = Math.Max(e.FireT, 4.5f);
+                        e.ShockT = Math.Max(e.ShockT, 4.5f);
+                        if (!thunderDone)
+                        {
+                            thunderDone = true;
+                            int bolts = 0;
+                            for (int k = 0; k < Enemies.Count && bolts < 3; k++)
+                            {
+                                var o = Enemies[k];
+                                if (o.Dead || o.Escaped || o.Id == e.Id) continue;
+                                if ((o.Pos - e.Pos).Len > 3.8f) continue;
+                                bolts++;
+                                DamageLord(o, s.Damage * 0.48f, true);
+                                if (!o.Dead) { o.FireT = Math.Max(o.FireT, 4f); o.ShockT = Math.Max(o.ShockT, 4f); }
+                                Events.Add(new BattleEvent { Type = Ev.Hit, From = e.Pos, Pos = o.Pos, Shot = ShotKind.Lightning, Radius = 0.65f, EnemyId = o.Id });
+                            }
                         }
                     }
                 }
@@ -3682,6 +3782,13 @@ namespace Liangshan.Sim
             var hd = Defs.Hero(h);
             var kit = HeroKits.Of(h);
             dmg *= Affinity(e.Def, hd, Lo.ArmorPen);
+            if (hd.Physical && Stage.Affix != null && Stage.Affix.EnemyPhysResistAdd > 0f)
+                dmg *= 1f - Stage.Affix.EnemyPhysResistAdd * (1f - Math.Max(0f, Math.Min(0.85f, Lo.ArmorPen)));
+            if (crit)
+            {
+                float extraCrit = HeroCritMul(h) - Lo.CritDmg;
+                if (extraCrit > 0.001f && Lo.CritDmg > 0.01f) dmg *= (Lo.CritDmg + extraCrit) / Lo.CritDmg;
+            }
             // 1 级个人特性增伤（斩杀 / 猎禽 / 破马 / 精英虎威 / 控将）
             if (kit.Trait == TraitKind.LowHpDmg && e.Hp < e.MaxHp * 0.4f) dmg *= 1f + kit.TraitV;
             else if (kit.Trait == TraitKind.EliteBonus && e.Big) dmg *= 1f + kit.TraitV;
@@ -3766,16 +3873,21 @@ namespace Liangshan.Sim
 
             if (e.ReactCd <= 0f)
             {
+                float reactMul = Math.Max(1f, Lo.ReactionDmgMul)
+                    * (Lo.HeroBreak35 != null && Lo.HeroBreak35[(int)h] ? 1.25f : 1f)
+                    * (Stage.Affix != null && Stage.Affix.AllReactMul > 0f ? Stage.Affix.AllReactMul : 1f);
+                float cdMul = Stage.Affix != null && Stage.Affix.ReactCdMul > 0f ? Stage.Affix.ReactCdMul : 1f;
                 _inReaction = true;
                 try
                 {
                     if ((hasFire && isThunder) || (hasShock && isFire))
                     {
                         triggered = true;
-                        e.ReactCd = 5.2f;
+                        e.ReactCd = 5.2f * cdMul;
                         e.ShockT = 0f;
                         e.FireT = 0f;
-                        float rd = Math.Max(6f, dmg * 0.27f);
+                        float afMul = Stage.Affix != null && Stage.Affix.FireThunderMul > 0f ? Stage.Affix.FireThunderMul : 1f;
+                        float rd = Math.Max(6f, dmg * 0.27f * reactMul * afMul);
                         int hit = 0;
                         for (int i = 0; i < Enemies.Count && hit < 3; i++)
                         {
@@ -3800,10 +3912,11 @@ namespace Liangshan.Sim
                     else if ((hasFire && isWind) || (hasWind && isFire))
                     {
                         triggered = true;
-                        e.ReactCd = 6.0f;
+                        e.ReactCd = 6.0f * cdMul;
                         e.WindT = 0f;
                         e.FireT = 0f;
-                        float rd = Math.Max(5f, dmg * 0.22f);
+                        float afMul = Stage.Affix != null && Stage.Affix.FireWindMul > 0f ? Stage.Affix.FireWindMul : 1f;
+                        float rd = Math.Max(5f, dmg * 0.22f * reactMul * afMul);
                         float spreadDps = Math.Max(e.BurnDps * 0.65f, rd * 0.10f);
                         HeroId burnSrc = e.BurnT > 0f ? e.BurnBy : h;
                         int hit = 0;
@@ -3833,10 +3946,11 @@ namespace Liangshan.Sim
                     else if ((hasWet && isThunder) || (hasShock && isWater))
                     {
                         triggered = true;
-                        e.ReactCd = 6.0f;
+                        e.ReactCd = 6.0f * cdMul;
                         e.WetT = 0f;
                         e.ShockT = 0f;
-                        float rd = Math.Max(5f, dmg * 0.20f);
+                        float afMul = Stage.Affix != null && Stage.Affix.WaterThunderMul > 0f ? Stage.Affix.WaterThunderMul : 1f;
+                        float rd = Math.Max(5f, dmg * 0.20f * reactMul * afMul);
                         Deal(e, rd, h, false, false, false);
                         if (!e.Dead)
                         {
@@ -4166,6 +4280,24 @@ namespace Liangshan.Sim
                         Events.Add(new BattleEvent { Type = Ev.Hit, Shot = ShotKind.Lightning, From = new V2(topTarget.Pos.X, topTarget.Pos.Y + 3.2f), Pos = topTarget.Pos, Hero = Lineup[0] });
                     }
                 }
+            }
+            else if (Lo.LordSkin == 4)
+            {
+                // 平辽大元帅 · 天罡帅印：全屏 240% 震场 + 24% 破甲 6s + 终伤/攻速双叠层；配天罡太阿剑引爆元素印记并回墙 3%
+                float baseDmg = Lo.Atk * 2.4f * Lo.DmgMul;
+                for (int i = 0; i < Enemies.Count; i++)
+                {
+                    var e = Enemies[i];
+                    if (e.Dead || e.Escaped) continue;
+                    e.Pos = new V2(e.Pos.X, Math.Min(Layout.SpawnY - 0.5f, e.Pos.Y + (e.Def.IsBoss ? 0.55f : 1.50f)));
+                    e.Vuln = Math.Max(e.Vuln, 0.24f);
+                    e.VulnT = Math.Max(e.VulnT, 6f);
+                    bool hasMark = e.FireT > 0f || e.WindT > 0f || e.WetT > 0f || e.ShockT > 0f || e.BurnT > 0f;
+                    float d = baseDmg * (Lo.WeaponSkin == 4 && hasMark ? 1.65f : 1f);
+                    DamageLord(e, d, Lo.WeaponSkin == 4 && hasMark);
+                }
+                if (Lo.WeaponSkin == 4 && Wall > 0f && Wall < WallMax)
+                    HealWall(WallMax * 0.03f, new V2(0, Layout.WallRowY), Lineup[0]);
             }
             Events.Add(new BattleEvent { Type = Ev.LordAvatar, Slot = Lo.LordSkin, Value = AvatarStacks, Pos = center });
         }
@@ -4552,6 +4684,18 @@ namespace Liangshan.Sim
                     }
                     break;
                 }
+            }
+            // v1.5.0 Lv.45「星宿终焉」：4★ 满星觉醒施放大招时额外追击 1 道星宿余震
+            if (u.Star >= 4 && Lo.HeroBreak45 != null && Lo.HeroBreak45[(int)hero] && focus != null && !focus.Dead)
+            {
+                float echo = power * 0.35f;
+                for (int i = 0; i < Enemies.Count; i++)
+                {
+                    var e = Enemies[i];
+                    if (e.Dead || e.Escaped || V2.Dist(e.Pos, at) > 2.2f) continue;
+                    Damage(e, echo, hero, true);
+                }
+                Events.Add(new BattleEvent { Type = Ev.Hit, Shot = ShotKind.Lightning, From = at + new V2(0, 2.8f), Pos = at, Hero = hero, Radius = 2.2f, Crit = true });
             }
         }
     }

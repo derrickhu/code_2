@@ -1025,14 +1025,23 @@ namespace Liangshan
             const float maxInnerW = 840f;
             string raw = s ?? "";
             bool hasRich = raw.IndexOf("<color=", StringComparison.OrdinalIgnoreCase) >= 0;
+            string plainRich = hasRich ? System.Text.RegularExpressions.Regex.Replace(raw, "<[^>]+>", "") : raw;
             string clean = hasRich ? raw : FormatCjkBody(raw);
             string wrapped = hasRich ? raw : FlowText(Root, clean, fontSz, Fonts.Heavy, maxInnerW);
-            float measuredW = hasRich ? Mathf.Min(maxInnerW, raw.Length * 36f) : WidestLine(Root, wrapped, fontSz, Fonts.Heavy);
+            float measuredW = hasRich
+                ? Mathf.Min(maxInnerW, WidestLine(Root, plainRich, fontSz, Fonts.Heavy))
+                : WidestLine(Root, wrapped, fontSz, Fonts.Heavy);
             int lines = 1;
             for (int i = 0; i < wrapped.Length; i++) if (wrapped[i] == '\n') lines++;
+            if (hasRich)
+            {
+                float fullW = WidestLine(Root, plainRich, fontSz, Fonts.Heavy);
+                int estLines = Mathf.Max(1, Mathf.CeilToInt(fullW / (maxInnerW - 24f)));
+                if (estLines > lines) lines = estLines;
+            }
 
             float pw = Mathf.Clamp(measuredW + 104f, 320f, 940f);
-            float ph = lines > 1 ? 56f + lines * 44f : 88f;
+            float ph = lines > 1 ? 64f + lines * 48f : 88f;
             var size = new Vector2(pw, ph);
             Image plate;
             Color ink;
@@ -1047,8 +1056,15 @@ namespace Liangshan
                 ink = Pal.Cream;
             }
             string shown = hasRich || bg.HasValue ? wrapped : TintNums(wrapped);
-            var lbl = Label(plate.transform, shown, fontSz, ink, Vector2.zero, new Vector2(pw - 64f, ph - 16f), TextAnchor.MiddleCenter, Fonts.Heavy);
+            var lbl = Label(plate.transform, shown, fontSz, ink, Vector2.zero, new Vector2(pw - 84f, ph - 20f), TextAnchor.MiddleCenter, Fonts.Heavy);
             lbl.lineSpacing = 1.08f;
+            float realH = lbl.preferredHeight;
+            if (realH > ph - 28f)
+            {
+                ph = Mathf.Ceil(realH + 38f);
+                plate.rectTransform.sizeDelta = new Vector2(pw, ph);
+                lbl.rectTransform.sizeDelta = new Vector2(pw - 84f, ph - 20f);
+            }
             plate.transform.SetAsLastSibling();
             Tween.Pop(plate.transform, 0.22f);
             Tween.Run(plate, 1.8f, k => { }, () => { if (plate) UnityEngine.Object.Destroy(plate.gameObject); });

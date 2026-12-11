@@ -86,7 +86,36 @@ namespace Liangshan.Sim
         public float Dps => Buff.HasValue ? 0 : Coef * Count * (Chan > 0 ? Chan / Tick : 1f) / System.Math.Max(Interval, Chan + 0.1f);
     }
 
-    public enum StageMode { Main, Daily, Escort, Coop }
+    public enum StageMode { Main, Daily, Escort, Coop, Endless }
+
+    /// <summary>v1.5.0「天罡外传」第 11~20 章天时词条与无尽守寨每周轮换主题：真正影响战斗策略、鼓励切换 6 套配装与三系元素联招。</summary>
+    public sealed class ChapterAffixDef
+    {
+        public string Name;
+        public string ShortTag;
+        public string Desc;
+        public string Hint;
+        public string TintHex;
+        public string GlowHex;
+        /// <summary>环境压迫参数：敌军移速倍率、物理额外减伤、首领/精英额外护甲、提前狂暴波数、额外先遣怪。</summary>
+        public float EnemySpeedMul = 1f;
+        public float EnemyPhysResistAdd;
+        public float EnemyHpMul = 1f;
+        public int ExtraScoutsPerWave;
+        public int EarlyRageShift;
+        /// <summary>策略破局红利：火借风势/雷火轰鸣/水雷感电/全元素反应伤害倍率、反应冷却倍率、暴伤/攻速/射手/炮手/开局银两。</summary>
+        public float FireWindMul = 1f;
+        public float FireThunderMul = 1f;
+        public float WaterThunderMul = 1f;
+        public float AllReactMul = 1f;
+        public float ReactCdMul = 1f;
+        public float CritDmgAdd;
+        public float AllSpeedAdd;
+        public float ArcherDmgAdd;
+        public float BomberDmgAdd;
+        public int BonusStartCoins;
+        public bool StormShockPulse;
+    }
 
     /// <summary>一波的兵种配比：累计阈值，Base + Grow × 波次，From 波起出现。</summary>
     public struct TroopMix
@@ -117,6 +146,10 @@ namespace Liangshan.Sim
         /// <summary>v1.4.0 Sprint D3：极速波次跃迁起始波（默认 1；跃迁态为 3，开局直入第 3 波高潮）。</summary>
         public int StartWaveNo = 1;
         public StageMode Mode = StageMode.Main;
+        /// <summary>v1.5.0「天罡外传」：第 11~20 章天时词条或无尽守寨本周主题词条（1~10 章为 null，零影响前 100 关）。</summary>
+        public ChapterAffixDef Affix;
+        /// <summary>无尽守寨所属周序号（仅 StageMode.Endless 使用）。</summary>
+        public int EndlessWeek;
 
         public LevelDef WithStartWave(int startWave)
         {
@@ -1891,6 +1924,85 @@ namespace Liangshan.Sim
             return a;
         }
 
+        /// <summary>v1.5.0「天罡外传」第 11~20 章专属天时词条与氛围色（1~10 章返回 null）。必须声明在 Levels 之前供 BuildLevels 静态初始化读取。</summary>
+        public static readonly ChapterAffixDef[] Post100Affixes =
+        {
+            new ChapterAffixDef {
+                Name = "潮汐奔涌", ShortTag = "水雷+65%", TintHex = "D4F0F6", GlowHex = "2EBCE8",
+                Desc = "敌军移速 +15%，水雷感电反应伤害 +65%",
+                Hint = "推荐配装：阮小七/武松 + 公孙胜/呼延灼打水雷感电",
+                EnemySpeedMul = 1.15f, WaterThunderMul = 1.65f,
+            },
+            new ChapterAffixDef {
+                Name = "峭壁狂风", ShortTag = "火风+65%", TintHex = "F6E4CE", GlowHex = "F09A3E",
+                Desc = "飞禽与首领冲阵加速 +10%，火借风势反应伤害 +65%",
+                Hint = "推荐配装：秦明/魏定国 + 戴宗/林冲打火借风势清屏",
+                EnemySpeedMul = 1.10f, FireWindMul = 1.65f,
+            },
+            new ChapterAffixDef {
+                Name = "玄甲铁阵", ShortTag = "雷火+65%", TintHex = "D8E4F4", GlowHex = "7CA4E8",
+                Desc = "敌军物理减伤 +12%，雷火轰鸣与灼烧破甲 +65%",
+                Hint = "推荐配装：炮手/火法 + 雷系破重甲铁阵",
+                EnemyPhysResistAdd = 0.12f, FireThunderMul = 1.65f,
+            },
+            new ChapterAffixDef {
+                Name = "汴京烽火", ShortTag = "暴伤+35%", TintHex = "F8D8C8", GlowHex = "FF6A2E",
+                Desc = "每波追加 2 名快攻先遣；开局银两 +50，全军暴伤 +35%",
+                Hint = "推荐配装：高暴击输出阵快节奏压制先遣奇兵",
+                ExtraScoutsPerWave = 2, BonusStartCoins = 50, CritDmgAdd = 0.35f,
+            },
+            new ChapterAffixDef {
+                Name = "八卦回响", ShortTag = "反应冷却-40%", TintHex = "E4D8F8", GlowHex = "9E62FF",
+                Desc = "奇门灵气涌动：敌军气血 +20%；三系元素反应冷却 -40% 且增伤 +25%",
+                Hint = "推荐配装：双元素混搭高频连爆水火风雷联招",
+                EnemyHpMul = 1.20f, ReactCdMul = 0.60f, AllReactMul = 1.25f,
+            },
+            new ChapterAffixDef {
+                Name = "朔漠风沙", ShortTag = "射手+35%", TintHex = "F4E2B8", GlowHex = "E0A638",
+                Desc = "漠北风沙弥漫，敌军移速 +12%；射手伤害 +35% 且火借风势 +50%",
+                Hint = "推荐配装：花荣/燕青/张清穿透狙杀配火风扩散",
+                EnemySpeedMul = 1.12f, ArcherDmgAdd = 0.35f, FireWindMul = 1.50f,
+            },
+            new ChapterAffixDef {
+                Name = "贺兰炮火", ShortTag = "炮手+35%", TintHex = "F4D6C2", GlowHex = "E85D2A",
+                Desc = "西夏重炮压境，敌军气血 +12%；炮手伤害 +35% 且雷火轰鸣 +60%",
+                Hint = "推荐配装：凌振/秦明/魏定国重火力轰炸配雷火",
+                EnemyHpMul = 1.12f, BomberDmgAdd = 0.35f, FireThunderMul = 1.60f,
+            },
+            new ChapterAffixDef {
+                Name = "沧海雷暴", ShortTag = "天雷感电+75%", TintHex = "CBE4F6", GlowHex = "46B6FF",
+                Desc = "敌军气血 +15%；每 12 秒天降雷雾令全场感电，水雷感电伤害 +75%",
+                Hint = "推荐配装：水寒控场 + 雷系连锁引爆全场雷暴",
+                EnemyHpMul = 1.15f, StormShockPulse = true, WaterThunderMul = 1.75f,
+            },
+            new ChapterAffixDef {
+                Name = "天罡试剑", ShortTag = "全军攻速+25%", TintHex = "F6EAC8", GlowHex = "F2C244",
+                Desc = "精锐叩关物抗 +10%，全军攻速 +25% 助力 4★ 觉醒连斩",
+                Hint = "推荐配装：主力 4★ 传说英雄与高攻速连击阵",
+                EnemyPhysResistAdd = 0.10f, AllSpeedAdd = 0.25f,
+            },
+            new ChapterAffixDef {
+                Name = "替天终章", ShortTag = "全反应+60%", TintHex = "E2D6FA", GlowHex = "B068FF",
+                Desc = "终局决战敌军移速 +8%；三系元素反应伤害 +60% 且冷却 -30%",
+                Hint = "推荐配装：全员满配神铸 + 双系以上元素反应冲刺 200 关",
+                EnemySpeedMul = 1.08f, AllReactMul = 1.60f, ReactCdMul = 0.70f,
+            },
+        };
+
+        public static ChapterAffixDef ChapterAffixOf(int chapter)
+        {
+            int idx = chapter - 11;
+            return idx >= 0 && idx < Post100Affixes.Length ? Post100Affixes[idx] : null;
+        }
+
+        /// <summary>无尽守寨每周轮换的 6 套试炼主题词条。</summary>
+        public static ChapterAffixDef EndlessAffixOf(int weekNo)
+        {
+            int[] pick = { 0, 2, 4, 5, 7, 9 };
+            int idx = pick[((weekNo % pick.Length) + pick.Length) % pick.Length];
+            return Post100Affixes[idx];
+        }
+
         public static LevelDef[] Levels { get; private set; } = BuildLevels();
         public static int LevelCount => Levels.Length;
         public static LevelDef Level(int no) => Levels[System.Math.Max(1, System.Math.Min(no, Levels.Length)) - 1];
@@ -1965,6 +2077,13 @@ namespace Liangshan.Sim
                     {
                         d.BuffRole = StageCounterRole(n, c);
                         d.BuffPct = chBoss ? ws.StageBuffBoss : ws.StageBuffNormal;
+                    }
+                    if (c >= 10)
+                    {
+                        var af = ChapterAffixOf(c + 1);
+                        d.Affix = af;
+                        if (af != null && af.BonusStartCoins > 0) d.StartCoins += af.BonusStartCoins;
+                        if (af != null && af.EarlyRageShift > 0) d.RageWave = System.Math.Max(5, d.RageWave - af.EarlyRageShift);
                     }
                     list.Add(d);
                 }
@@ -2184,19 +2303,66 @@ namespace Liangshan.Sim
             };
         }
 
+        /// <summary>
+        /// v1.5.0「梁山无尽守寨」全球统一难度无尽关卡（按周轮换主题与背景，保证周榜绝对公平）：
+        /// 第 1 波从约第 18 关起步，每波平滑递增血量、逢 5 波出精英+生辰纲、逢 10 波降大首领！
+        /// </summary>
+        public static LevelDef EndlessStage(int weekNo)
+        {
+            var baseLv = Level(18);
+            var ws = Balance.Current.WaveStage;
+            var eco = Balance.Current.Economy;
+            var af = EndlessAffixOf(weekNo);
+            string[] bgs = { "battle_bg", "battle_bg_ch2", "battle_bg_ch3", "battle_bg_ch4", "battle_bg_ch5" };
+            int bgIdx = ((weekNo % bgs.Length) + bgs.Length) % bgs.Length;
+            var role = BuffCycle[((weekNo % BuffCycle.Length) + BuffCycle.Length) % BuffCycle.Length];
+            return new LevelDef
+            {
+                No = 18,
+                Chapter = 11 + (((weekNo % 10) + 10) % 10),
+                Index = 10,
+                Name = $"无尽守寨 · {af.Name}",
+                Bg = bgs[bgIdx],
+                Intro = $"本周天时「{af.Name}」：{af.Desc} · 守波冲刺全服周榜！",
+                Waves = 999,
+                BossWave = 10,
+                RageWave = 15,
+                EliteWaves = new[] { 5, 10 },
+                EliteKinds = new[] { EnemyKind.IronPagoda, EnemyKind.FireCart, EnemyKind.WaterChief, EnemyKind.HighPriest, EnemyKind.GiantBrute },
+                Troops = StageTroops(105 + (((weekNo % 10) + 10) % 10) * 10),
+                BossKind = BossOrder[((weekNo % BossOrder.Length) + BossOrder.Length) % BossOrder.Length],
+                BossMul = 0.72f,
+                HpMul = baseLv.HpMul * 0.92f,
+                AtkMul = baseLv.AtkMul * 0.92f,
+                CountMul = 1.12f,
+                WallHp = ws.WallBaseHp * 1.15f,
+                StartCoins = eco.StartCoins + 60 + af.BonusStartCoins,
+                BuffRole = role,
+                BuffPct = 0.30f,
+                Mode = StageMode.Endless,
+                Affix = af,
+                EndlessWeek = weekNo,
+            };
+        }
+
         /// <summary>每波的兵（不含精英、首领、生辰纲），按独立权重逐步混入，第1波纯基础步卒。</summary>
         public static List<EnemyKind> WaveTroops(LevelDef st, int wave, Rng rng)
         {
             var list = new List<EnemyKind>();
-            int total = System.Math.Max(1, (int)System.Math.Round(WaveCount(wave) * st.CountMul));
+            int cappedWave = st.Mode == StageMode.Endless ? System.Math.Min(12, wave) : wave;
+            int total = System.Math.Max(1, (int)System.Math.Round(WaveCount(cappedWave) * st.CountMul));
+            if (st.Mode == StageMode.Endless && wave > 10)
+                total = System.Math.Min(30, total + (wave - 10) / 3);
+            if (st.Affix != null && st.Affix.ExtraScoutsPerWave > 0 && wave >= 2)
+                for (int k = 0; k < st.Affix.ExtraScoutsPerWave; k++) list.Add(EnemyKind.Scout);
             for (int i = 0; i < total; i++)
             {
                 float r = rng.F(), acc = 0f;
                 EnemyKind k = EnemyKind.Soldier;
                 foreach (var m in st.Troops)
                 {
-                    if (wave < m.From) continue;
-                    acc += m.Base + (wave - m.From) * m.Grow;
+                    if (cappedWave < m.From) continue;
+                    acc += m.Base + (cappedWave - m.From) * m.Grow;
                     if (r < acc) { k = m.Kind; break; }
                 }
                 list.Add(k);

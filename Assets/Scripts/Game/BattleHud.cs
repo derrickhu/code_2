@@ -247,7 +247,7 @@ namespace Liangshan
             MetaUi.Fit(_title, 32);
             _wavePill = TopRt(0, 126, new Vector2(292, 54), "wave");
             Ui.Pill(_wavePill, new Vector2(292, 54), Vector2.zero, Ui.PillStyle.Obsidian, "waveBg");
-            _wave = Ui.Outlined(_wavePill, $"波次：{Mathf.Max(1, B.Stage.StartWaveNo)}/{B.Stage.Waves}", 31, Pal.Cream, new Vector2(0, 1), new Vector2(268, 48), Pal.Hex("0D1824"), 2f);
+            _wave = Ui.Outlined(_wavePill, B.Stage.Mode == StageMode.Endless ? $"无尽 · 第{Mathf.Max(1, B.Stage.StartWaveNo)}波" : $"波次：{Mathf.Max(1, B.Stage.StartWaveNo)}/{B.Stage.Waves}", 31, Pal.Cream, new Vector2(0, 1), new Vector2(268, 48), Pal.Hex("0D1824"), 2f);
             if (B.Stage.BuffRole.HasValue)
             {
                 var buff = TopRt(-282, 126, new Vector2(246, 48), "buff");
@@ -898,7 +898,7 @@ namespace Liangshan
             if (_v == null || B == null) return;
             MaybeShowRoster();
             float dt = Time.unscaledDeltaTime;
-            _wave.text = $"波次：{Mathf.Max(1, B.Wave)}/{B.Stage.Waves}";
+            _wave.text = B.Stage.Mode == StageMode.Endless ? $"无尽 · 第{Mathf.Max(1, B.Wave)}波" : $"波次：{Mathf.Max(1, B.Wave)}/{B.Stage.Waves}";
             int sec = Mathf.FloorToInt(B.Time);
             _timer.text = $"{sec / 60}:{sec % 60:00}";
             var sv = Profile.S;
@@ -3133,7 +3133,8 @@ namespace Liangshan
             var c = OpenModal("pause");
             var panel = Ui.Panel(c, new Vector2(720, 780), new Vector2(0, 0));
             Ui.Ribbon(c, "暂停", new Vector2(0, 390), 420);
-            Ui.Label(panel, $"{B.Stage.Title} · 第{Mathf.Max(1, B.Wave)}/{B.Stage.Waves}波", 34, Pal.SubInk, new Vector2(0, 240), new Vector2(640, 50), TextAnchor.MiddleCenter, Fonts.Heavy);
+            string wavePause = B.Stage.Mode == StageMode.Endless ? $"无尽第{Mathf.Max(1, B.Wave)}波" : $"第{Mathf.Max(1, B.Wave)}/{B.Stage.Waves}波";
+            Ui.Label(panel, $"{B.Stage.Title} · {wavePause}", 34, Pal.SubInk, new Vector2(0, 240), new Vector2(640, 50), TextAnchor.MiddleCenter, Fonts.Heavy);
             Ui.Btn(panel, "继续战斗", new Vector2(460, 112), new Vector2(0, 120), Pal.Green, () => CloseModal(), 46);
             RectTransform snd = null;
             snd = Ui.Btn(panel, Sfx.On ? "音效：开" : "音效：关", new Vector2(460, 112), new Vector2(0, -10), Pal.Blue, () =>
@@ -3282,41 +3283,49 @@ namespace Liangshan
             _resultDelay -= Time.unscaledDeltaTime;
             if (_resultDelay > 0) return;
             _resultDelay = -1;
+            bool isEndless = B.Stage.Mode == StageMode.Endless;
+            bool showWinCard = win || (isEndless && B.EndlessClearedWaves > 0);
             // 先结算再排版：首通奖励经常超过一行，行数决定板子要不要往下加长。
-            Rewards settled = win ? Game.I.Settle(B, true) : null;
+            Rewards settled = showWinCard ? Game.I.Settle(B, win) : null;
             const float rewardWidth = 1000f;
             float rewardSize = 168f;
             int rewardRows = 1;
             if (settled != null)
                 MetaUi.PlanItemWrap(settled.Items.Count, 168f, 128f, rewardWidth, true, out rewardSize, out rewardRows);
-            int dropShown = win && settled != null ? Mathf.Min(4, settled.Drops.Count) : 0;
+            int dropShown = showWinCard && settled != null ? Mathf.Min(4, settled.Drops.Count) : 0;
             // 和物资奖励同一行距。装备单独成行，居中排在最后一行物资下面。
             float rewardGapY = rewardSize * 1.50f;
             int dropCols = Mathf.Clamp(dropShown, 1, 4);
             int dropRows = dropShown == 0 ? 0 : Mathf.CeilToInt(dropShown / (float)dropCols);
             float dropExtra = dropRows * rewardGapY;
-            bool tallRewards = win && rewardRows > 1;
-            var c = OpenModal(win ? "victory" : "defeat", 0.6f);
-            Sfx.PlayMusic(win ? Bgm.Victory : Bgm.Defeat);
+            bool tallRewards = showWinCard && rewardRows > 1;
+            var c = OpenModal(showWinCard ? "victory" : "defeat", 0.6f);
+            Sfx.PlayMusic(showWinCard ? Bgm.Victory : Bgm.Defeat);
             var band = Ui.Rect(c, "band");
             band.sizeDelta = new Vector2(1080, 1060);
             band.anchoredPosition = new Vector2(0, -10);
             // 一行奖励维持原板；物资换行或有神兵掉落时只把板子往下加长，顶部皇冠和标题不动。
-            float panelH = !win ? 1060f : (tallRewards ? 1090f : 960f) + dropExtra;
-            float panelY = !win ? 0f : (tallRewards ? -15f : 50f) - dropExtra * 0.5f;
-            Ui.Box(band, new Vector2(1200, panelH), new Vector2(0, panelY), (win ? Pal.Hex("182D44") : Pal.Hex("232E3A")).A(0.96f), Art.White);
+            float panelH = !showWinCard ? 1060f : (tallRewards ? 1090f : 960f) + dropExtra;
+            float panelY = !showWinCard ? 0f : (tallRewards ? -15f : 50f) - dropExtra * 0.5f;
+            Ui.Box(band, new Vector2(1200, panelH), new Vector2(0, panelY), (showWinCard ? Pal.Hex("182D44") : Pal.Hex("232E3A")).A(0.96f), Art.White);
             float lip = panelH * 0.5f - 4f;
-            Ui.Box(band, new Vector2(1200, 8), new Vector2(0, panelY + lip), win ? Pal.Gold : Pal.Hex("7C8FA4"), Art.White);
-            Ui.Box(band, new Vector2(1200, 8), new Vector2(0, panelY - lip), win ? Pal.Gold : Pal.Hex("7C8FA4"), Art.White);
-            if (win) Ui.Box(c, new Vector2(1000, 700), new Vector2(0, 560), Pal.Gold.A(0.45f), Art.SoftDot).transform.SetSiblingIndex(0);
-            var crown = Ui.Icon(c, win ? "ic_crown" : "ic_wall", 250, new Vector2(0, 660));
-            if (!win) crown.color = Pal.Hex("B0A6A0");
+            Ui.Box(band, new Vector2(1200, 8), new Vector2(0, panelY + lip), showWinCard ? Pal.Gold : Pal.Hex("7C8FA4"), Art.White);
+            Ui.Box(band, new Vector2(1200, 8), new Vector2(0, panelY - lip), showWinCard ? Pal.Gold : Pal.Hex("7C8FA4"), Art.White);
+            if (showWinCard) Ui.Box(c, new Vector2(1000, 700), new Vector2(0, 560), Pal.Gold.A(0.45f), Art.SoftDot).transform.SetSiblingIndex(0);
+            var crown = Ui.Icon(c, showWinCard ? "ic_crown" : "ic_wall", 250, new Vector2(0, 660));
+            if (!showWinCard) crown.color = Pal.Hex("B0A6A0");
             Tween.Pop(crown.transform, 0.4f, 0.1f);
-            var rib = Ui.Ribbon(c, win ? "战斗胜利" : "寨墙失守", new Vector2(0, 520), 560, win ? Pal.Hex("E0A022") : Pal.Hex("7A6A64"));
+            string ribTxt = isEndless ? "无尽守寨结算" : win ? "战斗胜利" : "寨墙失守";
+            var rib = Ui.Ribbon(c, ribTxt, new Vector2(0, 520), 560, showWinCard ? Pal.Hex("E0A022") : Pal.Hex("7A6A64"));
             Tween.Pop(rib, 0.35f);
             float hpPct = B.WallMax > 0 ? B.Wall / B.WallMax * 100f : 0;
-            Ui.Label(band, B.Stage.Title, 40, Pal.Hex("FFD87A"), new Vector2(0, 390), new Vector2(700, 56), TextAnchor.MiddleCenter, Fonts.Heavy);
-            Ui.Label(band, win ? $"剩余血量：{Mathf.RoundToInt(hpPct)}%" : $"坚守到 第{Mathf.Max(1, B.Wave)}/{B.Stage.Waves}波", 34, Pal.Hex("D6E6F6"), new Vector2(0, 336), new Vector2(700, 50));
+            Ui.Label(band, B.Stage.Title, 40, Pal.Hex("FFD87A"), new Vector2(0, 390), new Vector2(780, 56), TextAnchor.MiddleCenter, Fonts.Heavy);
+            string subLine = isEndless
+                ? (B.EndlessClearedWaves > 0
+                    ? $"守住 第{B.EndlessClearedWaves}波 · 斩敌 {B.Kills}（已计入本周无尽榜）"
+                    : $"未能守住第 1 波 · 斩敌 {B.Kills}（调整配装再冲周榜！）")
+                : win ? $"剩余血量：{Mathf.RoundToInt(hpPct)}%" : $"坚守到 第{Mathf.Max(1, B.Wave)}/{B.Stage.Waves}波";
+            Ui.Label(band, subLine, 34, Pal.Hex("D6E6F6"), new Vector2(0, 336), new Vector2(780, 50));
 
             SectionTitle(band, "输出统计", 260);
             var rows = DmgRows();
@@ -3341,7 +3350,7 @@ namespace Liangshan
                 Ui.Label(band, r.Name, 28, Pal.Hex("BFD4EA"), new Vector2(x + 60, y - 30), new Vector2(170, 40), TextAnchor.MiddleLeft);
             }
 
-            if (win)
+            if (showWinCard)
             {
                 var r = settled;
                 for (int i = 0; i < 3 && B.Stage.Mode == StageMode.Main; i++)
@@ -3373,7 +3382,7 @@ namespace Liangshan
                     new Vector2(64f, 0.5f), new Vector2(784f, 44f), TextAnchor.MiddleLeft, Fonts.Heavy);
                 MetaUi.Fit(meritTxt, 18);
 
-                SectionTitle(band, B.Stage.Mode == StageMode.Escort ? $"截获生辰纲 {B.PortersKilled} 担" : B.Stage.Mode == StageMode.Coop ? "双寨联防赏赐" : "通关奖励", -118);
+                SectionTitle(band, isEndless ? $"无尽守寨 · 第 {B.EndlessClearedWaves} 波犒赏" : B.Stage.Mode == StageMode.Escort ? $"截获生辰纲 {B.PortersKilled} 担" : B.Stage.Mode == StageMode.Coop ? "双寨联防赏赐" : "通关奖励", -118);
                 float itemTopY = -162f - rewardSize * 0.5f;
                 MetaUi.ItemWrap(band, r.Items, new Vector2(0, itemTopY), rewardSize, rewardWidth);
                 if (dropShown > 0)
@@ -3556,7 +3565,8 @@ namespace Liangshan
                 }
                 bool canGearTrial = B.Stage.Mode == StageMode.Main && B.RevivedOnce && Profile.S.AdGearTrial < Meta.AdGearTrialMax;
                 bool canLoseDouble = B.RevivedOnce && !canGearTrial && pre.Items.Count > 0;
-                if (!B.RevivedOnce)
+                bool canAdRevive = !B.RevivedOnce && !isEndless;
+                if (canAdRevive)
                 {
                     Ui.Btn(c, "复活再战", new Vector2(340, 124), new Vector2(-340, -640), Pal.Teal, () =>
                     {
@@ -3594,7 +3604,7 @@ namespace Liangshan
                         });
                     }, 40, "ic_ad");
                 }
-                bool threeBtns = !B.RevivedOnce || canGearTrial || canLoseDouble;
+                bool threeBtns = canAdRevive || canGearTrial || canLoseDouble;
                 Ui.Btn(c, "去养成", new Vector2(280, 124), new Vector2(threeBtns ? 0 : -170, -640), Pal.Hex("F2B632"), () => Leave(1), 44);
                 Ui.Btn(c, "返回", new Vector2(260, 124), new Vector2(threeBtns ? 330 : 170, -640), Pal.Slate, () => Leave(2), 44);
 
@@ -3607,7 +3617,9 @@ namespace Liangshan
                     : "喊兄弟来助阵 · 邀好友一起破阵";
                 assistBtn = Ui.Btn(c, assistLabel, new Vector2(760, 86), new Vector2(0, -772), Pal.Orange, () =>
                 {
-                    string shareTitle = $"宋江在第{B.Stage.No}关被高俅堵在梁山了！快来帮兄弟借一波援军！";
+                    string shareTitle = isEndless
+                        ? $"我在《宋江别慌张》无尽守寨迎战全服周榜！快来帮兄弟借一波援军！"
+                        : $"宋江在第{B.Stage.No}关被高俅堵在梁山了！快来帮兄弟借一波援军！";
                     WxProfile.SharePromo("revive_help", shareTitle, Meta.ShareReviveCreativeId, true, ok =>
                     {
                         if (!ok) { Ui.Toast("发给微信好友即可领取援军体力", 210); return; }

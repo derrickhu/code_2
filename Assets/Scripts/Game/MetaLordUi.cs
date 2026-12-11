@@ -173,11 +173,11 @@ namespace Liangshan
             Ui.Label(p, "收集攻击永久叠加生效；穿戴即可切换「替天行道」剑气形态与元素特效", 20, Pal.Hex("D6E8F8"),
                 new Vector2(0, top - 230), new Vector2(856, 34), TextAnchor.MiddleCenter, Fonts.Bold);
 
-            // 严格品质阶梯：初始蓝 -> 15关史诗紫 -> 35关传说橙 -> 60关绝世红
-            string[] slotSkins = { "slot_blue", "slot_purple", "slot_orange", "slot_red" };
-            string[] tierTags = { "初始", "史诗", "传说", "绝世" };
-            Color[] tierCols = { Pal.Hex("2E7DC4"), Pal.Hex("8A44CC"), Pal.Hex("D87414"), Pal.Hex("CE2C36") };
-            Color[] tagCols = { Pal.Hex("2B88A8"), Pal.Hex("2484C8"), Pal.Hex("D44B26"), Pal.Hex("A83268") };
+            // 严格品质阶梯：初始蓝 -> 15关史诗紫 -> 35关传说橙 -> 60关绝世红 -> 150关天罡至尊
+            string[] slotSkins = { "slot_blue", "slot_purple", "slot_orange", "slot_red", "slot_red" };
+            string[] tierTags = { "初始", "史诗", "传说", "绝世", "天罡" };
+            Color[] tierCols = { Pal.Hex("2E7DC4"), Pal.Hex("8A44CC"), Pal.Hex("D87414"), Pal.Hex("CE2C36"), Pal.Hex("C88612") };
+            Color[] tagCols = { Pal.Hex("2B88A8"), Pal.Hex("2484C8"), Pal.Hex("D44B26"), Pal.Hex("A83268"), Pal.Hex("B85814") };
 
             const float cardH = 224f;
             const float cardStep = 240f;
@@ -216,13 +216,11 @@ namespace Liangshan
                 // 中区核心特性槽（y=+2，独立暖底框，机制标签 + 简明效果，视觉层次一目了然）
                 var fxBox = Ui.Box(r, new Vector2(466, 70), new Vector2(-22, 2), eq ? Pal.Hex("F5E8C2") : Pal.Hex("EFEBE2"), Art.RoundedSmall);
                 Badge(fxBox.transform, d.Desc, tagCols[i], new Vector2(114, 34), new Vector2(-164, 0), 17);
-                var et = Ui.Label(fxBox.transform, d.EffectDesc, 17, Pal.Hex("2D2822"), new Vector2(58, 0), new Vector2(328, 62), TextAnchor.MiddleLeft, Fonts.Bold);
+                var et = Ui.Label(fxBox.transform, d.EffectDesc, 16, Pal.Hex("2D2822"), new Vector2(64, 0), new Vector2(320, 66), TextAnchor.MiddleLeft, Fonts.Bold);
                 et.horizontalOverflow = HorizontalWrapMode.Wrap;
                 et.verticalOverflow = VerticalWrapMode.Truncate;
-                et.resizeTextForBestFit = true;
-                et.resizeTextMinSize = 15;
-                et.resizeTextMaxSize = et.fontSize;
-                et.lineSpacing = 1.08f;
+                et.resizeTextForBestFit = false;
+                et.lineSpacing = 1.06f;
 
                 // 中区底行（y=-68）：清晰状态/进度条
                 string subTxt = owned
@@ -659,10 +657,10 @@ namespace Liangshan
             OneLine(Ui.Label(p, "换装同步更新主城、头像与战场形象，并激活专属法相大招",
                 17, Pal.Hex("BBD6EC"), new Vector2(92, top - 256), new Vector2(560, 28), TextAnchor.MiddleLeft, Fonts.Bold));
 
-            // 2) 下区：4 套华服可滚动精装卡（严格品质阶梯：初始蓝 -> 20关史诗紫 -> 40关传说橙 -> 70关绝世红；4行全 OneLine 数学零重叠）
-            string[] slotSkins = { "slot_blue", "slot_purple", "slot_orange", "slot_red" };
-            Color[] tierCols = { Pal.Hex("2E7DC4"), Pal.Hex("8A44CC"), Pal.Hex("D87414"), Pal.Hex("CE2C36") };
-            Color[] auraCols = { Pal.Hex("76C4FF"), Pal.Hex("6AD8FF"), Pal.Hex("FF7438"), Pal.Hex("D94858") };
+            // 2) 下区：5 套华服可滚动精装卡（初始蓝 -> 20关史诗紫 -> 40关传说橙 -> 70关绝世红 -> 120关天罡大元帅）
+            string[] slotSkins = { "slot_blue", "slot_purple", "slot_orange", "slot_red", "slot_red" };
+            Color[] tierCols = { Pal.Hex("2E7DC4"), Pal.Hex("8A44CC"), Pal.Hex("D87414"), Pal.Hex("CE2C36"), Pal.Hex("C88612") };
+            Color[] auraCols = { Pal.Hex("76C4FF"), Pal.Hex("6AD8FF"), Pal.Hex("FF7438"), Pal.Hex("D94858"), Pal.Hex("F6C048") };
 
             const float cardH = 244f;
             const float cardStep = 260f;
@@ -705,7 +703,9 @@ namespace Liangshan
                 // 行 3 (y=-18)：独立浅暖色武器联动条（单行居中，绝不溢出）
                 var synBox = Ui.Box(r, new Vector2(468, 40), new Vector2(-22, -18), eq ? Pal.Hex("F5E8C2") : Pal.Hex("EFEBE2"), Art.RoundedSmall);
                 string synTxt = synActive ? $"<color=#1E8A38>✓ 联动激活：{d.SynergyDesc}</color>" : $"<color=#8A6842>★ 联动：{d.SynergyDesc}</color>";
-                OneLine(Ui.Label(synBox.transform, synTxt, 16, Pal.Hex("7C6244"), new Vector2(0, 0), new Vector2(444, 34), TextAnchor.MiddleLeft, Fonts.Bold));
+                var synLbl = Ui.Label(synBox.transform, synTxt, 16, Pal.Hex("7C6244"), new Vector2(0, 0), new Vector2(448, 34), TextAnchor.MiddleLeft, Fonts.Bold);
+                synLbl.horizontalOverflow = HorizontalWrapMode.Wrap;
+                synLbl.verticalOverflow = VerticalWrapMode.Truncate;
 
                 // 行 4 (y=-74)：解锁进度/收集生效底行
                 string foot = owned

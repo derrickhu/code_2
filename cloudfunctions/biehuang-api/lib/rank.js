@@ -15,6 +15,14 @@ const LIST_LIMIT = 50;
 const MAX_STAGE = 200;
 const MAX_POWER = 99999999;
 const MAX_PORTERS = 500;
+const MAX_ENDLESS_WAVE = 999;
+const MAX_ENDLESS_KILLS = 999999;
+
+function currentWeekKey(now = Date.now()) {
+  const day = Math.floor((now + 8 * 3600 * 1000) / 86400000);
+  const weekNo = Math.floor((day + 3) / 7);
+  return `W${weekNo}`;
+}
 
 function db() {
   return getApp().database();
@@ -95,6 +103,14 @@ async function handleRankSubmit(req) {
   const power = Math.max(0, Math.min(MAX_POWER, Math.floor(Number(body.power) || 0)));
   const escortStage = Math.max(0, Math.min(MAX_STAGE, Math.floor(Number(body.escortStage) || 0)));
   const escortPorters = Math.max(0, Math.min(MAX_PORTERS, Math.floor(Number(body.escortPorters) || 0)));
+  const curWeek = currentWeekKey(Date.now());
+  const rawEndlessWeek = String(body.endlessWeek || '').trim();
+  const incomingEndlessWave = rawEndlessWeek === curWeek
+    ? Math.max(0, Math.min(MAX_ENDLESS_WAVE, Math.floor(Number(body.endlessWave) || 0)))
+    : 0;
+  const incomingEndlessKills = rawEndlessWeek === curWeek
+    ? Math.max(0, Math.min(MAX_ENDLESS_KILLS, Math.floor(Number(body.endlessKills) || 0)))
+    : 0;
   const hero = Math.max(0, Math.min(64, Math.floor(Number(body.hero) || 0)));
   const lordLv = Math.max(1, Math.min(200, Math.floor(Number(body.lordLv) || 1)));
   const equipSum = Math.max(0, Math.min(2000, Math.floor(Number(body.equipSum) || 0)));
@@ -122,12 +138,27 @@ async function handleRankSubmit(req) {
   const finalEscortPorters = keepIncomingEscort ? escortPorters : prevEscortPorters;
   const finalEscortScore = keepIncomingEscort ? incomingEscortScore : prevEscortScore;
 
+  // v1.5.0 每周重置无尽守寨周榜：仅保留当前周（curWeek）最高波次/击杀，跨周一自动翻新
+  const prevSameWeek = prev && String(prev.endlessWeek || '') === curWeek;
+  const prevEndlessWave = prevSameWeek ? (Number(prev.endlessWave) || 0) : 0;
+  const prevEndlessKills = prevSameWeek ? (Number(prev.endlessKills) || 0) : 0;
+  const prevEndlessScore = prevSameWeek ? (Number(prev.endlessScore) || (prevEndlessWave > 0 ? prevEndlessWave * 10000 + Math.min(9999, prevEndlessKills) : 0)) : 0;
+  const incomingEndlessScore = incomingEndlessWave > 0 ? incomingEndlessWave * 10000 + Math.min(9999, incomingEndlessKills) : 0;
+  const keepIncomingEndless = incomingEndlessScore > prevEndlessScore;
+  const finalEndlessWeek = (keepIncomingEndless || prevSameWeek) ? curWeek : (prev && prev.endlessWeek ? String(prev.endlessWeek) : '');
+  const finalEndlessWave = keepIncomingEndless ? incomingEndlessWave : prevEndlessWave;
+  const finalEndlessKills = keepIncomingEndless ? incomingEndlessKills : prevEndlessKills;
+  const finalEndlessScore = keepIncomingEndless ? incomingEndlessScore : prevEndlessScore;
+
   // 若分数未提高，保留原先达成时间戳，保证先达成者排前
   const stageAt = finalStageScore > prevStageScore ? now : ((prev && Number(prev.stageAt)) || now);
   const powerAt = finalPower > prevPower ? now : ((prev && Number(prev.powerAt)) || now);
   const escortAt = finalEscortScore > prevEscortScore
     ? now
     : ((prev && Number(prev.escortAt)) || (finalEscortScore > 0 ? now : 0));
+  const endlessAt = keepIncomingEndless
+    ? now
+    : (prevSameWeek && prev && Number(prev.endlessAt) ? Number(prev.endlessAt) : (finalEndlessScore > 0 ? now : 0));
 
   // 已授权的真实微信昵称不可被回退默认名（如 梁山·xxxx）覆盖
   const incomingName = cleanName(body.name);
@@ -148,6 +179,10 @@ async function handleRankSubmit(req) {
     escortStage: finalEscortStage,
     escortPorters: finalEscortPorters,
     escortScore: finalEscortScore,
+    endlessWeek: finalEndlessWeek,
+    endlessWave: finalEndlessWave,
+    endlessKills: finalEndlessKills,
+    endlessScore: finalEndlessScore,
     hero,
     lordLv,
     equipSum,
@@ -157,6 +192,7 @@ async function handleRankSubmit(req) {
     stageAt,
     powerAt,
     escortAt,
+    endlessAt,
     updatedAt: now,
   };
 
@@ -184,6 +220,7 @@ function parseBoard(raw) {
   const b = String(raw || 'stage').trim().toLowerCase();
   if (b === 'power') return 'power';
   if (b === 'escort') return 'escort';
+  if (b === 'endless') return 'endless';
   return 'stage';
 }
 
@@ -191,14 +228,19 @@ async function handleRankList(req) {
   const { userId } = requireUser(req);
   const body = req.body || {};
   const board = parseBoard(body.board);
-  const scoreField = board === 'power' ? 'power' : board === 'escort' ? 'escortScore' : 'stageScore';
-  const timeField = board === 'power' ? 'powerAt' : board === 'escort' ? 'escortAt' : 'stageAt';
+  const scoreField = board === 'power' ? 'power' : board === 'escort' ? 'escortScore' : board === 'endless' ? 'endlessScore' : 'stageScore';
+  const timeField = board === 'power' ? 'powerAt' : board === 'escort' ? 'escortAt' : board === 'endless' ? 'endlessAt' : 'stageAt';
 
   const col = db().collection(getCollectionName('rank'));
   const _ = db().command;
   const day = todayKey();
+  const curWeek = currentWeekKey();
 
-  const baseQuery = board === 'escort' ? col.where({ escortScore: _.gt(0) }) : col;
+  const baseQuery = board === 'escort'
+    ? col.where({ escortScore: _.gt(0) })
+    : board === 'endless'
+      ? col.where({ endlessWeek: curWeek, endlessScore: _.gt(0) })
+      : col;
 
   const [topRes, me, countRes, likedToday] = await Promise.all([
     baseQuery
@@ -224,6 +266,10 @@ async function handleRankList(req) {
       escortStage: Number(r.escortStage) || 0,
       escortPorters: Number(r.escortPorters) || 0,
       escortScore: Number(r.escortScore) || 0,
+      endlessWeek: String(r.endlessWeek || ''),
+      endlessWave: String(r.endlessWeek || '') === curWeek ? (Number(r.endlessWave) || 0) : 0,
+      endlessKills: String(r.endlessWeek || '') === curWeek ? (Number(r.endlessKills) || 0) : 0,
+      endlessScore: String(r.endlessWeek || '') === curWeek ? (Number(r.endlessScore) || 0) : 0,
       hero: Number(r.hero) || 0,
       lordLv: Number(r.lordLv) || 1,
       equipSum: Number(r.equipSum) || 0,
@@ -237,16 +283,24 @@ async function handleRankList(req) {
   const myLikes = Math.max(0, Number(me && me.likes) || 0);
   if (me) {
     const myScore = Number(me[scoreField]) || 0;
-    const eligible = board !== 'escort' || myScore > 0;
+    const eligible = board === 'escort' ? myScore > 0
+      : board === 'endless' ? (String(me.endlessWeek || '') === curWeek && myScore > 0)
+      : true;
     if (eligible) {
       const at = top.findIndex((r) => r.me);
       if (at >= 0) {
         rank = at + 1;
       } else {
         const myTime = Number(me[timeField]) || 0;
+        const higherFilter = board === 'endless'
+          ? { endlessWeek: curWeek, [scoreField]: _.gt(myScore) }
+          : { [scoreField]: _.gt(myScore) };
+        const earlierFilter = board === 'endless'
+          ? { endlessWeek: curWeek, [scoreField]: myScore, [timeField]: _.lt(myTime) }
+          : { [scoreField]: myScore, [timeField]: _.lt(myTime) };
         const [higher, earlier] = await Promise.all([
-          col.where({ [scoreField]: _.gt(myScore) }).count(),
-          col.where({ [scoreField]: myScore, [timeField]: _.lt(myTime) }).count(),
+          col.where(higherFilter).count(),
+          col.where(earlierFilter).count(),
         ]);
         rank = ((higher && higher.total) || 0) + ((earlier && earlier.total) || 0) + 1;
       }

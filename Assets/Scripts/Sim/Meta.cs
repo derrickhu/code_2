@@ -12,6 +12,11 @@ namespace Liangshan.Sim
         /// <summary>好汉等级带来的：伤害、攻速、技能冷却倍率、技能伤害倍率。</summary>
         public float[] HeroDmg, HeroSpeed, SkillCd, SkillPow;
         public bool[] Passive;
+        /// <summary>v1.5.0 终局突破：Lv.35「天罡破境」(元素反应与暴伤+25%) 与 Lv.45「星宿终焉」(3★/4★大招冷却-15%与终伤+22%且4★大招余震)。</summary>
+        public bool[] HeroBreak35, HeroBreak45;
+        /// <summary>v1.5.0 天罡神铸(T11+ 2/4/6件)共鸣：已穿神铸件数、元素反应增伤、4★满星合体回墙比例。</summary>
+        public int GodForgeCount;
+        public float ReactionDmgMul = 1f, Star4WallHealPct;
         /// <summary>好汉等级：决定局内卡池里有没有这位好汉的「爆发」「最强」选项。</summary>
         public int[] Lv;
         /// <summary>按职业的伤害加成（装备突破）。</summary>
@@ -51,6 +56,8 @@ namespace Liangshan.Sim
             lo.SkillCd = new float[n];
             lo.SkillPow = new float[n];
             lo.Passive = new bool[n];
+            lo.HeroBreak35 = new bool[n];
+            lo.HeroBreak45 = new bool[n];
             lo.Lv = new int[n];
             for (int i = 0; i < n; i++)
                 lo.HeroDmg[i] = lo.HeroSpeed[i] = lo.SkillCd[i] = lo.SkillPow[i] = 1f;
@@ -186,6 +193,8 @@ namespace Liangshan.Sim
         /// <summary>Phase-1 发行口令码已兑换记录与每日社交分享奖励状态（跨天清零）。</summary>
         public List<string> RedeemedCodes = new List<string>();
         public int ShareRewardDay, ShareBragRewarded, ShareReviveRewarded;
+        /// <summary>v1.5.0 梁山无尽守寨周榜状态（每周一 00:00 CST 重置本周最佳波次/击杀与领奖位，历史最高保留，每日 2 免费 + 2 广告次）。</summary>
+        public int EndlessWeek, EndlessBestWave, EndlessBestKills, EndlessAllTimeWave, EndlessClaimed, EndlessTries, AdEndlessTries;
     }
 
     public enum Cur { Ingot, Copper, Iron, Token, Stamina, Shard, Page, Tome, Silk, Meteor, GearBox, AnyShard, Refine, Hammer, ForgeStone }
@@ -367,6 +376,7 @@ namespace Liangshan.Sim
         {
             if (s.Born == 0) s.Born = day + 1;
             RollSprint(s, day);
+            EnsureEndlessWeek(s, day);
             int week = Math.Max(0, DayNo(s, day) - 1) / 7 + 1;
             if (s.ShardWeek != week)
             {
@@ -383,6 +393,7 @@ namespace Liangshan.Sim
             s.AdIngots = s.AdStamina = s.AdRecruit = s.AdIdle = s.DailyTries = s.EscortTries = s.CoopTries = s.ShopStamina = s.Meals = 0;
             s.FreeRetreats = s.AdStart2Star = s.AdTakeAll = s.RankLikes = 0;
             s.AdTotem = s.AdGearBox = s.AdDailyTries = s.AdEscortTries = s.AdCoopTries = s.AdInterstitial = 0;
+            s.EndlessTries = s.AdEndlessTries = 0;
             s.MainDoubleUsed = s.SweepUsed = s.AdSweep = 0;
             s.AdTemper = s.AdMeltDouble = s.AdSmithWash = s.AdSmithCraft = s.AdGearTrial = 0;
             s.AdSpeedDayCount = 0;
@@ -647,8 +658,8 @@ namespace Liangshan.Sim
         /// 1 级普攻 + 个人特性，5 级解锁终结技（传说为大招、史诗/稀有为奥义）进强化池，
         /// 10 级自动获得本命绝技，15 级解锁独门强化选项且冷却 -10%，20 级专属机制质变且免除取舍卡负面代价，25、30 级突破。
         /// </summary>
-        public static readonly int[] UnlockLv = { 1, 5, 10, 15, 20, 25, 30 };
-        public const int UltLv = 5, SurgeLv = 5, PassiveLv = 10, SurgePlusLv = 15, Opt15Lv = 15, TopLv = 20, NoPenaltyLv = 20;
+        public static readonly int[] UnlockLv = { 1, 5, 10, 15, 20, 25, 30, 35, 45 };
+        public const int UltLv = 5, SurgeLv = 5, PassiveLv = 10, SurgePlusLv = 15, Opt15Lv = 15, TopLv = 20, NoPenaltyLv = 20, Break35Lv = 35, Break45Lv = 45;
 
         /// <summary>10 级自动解锁本命绝技（四技能无重名，固定 10 级激活）。</summary>
         public static int PassiveUnlock(HeroId h) => PassiveLv;
@@ -709,7 +720,9 @@ namespace Liangshan.Sim
                 case 3: return $"解锁「{kit.Opt15Name}」选项，技能冷却 -10%";
                 case 4: return $"{kit.Lv20Desc}（解锁「{OptPerk(h, 2).Name}」且取舍卡无负面）";
                 case 5: return kit.Lv25Desc;
-                default: return kit.Lv30Desc;
+                case 6: return kit.Lv30Desc;
+                case 7: return "天罡破境：本英雄暴击伤害 +25%，触发元素反应伤害 +25%";
+                default: return "星宿终焉：3★/4★ 终伤 +22% 且大招冷却 -15%，4★ 满星大招追击星宿余震";
             }
         }
 
@@ -943,6 +956,8 @@ namespace Liangshan.Sim
                 lo.SkillCd[h] = lv >= 15 ? 0.9f : 1f;
                 lo.SkillPow[h] = lv >= 25 ? 1.15f : 1f;
                 lo.Passive[h] = lv >= PassiveUnlock((HeroId)h);
+                lo.HeroBreak35[h] = lv >= Break35Lv;
+                lo.HeroBreak45[h] = lv >= Break45Lv;
                 lo.Lv[h] = lv;
             }
             int extraTier = gearTrial ? 1 : 0;
@@ -1875,8 +1890,10 @@ namespace Liangshan.Sim
             return lo.Atk / BaseAtk * lo.DmgMul * lo.ModeDmgMul * lo.HeroDmg[(int)h] * lo.HeroSpeed[(int)h] * lo.AllSpeed * lo.RoleDmg[(int)d.Kind] * crit / PlainCrit;
         }
 
-        /// <summary>被动、技能冷却、开局强化、技能伤害这几档解锁的大致收益。</summary>
-        public static float UnlockFactor(int lv) => (lv >= 5 ? 1.08f : 1f) * (lv >= 15 ? 1.11f : 1f) * (lv >= 20 ? 1.06f : 1f) * (lv >= 25 ? 1.15f : 1f);
+        /// <summary>被动、技能冷却、开局强化、技能伤害及 35/45 级终局突破这几档解锁的大致收益。</summary>
+        public static float UnlockFactor(int lv) =>
+            (lv >= 5 ? 1.08f : 1f) * (lv >= 15 ? 1.11f : 1f) * (lv >= 20 ? 1.06f : 1f) * (lv >= 25 ? 1.15f : 1f)
+            * (lv >= 35 ? 1.05f : 1f) * (lv >= 45 ? 1.08f : 1f);
 
         /// <summary>ExpectedSave(n) 的单个好汉输出倍率，不依赖关卡表，关卡表初始化时可以调。和 PowerOf(BuildLoadout(ExpectedSave(n))) 严格一致。</summary>
         public static float ExpectedPower(int n)
@@ -1899,6 +1916,7 @@ namespace Liangshan.Sim
             PageMilestoneSum(page, out _, out _, out var pDmg);
             float atk = BaseAtk + 2f * lordBonus + PageAtk(page) + EquipValueByTier(0, eq, eqTier, eqQ) + tAtkSum;
             float dmgMul = 1f + pDmg + CloakTierDmg(cTier) + tDmgSum;
+            if (eqTier >= GodForgeMinTier) { atk *= 1.12f; dmgMul += 0.18f; }
             float critRate = Math.Min(0.8f, BaseCrit + EquipValueByTier(4, eq, eqTier, eqQ));
             float critDmg = BaseCritDmg + (4 * (lv - 1) + ExpectedUnlocked(n) * (lv2 - 1)) * CritDmgPerLv;
             float crit = 1f + critRate * (critDmg - 1f);

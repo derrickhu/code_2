@@ -177,6 +177,60 @@ namespace Songjiang.TestHarness
             },
             new AuditScenario
             {
+                Id = "home_battle_s101",
+                Label = "主界面 · 第101关天时词条（破界篇）",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterHomeBattleStage101,
+                ExitRoutine = RestoreMidgameSave,
+            },
+            new AuditScenario
+            {
+                Id = "modal_centurion",
+                Label = "破百飞升大捷卷轴（101-200关启幕）",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.30f,
+                EnterRoutine = EnterCenturionBanner,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_endless_hub",
+                Label = "梁山无尽守寨 · 每周重置大厅",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterEndlessHub,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_lord_skin_v150",
+                Label = "破百华服 · 平辽大元帅（120关免费）",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.30f,
+                EnterRoutine = EnterLordSkinMarshal,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_weapon_skin_v150",
+                Label = "破百武器幻化 · 天罡太阿剑（150关免费）",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.30f,
+                EnterRoutine = EnterWeaponSkinTaiE,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_rank_endless",
+                Label = "全服排行榜 · 无尽周榜4页签",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterRankEndless,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
                 Id = "battle_live",
                 Label = "实机战斗舞台（0.35s 动画活力实测）",
                 IsGameplayStage = true,
@@ -258,6 +312,121 @@ namespace Songjiang.TestHarness
             yield return new WaitForSecondsRealtime(0.25f);
         }
 
+        IEnumerator EnterHomeBattleStage101()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 125;
+                s.Selected = 101;
+                s.GuideFlags = ~0;
+            }
+            CloseAllLayerModals();
+            if (Game.I != null) Game.I.ShowHome(HomeScreen.TabBattle);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterCenturionBanner()
+        {
+            var s = Profile.S;
+            if (s != null) { s.Cleared = 100; s.Selected = 101; s.GuideFlags = ~0; }
+            yield return OpenHomeTab(HomeScreen.TabBattle);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaUi.ShowCenturionBanner(Game.I.Home.Layer, null);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterEndlessHub()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 125;
+                Meta.EnsureEndlessWeek(s, Profile.TodayCst);
+                s.EndlessBestWave = 18;
+                s.EndlessBestKills = 240;
+                s.EndlessAllTimeWave = 24;
+                s.EndlessClaimed = 1; // Wave 5 claimed, Waves 10 & 15 ready to claim
+            }
+            yield return OpenHomeTab(HomeScreen.TabFort);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaUi.EndlessHub(Game.I.Home.Layer, null);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterLordSkinMarshal()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 155;
+                Meta.UnlockLordSkin(s, 4);
+                Meta.EquipLordSkin(s, 4);
+                Meta.UnlockWeaponSkin(s, 4);
+                Meta.EquipWeaponSkin(s, 4);
+            }
+            yield return OpenHomeTab(HomeScreen.TabForge);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaUi.LordAppearance(Game.I.Home.Layer, null);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterWeaponSkinTaiE()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 155;
+                Meta.UnlockWeaponSkin(s, 4);
+                Meta.EquipWeaponSkin(s, 4);
+            }
+            yield return OpenHomeTab(HomeScreen.TabForge);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaUi.WeaponSword(Game.I.Home.Layer, null, 1);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterRankEndless()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 125;
+                Meta.EnsureEndlessWeek(s, Profile.TodayCst);
+                s.EndlessBestWave = 18;
+                s.EndlessBestKills = 240;
+            }
+            yield return OpenHomeTab(HomeScreen.TabFort);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                RankUi.Open(Game.I.Home.Layer, RankService.BoardEndless, null);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator RestoreMidgameSave()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 18;
+                s.Selected = 19;
+                s.LordSkin = 0;
+                s.WeaponSkin = 0;
+                s.GuideFlags = ~0;
+            }
+            yield return null;
+        }
+
+        IEnumerator CloseModalsAndRestoreMidgame()
+        {
+            CloseAllLayerModals();
+            yield return RestoreMidgameSave();
+        }
+
         IEnumerator EnterLiveBattle()
         {
             if (Game.I == null) yield break;
@@ -269,13 +438,13 @@ namespace Songjiang.TestHarness
             var bv = Game.I.CurrentBattle;
             if (bv != null)
             {
-                bv.Speed = 2.0f;
+                bv.Speed = 1.5f;
                 bv.Auto = new Bot(42);
-                float minRunUntil = Time.realtimeSinceStartup + 5.2f;
-                float maxRunUntil = Time.realtimeSinceStartup + 11.0f;
+                float minRunUntil = Time.realtimeSinceStartup + 5.8f;
+                float maxRunUntil = Time.realtimeSinceStartup + 12.0f;
                 while (Time.realtimeSinceStartup < maxRunUntil && bv != null && bv.B != null)
                 {
-                    if (Time.realtimeSinceStartup >= minRunUntil && bv.B.Enemies.Count >= 6 && bv.B.Shots.Count > 0)
+                    if (Time.realtimeSinceStartup >= minRunUntil && bv.B.Phase == Phase.Running && bv.B.Enemies.Count >= 6 && bv.B.Shots.Count > 0)
                         break;
                     yield return null;
                 }

@@ -22,7 +22,7 @@ namespace Liangshan
 
         const float TabBarH = 148f;
         const float MeRowH = 142f;
-        const float StatusBarH = 48f;
+        const float StatusBarH = 64f;
         const float ListRowH = 140f;
         const float ListGap = 14f;
 
@@ -54,7 +54,7 @@ namespace Liangshan
                 if (board != _board) _savedScroll = 0f;
                 _board = board;
             }
-            if (_board != RankService.BoardStage && _board != RankService.BoardPower && _board != RankService.BoardEscort)
+            if (_board != RankService.BoardStage && _board != RankService.BoardPower && _board != RankService.BoardEscort && _board != RankService.BoardEndless)
                 _board = RankService.BoardStage;
 
             WxProfile.Hide();
@@ -100,7 +100,7 @@ namespace Liangshan
             stage.offsetMin = stage.offsetMax = Vector2.zero;
 
             // 3. 中下半屏双层深海蓝容器（外层 #2F5678 + 微拱鎏金顶檐无缝叠合 + 内层 rank_well 圆角暗槽）
-            var bodyFill = Ui.Rect(root, "listBody");
+            var bodyFill = Ui.Rect(root, "listBackdrop");
             bodyFill.anchorMin = Vector2.zero;
             bodyFill.anchorMax = Vector2.one;
             bodyFill.offsetMin = new Vector2(-100f, TabBarH - 8f);
@@ -195,6 +195,7 @@ namespace Liangshan
         static string BoardTitle(int board) =>
             board == RankService.BoardPower ? "战力排行榜"
             : board == RankService.BoardEscort ? "劫纲排行榜"
+            : board == RankService.BoardEndless ? "无尽守寨周榜"
             : "主线排行榜";
 
         static void ClearChildren(Transform t)
@@ -348,9 +349,11 @@ namespace Liangshan
                 {
                     string hint = _board == RankService.BoardEscort && entries.Count == 0
                         ? "劫纲榜虚位以待 · 挑战【生辰纲】抢占首榜！"
-                        : entries.Count == 0
-                            ? "还没有好汉上榜，快来拔得头筹！"
-                            : "前 3 名已登荣耀高台，更多好汉正在赶来";
+                        : _board == RankService.BoardEndless && entries.Count == 0
+                            ? $"本周无尽榜虚位以待 · 剩 {Meta.EndlessDaysLeftInWeek(Profile.TodayCst)} 天重置，速抢周榜头筹！"
+                            : entries.Count == 0
+                                ? "还没有好汉上榜，快来拔得头筹！"
+                                : "前 3 名已登荣耀高台，更多好汉正在赶来";
                     var hintTxt = Ui.Label(ctx.Content, hint, 26, Pal.Hex("D6E6F4"),
                         new Vector2(0f, -88f), new Vector2(820, 52), TextAnchor.MiddleCenter, Fonts.Bold, "emptyHint");
                     var hintRt = hintTxt.rectTransform;
@@ -415,14 +418,14 @@ namespace Liangshan
             // 玩家位于 4~50 名时展示「定位我」一键滚动定位按钮
             if (!loading && myRank >= 4 && myRank <= entryCount)
             {
-                Ui.Btn(bar, "定位我", new Vector2(118, 38), new Vector2(276f, 0f), Pal.Hex("2D7CA8"), () =>
+                Ui.Btn(bar, "定位我", new Vector2(124, 56), new Vector2(272f, 0f), Pal.Hex("2D7CA8"), () =>
                 {
                     ScrollToMyRow(myRank);
                 }, 20);
             }
 
             // 右侧手动刷新按钮
-            Ui.Btn(bar, "刷新", new Vector2(104, 38), new Vector2(410f, 0f), Pal.Hex("3B6D96"), () =>
+            Ui.Btn(bar, "刷新", new Vector2(118, 56), new Vector2(410f, 0f), Pal.Hex("3B6D96"), () =>
             {
                 Sfx.Play(Snd.Tap, 0.7f);
                 LoadBoard(true, true);
@@ -543,8 +546,10 @@ namespace Liangshan
             Ui.GradOutlined(slot, ScoreLabel(e), isFirst ? 30 : 26, Color.white, Pal.Hex("FFE68E"),
                 new Vector2(textCenterX, scoreY), new Vector2(podSz.x - 44f, 44), plaqueEdge, 2.6f);
 
-            // 点击高台或好汉查看该名强者的出战阵容名片
-            var inspectHit = Ui.Box(slot, new Vector2(podSz.x - 16f, podSz.y + 260f), new Vector2(0, 116f), new Color(0, 0, 0, 0), Art.White, "inspectHit");
+            // 点击高台或好汉查看该名强者的出战阵容名片（右缘主动退让出右侧点赞金章，杜绝按钮叠撞）
+            float likeW = isFirst ? 92f : 84f;
+            float hitW = Mathf.Max(140f, podSz.x - likeW - 12f);
+            var inspectHit = Ui.Box(slot, new Vector2(hitW, podSz.y + 220f), new Vector2(-likeW * 0.5f, 104f), new Color(0, 0, 0, 0), Art.White, "inspectHit");
             inspectHit.raycastTarget = true;
             Ui.Tap(inspectHit, () => ShowPlayerCard(layer, e, rank), slot, false);
 
@@ -609,7 +614,7 @@ namespace Liangshan
             BuildTitleBadge(row, titleTxt, titleTier, new Vector2(-114f, -22f), 0.90f);
 
             // 4) 中右醒目单一主成绩大字
-            Ui.Label(row, ScoreLabel(e), _board == RankService.BoardEscort ? 28 : 34, Pal.Hex("4D3D30"),
+            Ui.Label(row, ScoreLabel(e), (_board == RankService.BoardEscort || _board == RankService.BoardEndless) ? 28 : 34, Pal.Hex("4D3D30"),
                 new Vector2(204f, 2f), new Vector2(256, 52), TextAnchor.MiddleCenter, Fonts.Heavy, "score");
 
             // 5) 最右侧金色点赞勋章 + 获赞数
@@ -666,7 +671,7 @@ namespace Liangshan
             bool needAuth = !WxProfile.HasNick;
             float mainW = needAuth ? 290f : 430f;
             float mainX = needAuth ? -66f : 4f;
-            Ui.Label(meSlot, myMain, _board == RankService.BoardEscort ? 28 : 34, Pal.Hex("4A3219"),
+            Ui.Label(meSlot, myMain, (_board == RankService.BoardEscort || _board == RankService.BoardEndless) ? 28 : 34, Pal.Hex("4A3219"),
                 new Vector2(mainX, 20f), new Vector2(mainW, 46), TextAnchor.MiddleLeft, Fonts.Heavy);
 
             string chaseTxt;
@@ -676,6 +681,8 @@ namespace Liangshan
                 chaseTxt = "榜单暂时连不上 · 本地进度已保留";
             else if (_board == RankService.BoardEscort && me.EscortPorters <= 0)
                 chaseTxt = "挑战【生辰纲】截获挑担即可上榜";
+            else if (_board == RankService.BoardEndless && me.EndlessWave <= 0)
+                chaseTxt = $"挑战【无尽守寨】即可冲本周榜（剩 {Meta.EndlessDaysLeftInWeek(Profile.TodayCst)} 天重置）";
             else if (myRank == 1 && others > 0)
                 chaseTxt = $"{Truncate(me.Name, 7)} · 全服第一魁首";
             else if (myRank == 1)
@@ -692,6 +699,12 @@ namespace Liangshan
                     chaseTxt = myScore < prevScore && me.EscortStage < prev.EscortStage
                         ? $"挑战第{prev.EscortStage}关生辰纲{goal}"
                         : $"多截 {Mathf.Max(1, prev.EscortPorters - me.EscortPorters + 1)} 担{goal}";
+                }
+                else if (_board == RankService.BoardEndless)
+                {
+                    chaseTxt = me.EndlessWave < prev.EndlessWave
+                        ? $"多守 {Mathf.Max(1, prev.EndlessWave - me.EndlessWave)} 波{goal}"
+                        : $"多斩 {Mathf.Max(1, prev.EndlessKills - me.EndlessKills + 1)} 敌{goal}";
                 }
                 else
                     chaseTxt = me.Cleared < prev.Cleared
@@ -737,7 +750,7 @@ namespace Liangshan
                     }
                 }
 
-                authRt = Ui.Btn(meSlot, "授权头像", new Vector2(158, 52), new Vector2(174f, 20f), Pal.Hex("2F89C8"), () =>
+                authRt = Ui.Btn(meSlot, "授权头像", new Vector2(166, 58), new Vector2(174f, 18f), Pal.Hex("2F89C8"), () =>
                 {
                     if (!Alive) return;
                     WxProfile.RequestFromTap(_ctx.Root, authRt, HandleWxAuth);
@@ -811,48 +824,49 @@ namespace Liangshan
                 onClose?.Invoke();
             }, back.transform, true);
 
-            // 实装三榜：主线榜 / 战力榜 / 劫纲榜（对称宽幅排布，彻底消灭锁定半成品占位！）
+            // 实装四榜：主线榜 / 战力榜 / 劫纲榜 / 无尽周榜（对称均匀排布，零重叠）
             (string Name, string Icon, int Id)[] tabs =
             {
                 ("主线榜", "ic_rank_stage",  RankService.BoardStage),
                 ("战力榜", "ic_rank_power",  RankService.BoardPower),
                 ("劫纲榜", "ic_rank_escort", RankService.BoardEscort),
+                ("无尽周榜", "ic_crown",     RankService.BoardEndless),
             };
 
-            float[] xs = { -180f, 102f, 384f };
+            float[] xs = { -214f, -6f, 202f, 410f };
             for (int i = 0; i < tabs.Length; i++)
             {
                 var tb = tabs[i];
                 bool on = _board == tb.Id;
                 var slot = Ui.Rect(bar, "tab_" + i);
                 slot.anchoredPosition = new Vector2(xs[i], 0f);
-                slot.sizeDelta = new Vector2(252, TabBarH);
+                slot.sizeDelta = new Vector2(200, TabBarH);
 
-                var hit = Ui.Box(slot, new Vector2(252, TabBarH), Vector2.zero, new Color(0, 0, 0, 0), Art.White, "hit");
+                var hit = Ui.Box(slot, new Vector2(200, TabBarH), Vector2.zero, new Color(0, 0, 0, 0), Art.White, "hit");
                 hit.raycastTarget = true;
 
                 if (on)
                 {
-                    Ui.Box(slot, new Vector2(196, 132), new Vector2(0, 12), Pal.Hex("68D4FF").A(0.28f), Art.SoftDot, "glow");
-                    Ui.Icon(slot, "ui/forge_tab_on", 118, new Vector2(0, 15), "plate");
+                    Ui.Box(slot, new Vector2(178, 126), new Vector2(0, 12), Pal.Hex("68D4FF").A(0.28f), Art.SoftDot, "glow");
+                    Ui.Icon(slot, "ui/forge_tab_on", 110, new Vector2(0, 15), "plate");
                 }
                 else
                 {
-                    var offPlate = Ui.Icon(slot, "ui/forge_tab_off", 102, new Vector2(0, 15), "plate");
+                    var offPlate = Ui.Icon(slot, "ui/forge_tab_off", 96, new Vector2(0, 15), "plate");
                     offPlate.color = new Color(0.76f, 0.86f, 0.96f, 0.86f);
                 }
 
-                var ic = Ui.Icon(slot, tb.Icon, on ? 82 : 66, new Vector2(0, on ? 19 : 16), "icon");
+                var ic = Ui.Icon(slot, tb.Icon, on ? 76 : 62, new Vector2(0, on ? 19 : 16), "icon");
                 if (!on) ic.color = new Color(0.82f, 0.91f, 1f, 0.90f);
 
                 if (on)
                 {
-                    Ui.GradOutlined(slot, tb.Name, 29, Color.white, Pal.Hex("FFE98E"),
-                        new Vector2(0, -46), new Vector2(196, 38), Pal.Hex("0E2034"), 2.4f);
+                    Ui.GradOutlined(slot, tb.Name, 26, Color.white, Pal.Hex("FFE98E"),
+                        new Vector2(0, -46), new Vector2(188, 36), Pal.Hex("0E2034"), 2.2f);
                 }
                 else
                 {
-                    Ui.Outlined(slot, tb.Name, 26, Pal.Hex("B8D0E8"), new Vector2(0, -46), new Vector2(196, 36), Pal.Hex("0F2032"), 1.6f);
+                    Ui.Outlined(slot, tb.Name, 23, Pal.Hex("B8D0E8"), new Vector2(0, -46), new Vector2(188, 34), Pal.Hex("0F2032"), 1.6f);
                 }
 
                 int targetBoard = tb.Id;
@@ -885,6 +899,10 @@ namespace Liangshan
                 title = S.BestEscortPorters > 0
                     ? $"我在《宋江别慌张》劫纲榜{rkTxt}（第{Mathf.Max(1, S.BestEscortStage)}关截获{S.BestEscortPorters}担），快来抢生辰纲！"
                     : "《宋江别慌张》生辰纲劫纲榜火热开启，快来一起智取生辰纲！";
+            else if (_board == RankService.BoardEndless)
+                title = S.EndlessBestWave > 0
+                    ? $"我在《宋江别慌张》无尽守寨周榜{rkTxt}（守住第{S.EndlessBestWave}波·斩敌{S.EndlessBestKills}），敢来破纪录吗？"
+                    : "《宋江别慌张》无尽守寨每周周榜火热开战，快来一决高低！";
             else
                 title = S.Cleared > 0
                     ? $"我在《宋江别慌张》主线榜{rkTxt}（已闯过第{S.Cleared}关），你能超我吗？"
@@ -1220,6 +1238,8 @@ namespace Liangshan
             if (_board == RankService.BoardPower) return $"战力 {Ui.Num(e.Power)}";
             if (_board == RankService.BoardEscort)
                 return e.EscortPorters > 0 ? $"第{Mathf.Max(1, e.EscortStage)}关·{e.EscortPorters}担" : "未上榜";
+            if (_board == RankService.BoardEndless)
+                return e.EndlessWave > 0 ? $"第{e.EndlessWave}波·{Ui.Num(e.EndlessKills)}斩" : "本周未战";
             return e.Cleared > 0 ? $"第{e.Cleared}关" : "第1关前";
         }
 

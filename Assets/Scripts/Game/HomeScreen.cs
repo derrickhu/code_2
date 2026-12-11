@@ -319,7 +319,7 @@ namespace Liangshan
             return false;
         }
         static bool RankBadge() => Meta.RankAllRewardBadge(S) > 0;
-        static bool FortBadge() => IdleBadge() || Meta.CodexBadge(S) > 0 || RankBadge() || Meta.CoopBadge(S, Profile.Today);
+        static bool FortBadge() => IdleBadge() || Meta.CodexBadge(S) > 0 || RankBadge() || Meta.CoopBadge(S, Profile.Today) || Meta.EndlessBadge(S, Profile.TodayCst) > 0;
         static bool SevenBadge() => !Meta.SevenFinished(S) && Meta.SevenBadge(S, Profile.Today) > 0;
         static bool SprintBadge() => Meta.SprintTierBadge(S) + Meta.SprintTaskBadge(S) > 0;
         static bool GrowthBadge() => SevenBadge() || SprintBadge() || Meta.CanWelfare(S, Profile.Today);
@@ -475,13 +475,26 @@ namespace Liangshan
             roadName.raycastTarget = false;
 
             int nextSpecial = ((st.No - 1) / 5 + 1) * 5;
-            string roadSub = st.BuffRole.HasValue
-                ? $"本关{Defs.RoleName(st.BuffRole.Value)}伤害 +{(int)(st.BuffPct * 100 + 0.5f)}%"
-                : st.IsChapterBoss ? $"首领坐镇 · 击败开启5格生辰纲" : $"第{Mathf.Min(Defs.LevelCount, nextSpecial)}关迎战章节首领";
-            var roadPill = Ui.Pill(roadMark, new Vector2(368, 44), new Vector2(0, -68f), Ui.PillStyle.Obsidian, "rPill", new Color(1f, 1f, 1f, 0.88f));
+            bool hasAffix = st.Affix != null;
+            string roadSub = hasAffix
+                ? $"天时·{st.Affix.Name}（{st.Affix.ShortTag}）"
+                : st.BuffRole.HasValue
+                    ? $"本关{Defs.RoleName(st.BuffRole.Value)}伤害 +{(int)(st.BuffPct * 100 + 0.5f)}%"
+                    : st.IsChapterBoss ? $"首领坐镇 · 击败开启5格生辰纲" : $"第{Mathf.Min(Defs.LevelCount, nextSpecial)}关迎战章节首领";
+            float pillW = hasAffix ? 468f : 368f;
+            float pillH = hasAffix ? 46f : 44f;
+            var roadPill = Ui.Pill(roadMark, new Vector2(pillW, pillH), new Vector2(0, -68f), Ui.PillStyle.Obsidian, "rPill", new Color(1f, 1f, 1f, hasAffix ? 0.94f : 0.88f));
             roadPill.raycastTarget = false;
-            var roadSubTxt = Ui.Outlined(roadMark, roadSub, 21, Pal.Hex("FFF5DC"), new Vector2(0, -67.5f), new Vector2(332, 36), Pal.Hex("0E1A28"), 1.4f, TextAnchor.MiddleCenter, "rSub");
+            var roadSubTxt = Ui.Outlined(roadMark, roadSub, hasAffix ? 20 : 21, hasAffix ? Pal.Hex("FFE27A") : Pal.Hex("FFF5DC"),
+                new Vector2(0, -67.5f), new Vector2(pillW - 32f, 36), Pal.Hex("0E1A28"), 1.5f, TextAnchor.MiddleCenter, "rSub");
             roadSubTxt.raycastTarget = false;
+            if (hasAffix)
+            {
+                var af = st.Affix;
+                int chNo = st.Chapter;
+                var afHit = Ui.Box(roadMark, new Vector2(pillW, 56f), new Vector2(0, -68f), new Color(0, 0, 0, 0), Art.White, "rPillHit");
+                Ui.Tap(afHit, () => Ui.Hint(roadMark, $"第{chNo}章天时 · {af.Name}", $"{af.Desc}\n\n策略建议：{af.Hint}"), roadPill.transform);
+            }
 
             // 出战好汉：并立于四连位一体式青石点将台（ui/h_podium4），脚下按品级铺设内嵌宝石流光底座（稀有蓝/史诗紫/传说鎏金）
             const float podW = 636f, podH = 200f;
@@ -771,6 +784,15 @@ namespace Liangshan
             raid.offsetMin = raid.offsetMax = Vector2.zero;
             raid.SetAsLastSibling();
             raid.gameObject.AddComponent<HomeVolley>().Begin(icon, arts, lu, StrongestDealer(lu));
+
+            if (Meta.ShouldShowCenturionBanner(S) && !GuideCtrl.IsBlocking && !Profile.Volatile && !MetaUi.IsOpen(Layer, "centurionBanner"))
+            {
+                Tween.Run(_page, 0.06f, _ => { }, () =>
+                {
+                    if (_page && Meta.ShouldShowCenturionBanner(S) && !GuideCtrl.IsBlocking && !Profile.Volatile && !MetaUi.IsOpen(Layer, "centurionBanner"))
+                        MetaUi.ShowCenturionBanner(Layer, () => Rebuild(false));
+                });
+            }
         }
 
         void OfferAid()
@@ -1754,8 +1776,10 @@ namespace Liangshan
                     if (S.TotemEquipped[si * Meta.TotemSocketsPerSlot + k] > 0) equippedTotemCnt++;
                 }
             }
+            int godCnt = Meta.GodForgeEquippedCount(S);
+            string godLine = godCnt > 0 || S.Cleared >= 100 ? $"\n{Meta.GodForgeResonanceSummary(godCnt)}" : "";
             Action showPresetHint = () => Ui.Hint(eqPre, $"全能配装方案（当前：方案 {S.EquipPreset + 1}/6）",
-                $"可独立保存 6 套装备、兽魂图腾与天罡披风词条搭配，点击数字一键切换应对主线、首领、双寨联防与元素联招阵容。\n当前方案已镶图腾 {equippedTotemCnt}/{openTotemCnt}，生效神兵词条 {activeAffixCnt} 条。");
+                $"可独立保存 6 套装备、兽魂图腾与天罡披风词条搭配，点击数字一键切换应对主线、首领、双寨联防与元素联招阵容。\n当前方案已镶图腾 {equippedTotemCnt}/{openTotemCnt}，生效神兵词条 {activeAffixCnt} 条。{godLine}");
 
             for (int pi = 0; pi < Meta.EquipPresetCount; pi++)
             {
@@ -1980,11 +2004,13 @@ namespace Liangshan
                 Ui.Box(c, new Vector2(104, 104), new Vector2(0, 16), MetaUi.EquipQualGlow(q).A(q >= 4 ? 0.34f : 0.22f), Art.SoftDot);
             Ui.Icon(c, e.Icon, 74, new Vector2(0, 16));
 
-            // 左上琥珀橙品阶角标（10级 / 20级 …），双分辨率均留足垂直净空杜绝底部裁切溢出
-            var tierPos = new Vector2(-cw * 0.5f + 42f, ch * 0.5f - 22f);
-            Ui.Box(c, new Vector2(68, 32), tierPos, Pal.Hex("15202C"), Art.Pill);
-            var tierTag = Ui.Box(c, new Vector2(64, 28), tierPos, Pal.Hex("EA8A1E"), Art.Pill);
-            Ui.Outlined(tierTag.transform, $"{tierLv}级", 16, Color.white, new Vector2(0, 1), new Vector2(62, 26), Pal.Hex("5A2A04"), 1.2f);
+            // 左上琥珀橙品阶角标（10级 / 20级 …；T11+ 神铸神兵换鎏金朱红尊标），双分辨率均留足水平/垂直净空杜绝裁切
+            bool isGodForge = eq != null && eq.Tier >= Meta.GodForgeMinTier;
+            float pillTierW = tierLv >= 100 ? 78f : 68f;
+            var tierPos = new Vector2(-cw * 0.5f + pillTierW * 0.5f + 8f, ch * 0.5f - 22f);
+            Ui.Box(c, new Vector2(pillTierW, 32), tierPos, isGodForge ? Pal.Hex("54180C") : Pal.Hex("15202C"), Art.Pill);
+            var tierTag = Ui.Box(c, new Vector2(pillTierW - 4f, 28), tierPos, isGodForge ? Pal.Hex("C6381A") : Pal.Hex("EA8A1E"), Art.Pill);
+            Ui.Outlined(tierTag.transform, $"{tierLv}级", 16, isGodForge ? Pal.Hex("FFF2A8") : Color.white, new Vector2(0, 1), new Vector2(pillTierW - 6f, 26), Pal.Hex("5A2A04"), 1.2f);
 
             // 右下部位强化等级 +N（槽位永久继承），与中央装备图标留足 5px 净空
             if (lv > 0)
@@ -2450,6 +2476,7 @@ namespace Liangshan
             ("水寨",     0.24f, 0.70f, "ic_cart",       false),
             ("金库",     0.73f, 0.76f, "tab_idle",      false),
             ("双寨联防", 0.25f, 0.56f, "ic_flag",       true),
+            ("无尽守寨", 0.22f, 0.27f, "ic_crown",      true),
         };
 
         void BuildFort(bool anim)
@@ -2487,7 +2514,8 @@ namespace Liangshan
                     : i == 2 ? RankBadge()
                     : i == 3 ? (eOpen && S.EscortTries < Meta.EscortTriesMax + S.AdEscortTries)
                     : i == 4 ? IdleBadge()
-                    : Meta.CoopBadge(S, Profile.Today);
+                    : i == 5 ? Meta.CoopBadge(S, Profile.Today)
+                    : Meta.EndlessBadge(S, Profile.TodayCst) > 0;
                 if (dot) MetaUi.Dot(c, new Vector2(pw * 0.5f - 8f, ph * 0.5f - 2f));
 
                 if (i == 4)
@@ -2503,9 +2531,11 @@ namespace Liangshan
                     }
                 }
                 int bi = i;
-                Ui.Tap(plate, () => OnBuilding(bi), c);
+                plate.raycastTarget = false;
+                var bHit = Ui.Box(c, new Vector2(pw + 14f, Mathf.Max(ph, 72f)), Vector2.zero, new Color(0, 0, 0, 0), Art.White, "hit");
+                Ui.Tap(bHit, () => OnBuilding(bi), c);
                 GuideAnchor.Bind(c, "fort_bld_" + i);
-                if (anim) Tween.Pop(c, 0.3f, 0.08f + i * 0.05f);
+                if (anim) Tween.Pop(c, 0.22f, 0.02f + i * 0.02f);
             }
         }
 
@@ -2524,9 +2554,13 @@ namespace Liangshan
                     else MetaUi.Escort(Layer);
                     break;
                 case 4: MetaUi.Idle(Layer); break;
-                default:
+                case 5:
                     if (!Meta.CoopUnlocked(S)) Ui.Toast($"通关第 {Meta.CoopUnlock} 关后开放双寨联防", 200);
                     else MetaUi.CoopHub(Layer);
+                    break;
+                default:
+                    if (!Meta.EndlessUnlocked(S)) Ui.Toast($"通关第 {Meta.EndlessUnlock} 关后开放无尽守寨", 200);
+                    else MetaUi.EndlessHub(Layer, () => Rebuild(false));
                     break;
             }
         }

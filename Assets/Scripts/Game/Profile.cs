@@ -19,6 +19,8 @@ namespace Liangshan
         public static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         /// <summary>本地日期序号：每天零点换一天。</summary>
         public static int Today => (int)(DateTime.Now.Date - new DateTime(2026, 1, 1)).TotalDays;
+        /// <summary>东八区（UTC+8 CST）统一日序号（2026-01-01 = 0），与云函数 biehuang-api/lib/rank.js 保持绝对同源一致。</summary>
+        public static int TodayCst => (int)((DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 8 * 3600) / 86400) - Meta.Epoch1970To2026Days;
 
         /// <summary>自检截图时置上：只在本机改档，不上云。</summary>
         public static bool Volatile;
@@ -63,6 +65,7 @@ namespace Liangshan
         {
             if (S == null) return;
             Meta.RollDay(S, Today);
+            Meta.EnsureEndlessWeek(S, TodayCst);
             Meta.RegenStamina(S, Now);
         }
 

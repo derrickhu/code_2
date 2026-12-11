@@ -241,11 +241,11 @@ namespace Liangshan
             }
             else
             {
-                Ui.Icon(t, CurIcon(it), size * 0.70f, new Vector2(0, size * 0.04f));
+                Ui.Icon(t, CurIcon(it), size * 0.58f, new Vector2(0, size * 0.13f));
             }
-            Ui.Outlined(t, Ui.Num(it.N), Mathf.Max(22, Mathf.RoundToInt(size * 0.195f)), Color.white,
-                new Vector2(-size * 0.10f, -size * 0.29f), new Vector2(size * 0.84f, size * 0.28f),
-                Pal.Hex("18222E"), 1.8f, TextAnchor.MiddleRight);
+            Ui.Outlined(t, Ui.Num(it.N), Mathf.Clamp(Mathf.RoundToInt(size * 0.195f), 17, 26), Color.white,
+                new Vector2(-size * 0.08f, -size * 0.31f), new Vector2(size * 0.84f, size * 0.25f),
+                Pal.Hex("18222E"), 1.6f, TextAnchor.MiddleRight);
             if (label)
                 Ui.Outlined(t, CurName(it), Mathf.Max(20, Mathf.RoundToInt(size * 0.165f)), Color.white,
                     new Vector2(0, -size * 0.65f), new Vector2(size * 1.45f, size * 0.25f), Pal.Ink, 1.5f);
@@ -344,7 +344,7 @@ namespace Liangshan
         public static RectTransform Bar(Transform p, Vector2 pos, Vector2 size, float k, Color fill, string text = null)
         {
             float pad = Mathf.Clamp(size.y * 0.22f, 5f, 8f);
-            Ui.Skin(p, "bar_bg", size + new Vector2(pad * 2f, pad * 2f), pos, -1f, null, "barBg");
+            var bg = Ui.Skin(p, "bar_bg", size + new Vector2(pad * 2f, pad * 2f), pos, -1f, null, "barBg");
             k = Mathf.Clamp01(k);
             RectTransform fillRt = null;
             if (k > 0.001f)
@@ -356,10 +356,10 @@ namespace Liangshan
                 string fSkin = green ? "bar_green" : gold ? "bar_gold" : azure ? "bar_azure" : "bar_white";
                 Color tint = (green || gold || azure) ? Color.white : fill;
                 float fillW = Mathf.Max(size.y, size.x * k);
-                var f = Ui.Skin(p, fSkin, new Vector2(fillW, size.y), pos, -1f, tint, "barFill");
+                var f = Ui.Skin(bg.transform, fSkin, new Vector2(fillW, size.y), Vector2.zero, -1f, tint, "barFill");
                 fillRt = f.rectTransform;
                 fillRt.pivot = new Vector2(0, 0.5f);
-                fillRt.anchoredPosition = pos - new Vector2(size.x * 0.5f, 0);
+                fillRt.anchoredPosition = new Vector2(-size.x * 0.5f, 0f);
             }
             if (text != null)
             {
@@ -2188,8 +2188,10 @@ namespace Liangshan
             var ms = re.Matches(raw);
             if (ms.Count == 0)
             {
-                var lbl = Ui.Label(p, HighlightNums(raw, on), 24, on ? WarmTitle : WarmSub, new Vector2(28, y), new Vector2(628, 56), TextAnchor.MiddleLeft, Fonts.Heavy);
-                lbl.resizeTextForBestFit = false;
+                var lbl = Ui.Label(p, HighlightNums(raw, on), 20, on ? WarmTitle : WarmSub, new Vector2(28, y), new Vector2(628, 56), TextAnchor.MiddleLeft, Fonts.Heavy);
+                lbl.horizontalOverflow = HorizontalWrapMode.Wrap;
+                lbl.verticalOverflow = VerticalWrapMode.Truncate;
+                lbl.lineSpacing = 1.05f;
                 return;
             }
 
@@ -2428,17 +2430,25 @@ namespace Liangshan
                 Ui.Tap(hit, Open, hx);
             }
 
-            Ui.Skin(p, "modal_well", new Vector2(912, 396), new Vector2(0, -54), 1f);
+            Ui.Skin(p, "modal_well", new Vector2(912, 378), new Vector2(0, -48), 1f);
+            int talentCount = Meta.UnlockLv.Length - 1;
+            const float tStep = 72f;
+            float tListTop = 136f, tListBot = -226f;
+            float tContentH = Mathf.Max(tListTop - tListBot, talentCount * tStep + 14f);
+            float initScroll = lv >= 30 ? Mathf.Max(0f, tContentH - (tListTop - tListBot)) : 0f;
+            var tContent = ScrollList(p, 904f, tListTop, tListBot, tContentH, initScroll, true);
             for (int i = 1; i < Meta.UnlockLv.Length; i++)
             {
                 int need = Meta.UnlockLv[i];
                 bool on = lv >= need;
-                float y = 132 - (i - 1) * 74;
-                Ui.Skin(p, on ? "row_claim" : "row", new Vector2(888, 68), new Vector2(0, y), 0.50f);
+                bool lateBreak = need >= Meta.Break35Lv;
+                var row = TopChild(tContent, "tl" + i, -37f - (i - 1) * tStep, new Vector2(888, 66));
+                Ui.Skin(row, on ? "row_claim" : "row", new Vector2(888, 66), Vector2.zero, 0.50f);
                 // 徽章右缘 -320，勾选左缘 386：说明严格落在中间，左右各留 16px 以上
-                Badge(p, $"Lv.{need}", on ? Pal.Teal : Pal.Slate, new Vector2(112, 46), new Vector2(-386, y), 24);
-                TalentLine(p, h, i, on, y);
-                var mark = Ui.Icon(p, on ? "ic_check" : "ic_lock", 36, new Vector2(404, y));
+                Color bCol = lateBreak ? (on ? Pal.Hex("C87A14") : Pal.Hex("7C5A34")) : (on ? Pal.Teal : Pal.Slate);
+                Badge(row, $"Lv.{need}", bCol, new Vector2(112, 46), new Vector2(-386, 0f), 24);
+                TalentLine(row, h, i, on, 0f);
+                var mark = Ui.Icon(row, on ? "ic_check" : "ic_lock", 36, new Vector2(404, 0f));
                 if (!on) mark.color = new Color(1, 1, 1, 0.72f);
             }
 
