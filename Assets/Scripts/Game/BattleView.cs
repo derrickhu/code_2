@@ -96,7 +96,8 @@ namespace Liangshan
         };
 
         readonly GateDoor[] _doors = new GateDoor[2];
-        SpriteRenderer _affixGlow;
+        SpriteRenderer _affixGlow, _roadTopAo;
+        BattleAmbientLeaves _ambientLeaves;
         public float GateOpen => _doors[0] == null ? 0f : Mathf.Max(_doors[0].Openness, _doors[1].Openness);
 
         void FitField()
@@ -147,6 +148,17 @@ namespace Liangshan
                 if (_doors[i] == null) _doors[i] = new GateDoor(_world);
                 _doors[i].Place(bottom, doorW, doorH);
             }
+
+            // 同步城门石路顶端压暗渐变与火炬微光/秋叶生成范围，确保 9:16 与 19.5:9 全面屏及全部 5 套章节底图严丝合缝零悬空
+            float sillY = (sillL.y + sillR.y) * 0.5f;
+            if (_roadTopAo != null)
+            {
+                const float aoH = 1.65f;
+                _roadTopAo.transform.localPosition = new Vector2(0f, sillY - 0.14f - aoH * 0.5f);
+                _roadTopAo.transform.localScale = new Vector3(Mathf.Max(7.8f, w * 0.72f), aoH, 1f);
+            }
+            if (_ambientLeaves != null)
+                _ambientLeaves.SyncField(sillL, sillR, doorW, B.Stage.Bg, camTop);
         }
 
         /// <summary>城门暗拱：保持门洞幽深纵深，出兵时门槛亮起火把暖晕、收兵时落尘，不再糊两块平板木门遮住石拱。</summary>
@@ -216,10 +228,15 @@ namespace Liangshan
             shade.color = new Color(0.05f, 0.09f, 0.14f, 0.48f);
             shade.flipY = true;
 
-            // 寨墙：玄青条石城垣 + 两侧角楼，走道对齐基础格那一行。
+            // 寨墙：玄青条石城垣 + 两侧角楼，走道对齐基础格那一行；前后双层接触阴影（AO）让 6 座青石基座稳稳扎根城垣不发飘。
             float wallH = WallW * 169f / 1238f;
             _wall = WorldFx.Spr(_world, Art.Img("wall"), new Vector2(0, -5.22f), WallW, 100, null, "wall");
             WorldFx.Block(_world, Art.GroundShadow, new Vector2(0, -6.12f), new Vector2(WallW * 1.04f, 0.72f), 95, new Color(0.03f, 0.06f, 0.1f, 0.48f), "wallShadow");
+            // 城墙上方石板前缘接触压暗与城门顶缘压暗（_roadTopAo 在 FitField 按实际门槛坐标精准贴合，绝不切穿中路）
+            WorldFx.Block(_world, Art.VGrad, new Vector2(0, -4.45f), new Vector2(8.0f, 1.15f), -40, new Color(0.14f, 0.11f, 0.09f, 0.22f), "wallFrontAo");
+            _roadTopAo = WorldFx.Block(_world, Art.VGrad, new Vector2(0, 5.40f), new Vector2(8.0f, 1.65f), -40, new Color(0.10f, 0.08f, 0.06f, 0.18f), "roadTopAo");
+            _roadTopAo.flipY = true;
+            _ambientLeaves = BattleAmbientLeaves.Attach(_world);
 
             // 底座三件：左天书兵法坛、中青石凹槽点将碉台（宋江 Q 版坐镇台心，头顶严控在血条底线以下）、右聚义战鼓营寨。
             float py = PropY;

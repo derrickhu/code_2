@@ -142,6 +142,8 @@ namespace Liangshan
         public static Sprite RangeFan => Get("rangefan", RangeFanTex);
 
         public static Sprite Sparkle => Get("sparkle", SparkleTex);
+        /// <summary>纤细柳叶/秋枫飘叶贴图（白底可染色，供全屏宋风活景微光层使用，零包体增量）。</summary>
+        public static Sprite Leaf => Get("leaf_petal", LeafTex);
         /// <summary>羽毛笔：斜向右上，白底可染色。给阵容方案改名用。</summary>
         public static Sprite Quill => Get("quill", QuillTex);
         /// <summary>左右对调的双箭头，白底可染色。拖动上阵时标在出战位上。</summary>
@@ -567,7 +569,8 @@ namespace Liangshan
                 case "quest_tray": return new Vector4(56, 42, 56, 52);
                 case "modal_well": return new Vector4(44, 44, 44, 44);
                 case "hint": return new Vector4(52, 52, 52, 52);
-                case "dark": return new Vector4(48, 48, 48, 48);
+                case "dark": return new Vector4(52, 52, 52, 52);
+                case "lord_drawer_panel": return new Vector4(74, 74, 74, 74);
                 case "tab_on": return new Vector4(40, 40, 40, 40);
                 case "tabbar": return new Vector4(40, 20, 40, 30);
                 case "row":
@@ -587,8 +590,8 @@ namespace Liangshan
                 case "h_bond_pill_lip": return new Vector4(24, 0, 24, 0);
                 case "forge_sel": return new Vector4(48, 48, 48, 48);
                 case "forge_card": return new Vector4(44, 44, 44, 44);
-                case "gacha_dock_gold": return new Vector4(52, 52, 52, 52);
-                case "gacha_dock_purple": return new Vector4(52, 52, 52, 52);
+                case "gacha_dock_gold": return new Vector4(56, 56, 56, 56);
+                case "gacha_dock_purple": return new Vector4(56, 56, 56, 56);
                 case "gacha_sum_pedestal": return new Vector4(56, 56, 56, 56);
                 case "gacha_tray": return new Vector4(48, 36, 48, 48);
                 case "gacha_oct_badge": return new Vector4(56, 0, 56, 0);
@@ -1082,6 +1085,32 @@ namespace Liangshan
             for (int y = 0; y < 64; y++)
                 for (int x = 0; x < 4; x++)
                     px[y * 4 + x] = new Color(1, 1, 1, 1 - y / 63f);
+            t.SetPixels(px);
+            return Make(t);
+        }
+
+        static Sprite LeafTex()
+        {
+            const int w = 64, h = 32;
+            var t = NewTex(w, h);
+            var px = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                float v = (y + 0.5f) / h * 2f - 1f;
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f) / w * 2f - 1f;
+                    // 优雅竹叶/花瓣轮廓：两头收尖、中段略拱，带极柔和叶脉高光
+                    float env = Mathf.Pow(Mathf.Clamp01(1f - u * u), 0.72f) * 0.84f;
+                    float curve = 0.12f * Mathf.Sin(u * 2.2f);
+                    float dist = Mathf.Abs(v - curve) - env;
+                    float a = Mathf.Clamp01(0.5f - dist * (h * 0.42f));
+                    if (a <= 0.001f) continue;
+                    float vein = Mathf.Exp(-Mathf.Abs(v - curve) * 14f) * 0.18f;
+                    float shade = Mathf.Clamp01(0.84f + 0.16f * (1f - v * 0.5f) + vein);
+                    px[y * w + x] = new Color(shade, shade, shade, a);
+                }
+            }
             t.SetPixels(px);
             return Make(t);
         }

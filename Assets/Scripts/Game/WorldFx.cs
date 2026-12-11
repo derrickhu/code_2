@@ -1805,10 +1805,11 @@ namespace Liangshan
 
             var rt = g.Rt;
             var p0 = new Vector2((world.x + driftX) * 100f, -Ui.FromTop(world.y));
-            // 动态浮字防叠：与同屏存活飘字/联招墨条做 0-GC 轻避让，彻底消除「火借风势+680」压盖伤害数字
+            // 动态浮字防叠与顶部 HUD 硬避让：无论 9:16 还是 19.5:9 全面屏，绝不漂入顶栏「波次/关卡词缀」区压字
             float myHalfW = Mathf.Max(40f, (back != null ? bkRt.sizeDelta.x : w) * 0.5f) + 12f;
             float myHalfH = Mathf.Max(28f, (back != null ? bkRt.sizeDelta.y : size) * 0.5f) + 6f;
-            float topLimitY = -(Ui.SafeTop + 170f);
+            float topLimitY = -(Ui.SafeTop + 258f) - myHalfH;
+            p0.y = Mathf.Min(topLimitY, p0.y);
             for (int pass = 0; pass < 4; pass++)
             {
                 bool hitOther = false;
@@ -1823,13 +1824,15 @@ namespace Liangshan
                     float oh = other.Back != null && other.Back.enabled ? other.Back.rectTransform.sizeDelta.y * 0.5f : Mathf.Max(24f, other.T.fontSize * 0.55f);
                     if (Mathf.Abs(op.x - p0.x) < myHalfW + ow && Mathf.Abs(op.y - p0.y) < myHalfH + oh)
                     {
-                        p0.y = Mathf.Min(topLimitY, op.y + myHalfH + oh + 6f);
+                        float upY = op.y + myHalfH + oh + 6f;
+                        p0.y = upY <= topLimitY ? upY : op.y - myHalfH - oh - 6f;
                         hitOther = true;
                         break;
                     }
                 }
                 if (!hitOther) break;
             }
+            p0.y = Mathf.Min(topLimitY, p0.y);
             float arcX = driftX * 26f;
             float peakY = rise * 100f;
             rt.anchoredPosition = p0;
@@ -1868,7 +1871,7 @@ namespace Liangshan
                         bk.color = Color.white.A(a * reveal);
                         y = peakY * Tween.OutCubic(k);
                         x = 0f;
-                        rt.anchoredPosition = p0 + new Vector2(x, y);
+                        rt.anchoredPosition = new Vector2(p0.x + x, Mathf.Min(topLimitY, p0.y + y));
                         rt.localScale = Vector3.one * (k < 0.17f ? 1f : 1f + 0.04f * (k - 0.17f));
                         t.rectTransform.localScale = Vector3.one * sc;
                         return;
@@ -1887,7 +1890,7 @@ namespace Liangshan
                         y = peakY * (k < 0.55f ? Tween.OutCubic(k / 0.55f) : 1f - 0.1f * Tween.InCubic((k - 0.55f) / 0.45f));
                         break;
                 }
-                rt.anchoredPosition = p0 + new Vector2(x, y);
+                rt.anchoredPosition = new Vector2(p0.x + x, Mathf.Min(topLimitY, p0.y + y));
                 rt.localScale = Vector3.one * sc;
                 rt.localRotation = Quaternion.Euler(0, 0, tilt * Mathf.Clamp01(1f - k * 1.5f) + tilt * 0.35f);
                 t.color = Color.white.A(a);

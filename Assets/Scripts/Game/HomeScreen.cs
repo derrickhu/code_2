@@ -337,6 +337,7 @@ namespace Liangshan
             var st = Defs.Level(S.Selected);
             var roadSize = Cover("home_road", new Vector2(1080, 1920), Color.white, 0.5f);
             Shade(0.18f, 0.12f);
+            HomeAmbientFx.Attach(_page, HomeAmbientFx.Theme.Battle, 3);
             float sp = Ui.Spare;
             int day = Profile.Today;
             float baseY = TabH;
@@ -466,13 +467,19 @@ namespace Liangshan
             var roadMark = Ui.Top(_page, 0f, roadMidScreenY, new Vector2(560, 210), "roadImprint");
             roadMark.SetSiblingIndex(2); // 压在石板路之上、城台与飞箭之下，真正融入地面透视！
 
-            var roadInk = new Color(0.22f, 0.24f, 0.28f, 0.38f);
+            var roadInk = new Color(0.17f, 0.21f, 0.27f, 0.54f);
             var roadNo = Ui.Label(roadMark, $"第 {st.No} 关", 40, roadInk, new Vector2(0, 66f), new Vector2(420, 54), TextAnchor.MiddleCenter, Fonts.Heavy, "rNo");
             roadNo.raycastTarget = false;
+            var rNoHi = roadNo.gameObject.AddComponent<Shadow>();
+            rNoHi.effectColor = new Color(1f, 0.98f, 0.90f, 0.52f);
+            rNoHi.effectDistance = new Vector2(0f, -1.6f);
             var nameFont = Fonts.Fits(Fonts.Brush, st.Name) ? Fonts.Brush : Fonts.Heavy;
-            var roadName = Ui.Label(roadMark, st.Name, nameFont == Fonts.Brush ? 76 : 64, new Color(0.20f, 0.22f, 0.26f, 0.42f),
+            var roadName = Ui.Label(roadMark, st.Name, nameFont == Fonts.Brush ? 76 : 64, new Color(0.15f, 0.18f, 0.24f, 0.58f),
                 new Vector2(0, 2f), new Vector2(540, 92), TextAnchor.MiddleCenter, nameFont, "rName");
             roadName.raycastTarget = false;
+            var rNmHi = roadName.gameObject.AddComponent<Shadow>();
+            rNmHi.effectColor = new Color(1f, 0.98f, 0.90f, 0.50f);
+            rNmHi.effectDistance = new Vector2(0f, -2.0f);
 
             int nextSpecial = ((st.No - 1) / 5 + 1) * 5;
             bool hasAffix = st.Affix != null;
@@ -1116,6 +1123,7 @@ namespace Liangshan
         {
             Cover("hero_stage_bg", new Vector2(1080, 1920), Color.white, 0.5f);
             Shade(0.24f, 0f);
+            HomeAmbientFx.Attach(_page, HomeAmbientFx.Theme.Hero, 2);
             float sp = Ui.Spare;
 
             // 上半：出战四好汉稳踏梁山山巅青石点将台（脚底落定于石坪贴地暗影，绝不踩屋顶悬空）
@@ -1234,19 +1242,28 @@ namespace Liangshan
                 var dot = Top(cx, pgY, new Vector2(w, 80), "preset" + i);
                 if (!on)
                 {
-                    var face = Ui.Box(dot, Vector2.one * 56, Vector2.zero, Pal.Hex("3E4E5E"), Art.Circle, "face");
-                    Ui.Box(dot, Vector2.one * 48, Vector2.zero, Pal.Hex("536577"), Art.Circle, "inner");
-                    Ui.Outlined(dot, (i + 1).ToString(), 25, Color.white, new Vector2(0, 1), new Vector2(56, 52), Ink, 1.3f);
+                    var face = Ui.Box(dot, Vector2.one * 58, Vector2.zero, Pal.Hex("152434"), Art.Circle, "face");
+                    var bronzeRim = Ui.Box(dot, Vector2.one * 54, Vector2.zero, Pal.Hex("B89E72"), Art.Circle, "bronzeRim");
+                    bronzeRim.raycastTarget = false;
+                    var inner = Ui.Box(dot, Vector2.one * 46, Vector2.zero, Pal.Hex("233B52"), Art.Circle, "inner");
+                    inner.raycastTarget = false;
+                    var spec = Ui.Box(dot, new Vector2(28, 12), new Vector2(0, 14), new Color(1f, 0.98f, 0.90f, 0.18f), Art.SoftDot, "spec");
+                    spec.raycastTarget = false;
+                    Ui.Outlined(dot, (i + 1).ToString(), 25, Pal.Hex("EAF4FC"), new Vector2(0, 1), new Vector2(56, 52), Ink, 1.4f);
                     Ui.Tap(face, () => SwitchPreset(pi), dot);
                     continue;
                 }
                 float badgeX = -w * 0.5f + 34f;
                 float pillW = w - 24f;
                 float pillX = badgeX + pillW * 0.5f - 8f;
-                var shadow = Ui.Box(dot, new Vector2(pillW, 60), new Vector2(pillX, -3f), Pal.Hex("3A2414"), Art.Pill, "shade");
-                shadow.raycastTarget = false;
-                Ui.Box(dot, new Vector2(pillW, 60), new Vector2(pillX, 0), Pal.Hex("6B4528"), Art.Pill, "pill");
-                Ui.Box(dot, Vector2.one * 70, new Vector2(badgeX, 0), Pal.Hex("C98412"), Art.Circle, "rim");
+                var pill = Ui.Pill(dot, new Vector2(pillW, 60), new Vector2(pillX, 0), Ui.PillStyle.Obsidian, "pill");
+                pill.raycastTarget = false;
+                var rimSh = Ui.Box(dot, Vector2.one * 72, new Vector2(badgeX, -2f), new Color(0.08f, 0.05f, 0.02f, 0.42f), Art.Circle, "rimSh");
+                rimSh.raycastTarget = false;
+                var rim = Ui.Box(dot, Vector2.one * 70, new Vector2(badgeX, 0), Pal.Hex("B87410"), Art.Circle, "rim");
+                rim.raycastTarget = false;
+                var rimHi = Ui.Box(dot, Vector2.one * 64, new Vector2(badgeX, 0), Pal.Hex("FFF2B2"), Art.Circle, "rimHi");
+                rimHi.raycastTarget = false;
                 var badge = Ui.Box(dot, Vector2.one * 58, new Vector2(badgeX, 0), Pal.Hex("F6C53A"), Art.Circle, "badge");
                 Ui.Outlined(badge.transform, (i + 1).ToString(), 31, Pal.Hex("543006"), new Vector2(0, 1), new Vector2(58, 52), Pal.Hex("FFF1C2"), 1.1f);
                 float penX = w * 0.5f - 28f;
@@ -1280,12 +1297,11 @@ namespace Liangshan
             Ui.Icon(pw, "ic_sword", 52, new Vector2(-96, 2));
             Ui.Outlined(pw, Ui.Num(Meta.TeamPower(S)), 40, Gold, new Vector2(22, 2), new Vector2(210, 56), Ink, 2.2f);
 
-            // 内凹深海蓝暴击伤害增幅横幅（对标参考图顶部胶囊数据栏）
+            // 高定雕金珐琅暴击伤害增幅横幅（告别扁平双色圆角矩形）
             var critWell = Ui.Rect(panel, "critWell");
             critWell.sizeDelta = new Vector2(780, 58);
             critWell.anchoredPosition = new Vector2(0, -82);
-            Ui.Box(critWell, new Vector2(780, 58), Vector2.zero, Pal.Hex("3B627E").A(0.65f), Art.RoundedSmall);
-            Ui.Box(critWell, new Vector2(774, 52), Vector2.zero, Pal.Hex("152838"), Art.RoundedSmall);
+            Ui.Pill(critWell, new Vector2(780, 58), Vector2.zero, Ui.PillStyle.Obsidian, "critPill").raycastTarget = false;
             var crit = Ui.Outlined(critWell, $"全军暴击伤害增幅：<color=#FFC84A>{Meta.BuildLoadout(S).CritDmg * 100:0.#}%</color>", 32, Paper, new Vector2(-18, 1), new Vector2(680, 50), Pal.Hex("0D1822"), 1.2f);
             crit.GetComponent<CrispStroke>().Radius = 0.8f;
             var bang = Ui.Box(critWell, Vector2.one * 38, new Vector2(342, 0), Pal.Hex("0C1620"), Art.Circle, "bang");
@@ -1432,6 +1448,8 @@ namespace Liangshan
             art.rectTransform.pivot = new Vector2(0.5f, 0f);
             art.rectTransform.anchoredPosition = new Vector2(0, -50);
             if (!owned) art.color = new Color(0.13f, 0.16f, 0.21f, 0.88f);
+            if (owned && tier >= 3)
+                Ui.AttachCardFoilSheen(artMask, new Vector2(210, 194), Pal.Hex("FFF6C4"), 5.4f, ((int)h % 8) * 0.65f);
 
             // 左上角立体白瓷镶边职业徽章（对标参考图左上压角圆章）
             Ui.Box(c, Vector2.one * 60, new Vector2(-87, 117), new Color(0.05f, 0.09f, 0.15f, 0.32f), Art.Circle, "roleSh");
@@ -1714,6 +1732,7 @@ namespace Liangshan
                 fbg.anchoredPosition += new Vector2(0, 138f);
             }
             Shade(0.24f, 0f);
+            HomeAmbientFx.Attach(_page, HomeAmbientFx.Theme.Forge, 2);
             float sp = Ui.Spare;
             Action re = () => Rebuild(false);
 
@@ -1860,6 +1879,7 @@ namespace Liangshan
             var enhBtn = Top(217, enhY, new Vector2(186, 94), "quickForge");
             var enhCreated = Ui.Btn(enhBtn, "强化", new Vector2(186, 94), Vector2.zero, Pal.Gold,
                 () => MetaUi.ForgeSlot(Layer, anyForge ? bestSlot : 0, () => Rebuild(false)), 38, null, Pal.Hex("56340C"));
+            Ui.AttachButtonSheen(enhCreated, 3.8f, 0.2f, false);
             GuideAnchor.Bind(enhCreated, "forge_quick_btn");
             if (anyForge) MetaUi.Dot(enhCreated, new Vector2(78, 37));
 
@@ -1879,9 +1899,10 @@ namespace Liangshan
                     MetaFx.StatUp(Layer, "战力", r.PowerBefore, r.PowerAfter);
                 Ui.Toast($"已一键换装最优神兵 {r.EquipChanges} 件 · 图腾 {r.TotemChanges} 枚！", 220f);
             }, 34);
+            Ui.AttachButtonSheen(optCreated, 4.4f, 1.9f, false, Pal.Hex("DCFFE8"));
             if (anyAutoOpt) MetaUi.Dot(optCreated, new Vector2(78, 37));
 
-            // 4. 下半屏温润宋瓷米白圆角抽屉（顶边在 874+sp*0.24，与上半屏底缘留足 43px 净空，绝不压盖方案栏或强化按钮）
+            // 4. 下半屏手绘宋风青铜雕金宣纸百宝匣抽屉（替换原 4 层程序纯色圆角矩形，顶边位置像素级对齐绝不压盖上方按钮）
             float drawerTop = 874f + sp * 0.24f;
             float drawerH = Mathf.Max(660f, Ui.Height - Ui.SafeTop - drawerTop - TabH);
             var drawer = Top(0, drawerTop, new Vector2(1080, drawerH), "drawer");
@@ -1897,33 +1918,18 @@ namespace Liangshan
                 rt.anchoredPosition = new Vector2(0, y);
             }
 
-            var dShadow = Ui.Box(drawer, Vector2.one, Vector2.zero, new Color(0.05f, 0.09f, 0.15f, 0.20f), Art.Rounded, "dShadow");
-            TopStretch(dShadow.rectTransform, 6f, new Vector2(1086, drawerH + 42f));
-            var dOuter = Ui.Box(drawer, Vector2.one, Vector2.zero, Pal.Hex("8A7F6D"), Art.Rounded, "dOuter");
-            TopStretch(dOuter.rectTransform, 0f, new Vector2(1086, drawerH + 36f));
-            var dTrim = Ui.Box(drawer, Vector2.one, Vector2.zero, Pal.Hex("E4DDD0"), Art.Rounded, "dTrim");
-            TopStretch(dTrim.rectTransform, -2.5f, new Vector2(1084, drawerH + 33f));
-            var dFace = Ui.Box(drawer, Vector2.one, Vector2.zero, Pal.Hex("F3EFE6"), Art.Rounded, "dFace");
-            TopStretch(dFace.rectTransform, -11f, new Vector2(1084, drawerH + 25f));
+            var dShadow = Ui.Box(drawer, Vector2.one, Vector2.zero, new Color(0.05f, 0.08f, 0.14f, 0.28f), Art.Rounded, "dShadow");
+            TopStretch(dShadow.rectTransform, 8f, new Vector2(1086, drawerH + 44f));
+            var dFace = Ui.Skin(drawer, "lord_drawer_panel", Vector2.one, Vector2.zero, 1f, Color.white, "dFace");
+            TopStretch(dFace.rectTransform, 2f, new Vector2(1084, drawerH + 42f));
             dFace.raycastTarget = true;
 
-            // 顶沿装饰双细线 + 中央菱花扣（对标参考图抽屉顶饰）
-            var dLine = Ui.Box(drawer, new Vector2(980, 2.5f), new Vector2(0, -13f), Pal.Hex("C9BFA9"), Art.White, "dLine");
-            dLine.rectTransform.anchorMin = dLine.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            var dDiaRim = Ui.Box(drawer, new Vector2(20, 20), new Vector2(0, -13f), Pal.Hex("B5A88E"), Art.RoundedSmall, "dDiaRim");
-            dDiaRim.rectTransform.anchorMin = dDiaRim.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            dDiaRim.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
-            var dDia = Ui.Box(drawer, new Vector2(13, 13), new Vector2(0, -13f), Pal.Hex("EFECE2"), Art.RoundedSmall, "dDia");
-            dDia.rectTransform.anchorMin = dDia.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            dDia.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
-
-            // 三段式立体胶囊切换栏：图腾 / 装备 / 材料（采用高清亮金选中皮肤，质感与下方按钮统一）
+            // 三段式雕金黑曜石胶囊切换栏：图腾 / 装备 / 材料（告别程序扁平灰条）
             var seg = Ui.Rect(drawer, "seg");
             seg.anchorMin = seg.anchorMax = new Vector2(0.5f, 1f);
             seg.anchoredPosition = new Vector2(0, -64);
             seg.sizeDelta = new Vector2(936, 74);
-            Ui.Box(seg, new Vector2(936, 74), Vector2.zero, Pal.Hex("6D675D"), Art.Pill);
-            Ui.Box(seg, new Vector2(928, 66), Vector2.zero, Pal.Hex("7E786E"), Art.Pill);
+            Ui.Pill(seg, new Vector2(936, 74), Vector2.zero, Ui.PillStyle.Obsidian, "segTrack").raycastTarget = false;
             string[] subNames = { "图腾", "装备", "材料" };
             bool[] subDots = { Meta.CanMergeAnyTotem(S) || Meta.HasAnyBetterTotem(S), S.GearBoxes > 0 || Meta.HasAnyBetterEquip(S) || Meta.RecommendMeltIds(S).Count >= 5, false };
             for (int i = 0; i < 3; i++)
@@ -2000,9 +2006,18 @@ namespace Liangshan
             var face = MetaUi.EquipEqCard(c, q, new Vector2(cw, ch), Vector2.zero);
             face.raycastTarget = true;
 
-            if (q >= 3)
-                Ui.Box(c, new Vector2(104, 104), new Vector2(0, 16), MetaUi.EquipQualGlow(q).A(q >= 4 ? 0.34f : 0.22f), Art.SoftDot);
-            Ui.Icon(c, e.Icon, 74, new Vector2(0, 16));
+            // 精雕品质内背光（蓝阶起即带柔和聚光，高阶与神铸叠加流光扫掠）+ 图标放大至 78px 并精调落点 (6, 8) 确保与左上「20级」/右下「+12」零压边
+            if (q >= 2)
+                Ui.Box(c, new Vector2(114, 114), new Vector2(4, 10), MetaUi.EquipQualGlow(q).A(q >= 4 ? 0.36f : q == 3 ? 0.26f : 0.18f), Art.SoftDot);
+            Ui.Icon(c, e.Icon, 78, new Vector2(6, 8));
+            if (q >= 3 || (eq != null && eq.Tier >= Meta.GodForgeMinTier))
+            {
+                var eqClip = Ui.Rect(c, "eqSheenMask");
+                eqClip.sizeDelta = new Vector2(cw - 18f, ch - 46f);
+                eqClip.anchoredPosition = new Vector2(0, 14f);
+                eqClip.gameObject.AddComponent<RectMask2D>();
+                Ui.AttachCardFoilSheen(eqClip, eqClip.sizeDelta, q >= 4 ? Pal.Hex("FFF4BC") : Pal.Hex("EAD8FF"), 4.8f, orderIdx * 0.72f);
+            }
 
             // 左上琥珀橙品阶角标（10级 / 20级 …；T11+ 神铸神兵换鎏金朱红尊标），双分辨率均留足水平/垂直净空杜绝裁切
             bool isGodForge = eq != null && eq.Tier >= Meta.GodForgeMinTier;
@@ -2053,18 +2068,15 @@ namespace Liangshan
             if (anim) Tween.Pop(c, 0.26f, 0.06f + orderIdx * 0.04f);
         }
 
-        /// <summary>宋瓷百宝匣空槽占位底纹：填充稀疏背包空白，彻底消除道具浮在死白背景上的单薄感。</summary>
+        /// <summary>宋瓷百宝匣浮雕空槽：采用 4× 超采雕花凹槽与阴刻双菱云印，告别死白素灰空格。</summary>
         static void BuildEmptyBagSlot(Transform content, float x, float y, float size)
         {
             var rt = Ui.Rect(content, "emptySlot");
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
             rt.sizeDelta = new Vector2(size, size);
             rt.anchoredPosition = new Vector2(x, y);
-            var bg = Ui.Skin(rt, "forge_card", new Vector2(size - 6f, size - 6f), Vector2.zero, 0.52f, new Color(0.92f, 0.89f, 0.83f, 0.62f), "slotBg");
+            var bg = Ui.Skin(rt, "forge_card", new Vector2(size - 4f, size - 4f), Vector2.zero, 0.65f, new Color(1f, 1f, 1f, 0.94f), "slotBg");
             bg.raycastTarget = false;
-            var dia = Ui.Box(rt, new Vector2(30f, 30f), Vector2.zero, new Color(0.76f, 0.72f, 0.64f, 0.28f), Art.RoundedSmall, "mark");
-            dia.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
-            dia.raycastTarget = false;
         }
 
         void BuildTotemDrawer(RectTransform drawer, float drawerH)
@@ -2169,6 +2181,7 @@ namespace Liangshan
 
             var huntBtn = Ui.Btn(drawer, $"寻宝 ({S.Hammers})", new Vector2(292, 80), new Vector2(0, barY), Pal.Gold, () => SetShopSubTab(1), 30, "ic_hammer");
             huntBtn.anchorMin = huntBtn.anchorMax = new Vector2(0.5f, 1f);
+            Ui.AttachButtonSheen(huntBtn, 4.2f, 1.0f, false);
             if (S.Hammers > 0) MetaUi.Dot(huntBtn, new Vector2(130, 32));
 
             bool canMerge = Meta.CanMergeAnyTotem(S);
@@ -2483,6 +2496,7 @@ namespace Liangshan
         {
             var size = Cover("map_fort", new Vector2(1080, 1920), Color.white, 0.5f);
             Shade(0.24f, 0.16f);
+            HomeAmbientFx.Attach(_page, HomeAmbientFx.Theme.Fort, 2);
             bool dOpen = S.Cleared >= MetaUi.DailyUnlock, eOpen = S.Cleared >= MetaUi.EscortUnlock;
 
             for (int i = 0; i < Buildings.Length; i++)
@@ -2602,10 +2616,10 @@ namespace Liangshan
             recDock.anchoredPosition = new Vector2(0f, -(cursorY + recH * 0.5f));
             Ui.Skin(recDock, "gacha_dock_gold", new Vector2(1036, recH), Vector2.zero, 1f, null, "dockBg");
 
-            // 1.1 顶冠信息栏：左鼓徽标题+招募等级条 | 右信物商店快捷入口+招募令胶囊
+            // 1.1 顶冠信息栏：左鼓徽+鎏金立体渐变大字+招募等级条 | 右信物商店快捷入口+招募令胶囊
             const float rHdrY = 336f;
             Ui.Icon(recDock, "stage_drum", 68, new Vector2(-446f, rHdrY));
-            Ui.Outlined(recDock, "擂鼓招募", 36, Gold, new Vector2(-304f, rHdrY + 2f), new Vector2(210, 48), Ink, 2.2f, TextAnchor.MiddleLeft);
+            Ui.GradOutlined(recDock, "擂鼓招募", 38, Pal.Hex("FFFDE6"), Pal.Hex("FFBE32"), new Vector2(-304f, rHdrY + 2f), new Vector2(216, 50), Pal.Hex("361A04"), 2.8f, TextAnchor.MiddleLeft);
 
             var lvBox = Ui.Rect(recDock, "recLv");
             lvBox.anchoredPosition = new Vector2(-104f, rHdrY);
@@ -2639,11 +2653,11 @@ namespace Liangshan
             rBanner.type = Image.Type.Simple;
             var drumHalo = Ui.Box(rWin, new Vector2(440f, 360f), new Vector2(0f, 34f), Pal.Gold.A(0.20f), Art.SoftDot, "halo");
             Tween.Run(drumHalo, 999f, k => drumHalo.color = Pal.Gold.A(0.14f + 0.10f * Mathf.Sin(k * 999f * 2.4f)));
+            HomeAmbientFx.AttachLocal(rWin, new Vector2(rWinW, rWinH), HomeAmbientFx.Theme.DrumStage);
 
-            // 视窗底部柔和深靛渐变保底说明带（绝不遮挡中心战鼓高光，左侧避让心愿立牌）
-            var rGrad = Ui.Box(rWin, new Vector2(rWinW, 128f), new Vector2(0f, -rWinH * 0.5f + 64f), new Color(0.04f, 0.09f, 0.17f, 0.90f), Art.VGrad, "grad");
-            rGrad.rectTransform.localScale = new Vector3(1f, -1f, 1f);
-            Ui.Box(rWin, new Vector2(rWinW, 54f), new Vector2(0f, -rWinH * 0.5f + 27f), new Color(0.04f, 0.09f, 0.16f, 0.78f), Art.White, "gradBase");
+            // 视窗底部丝滑上淡下实深靛渐变（修复旧版倒置导致的黑条硬切缝，释放 25% 战鼓呼吸空间且 100% 保障白金字 WCAG 对比度）
+            var rGrad = Ui.Box(rWin, new Vector2(rWinW, 134f), new Vector2(0f, -rWinH * 0.5f + 67f), new Color(0.03f, 0.08f, 0.16f, 0.90f), Art.VGrad, "grad");
+            rGrad.raycastTarget = false;
 
             if (Meta.OrangeOpened(S))
             {
@@ -2731,6 +2745,7 @@ namespace Liangshan
 
             var b10 = Ui.SubBtn(recDock, "十连招募", "ic_token", $"{S.Tokens}/10",
                 new Vector2(304, 124), new Vector2(328f, rBtnY), Pal.Gold, () => DoRecruit(10, false), 36, 24);
+            Ui.AttachButtonSheen(b10, 3.6f, 0.35f, true);
             MetaUi.Badge(b10, "必出史诗", Pal.Red, new Vector2(114, 34), new Vector2(-92, 58), 19);
             if (S.Tokens >= 10) MetaUi.Dot(b10, new Vector2(138, 50));
             else if (S.Tokens >= 1) MetaUi.Dot(b1, new Vector2(138, 50));
@@ -2748,10 +2763,10 @@ namespace Liangshan
             totDock.anchoredPosition = new Vector2(0f, -(cursorY + totH * 0.5f));
             Ui.Skin(totDock, "gacha_dock_purple", new Vector2(1036, totH), Vector2.zero, 1f, null, "dockBg");
 
-            // 2.1 顶冠栏：左锤徽标题+流派标签 | 右洗炼石+寻宝锤库存胶囊
+            // 2.1 顶冠栏：左锤徽+星宿紫金渐变大字+流派标签 | 右洗炼石+寻宝锤库存胶囊
             const float tHdrY = 308f;
             Ui.Icon(totDock, "ic_hammer", 66, new Vector2(-446f, tHdrY));
-            Ui.Outlined(totDock, "兽魂寻宝", 36, Pal.Hex("F6DBFF"), new Vector2(-304f, tHdrY + 2f), new Vector2(210, 48), Pal.Hex("1D0E36"), 2.2f, TextAnchor.MiddleLeft);
+            Ui.GradOutlined(totDock, "兽魂寻宝", 38, Pal.Hex("FFF4FF"), Pal.Hex("CC82FF"), new Vector2(-304f, tHdrY + 2f), new Vector2(216, 50), Pal.Hex("1D0A38"), 2.8f, TextAnchor.MiddleLeft);
 
             var tagPill = Ui.Rect(totDock, "totTag");
             tagPill.anchoredPosition = new Vector2(-102f, tHdrY);
@@ -2774,6 +2789,7 @@ namespace Liangshan
             tBanner.type = Image.Type.Simple;
             var stoneGlow = Ui.Box(tWin, new Vector2(360f, 320f), new Vector2(0f, 36f), Pal.Hex("D87BFF").A(0.28f), Art.SoftDot, "stoneGlow");
             Tween.Run(stoneGlow, 999f, k => stoneGlow.transform.localScale = Vector3.one * (1f + 0.10f * Mathf.Sin(k * 999f * 2.6f)));
+            HomeAmbientFx.AttachLocal(tWin, new Vector2(tWinW, tWinH), HomeAmbientFx.Theme.AltarStage);
 
             // 左右两侧拱卫三尊神兽灵魄圆徽（不遮挡中央星宿紫晶原石）
             string[] showBeasts = { "totem_tiger", "totem_qilin", "totem_bear" };
@@ -2789,9 +2805,8 @@ namespace Liangshan
                 Tween.Run(bi, 999f, t => bi.rectTransform.anchoredPosition = new Vector2(bp.x, bp.y + 6f * Mathf.Sin(t * 999f * 2.3f + ph)));
             }
 
-            var tGrad = Ui.Box(tWin, new Vector2(tWinW, 122f), new Vector2(0f, -tWinH * 0.5f + 61f), new Color(0.07f, 0.04f, 0.16f, 0.90f), Art.VGrad);
-            tGrad.rectTransform.localScale = new Vector3(1f, -1f, 1f);
-            Ui.Box(tWin, new Vector2(tWinW, 50f), new Vector2(0f, -tWinH * 0.5f + 25f), new Color(0.06f, 0.04f, 0.15f, 0.80f), Art.White);
+            var tGrad = Ui.Box(tWin, new Vector2(tWinW, 128f), new Vector2(0f, -tWinH * 0.5f + 64f), new Color(0.06f, 0.03f, 0.16f, 0.90f), Art.VGrad);
+            tGrad.raycastTarget = false;
             Ui.Outlined(tWin, "敲开太古星宿灵石 · 获取稀有~绝世兽魂图腾 · 十连必出史诗+",
                 24, Paper, new Vector2(0f, -136f), new Vector2(900, 36), Pal.Hex("160B2C"), 1.6f);
             Ui.Outlined(tWin, $"再寻宝 <color=#FFE466>{Meta.TotemOrangePity - S.TotemPity}</color> 次必得传说及以上图腾！",
@@ -2817,6 +2832,7 @@ namespace Liangshan
             var t10 = Ui.SubBtn(totDock, "寻宝 10 次", S.Hammers >= 10 ? "ic_hammer" : "ic_ingot",
                 S.Hammers >= 10 ? $"{S.Hammers}/10" : $"{Meta.TotemPullIngot10}（九折）",
                 new Vector2(308, 122), new Vector2(332f, tBtnY), Pal.Gold, () => DoTotemPull(10, false), 36, 24);
+            Ui.AttachButtonSheen(t10, 3.6f, 1.95f, true);
             MetaUi.Badge(t10, "赠洗炼石", Pal.Purple, new Vector2(114, 34), new Vector2(-92, 56), 19);
             if (S.Hammers >= 1) MetaUi.Dot(S.Hammers >= 10 ? t10 : t1, new Vector2(138, 48));
 

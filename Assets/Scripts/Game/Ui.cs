@@ -613,6 +613,116 @@ namespace Liangshan
             }
         }
 
+        /// <summary>
+        /// 全游通用旗舰 CTA 按钮 / 高阶品质卡斜角流光扫光（100% WebGL1 安全，基于 Mask + ui/fx_gold_sheen，零自定义 Shader 粉屏风险）。
+        /// 自动查重防重复挂载，全程 raycastTarget=false 绝不干扰热区。
+        /// </summary>
+        public static void AttachButtonSheen(RectTransform holder, float period = 3.8f, float phaseOffset = 0f, bool withCornerStars = false, Color? sheenTint = null)
+        {
+            if (holder == null) return;
+            var body = holder.Find("body") as RectTransform ?? holder;
+            var faceTr = body.Find("face");
+            var faceImg = faceTr != null ? faceTr.GetComponent<Image>() : body.GetComponent<Image>();
+            if (faceImg == null || faceImg.transform.Find("sheen") != null) return;
+
+            var mask = faceImg.GetComponent<Mask>();
+            if (mask == null)
+            {
+                mask = faceImg.gameObject.AddComponent<Mask>();
+                mask.showMaskGraphic = true;
+            }
+            Vector2 sz = faceImg.rectTransform.sizeDelta;
+            if (sz.x < 10f || sz.y < 10f) sz = holder.sizeDelta;
+
+            float span = sz.x * 0.5f + 120f;
+            // 严格保持 ui/fx_gold_sheen (180x220, 宽/高≈0.818) 原生比例，杜绝任意按钮上的拉伸畸变告警
+            float sheenH = sz.y * 1.38f;
+            float sheenW = sheenH * 0.82f;
+            var sheen = Icon(faceImg.transform, "ui/fx_gold_sheen", sheenH, new Vector2(-span, 0f), "sheen");
+            sheen.preserveAspect = false;
+            sheen.rectTransform.sizeDelta = new Vector2(sheenW, sheenH);
+            sheen.raycastTarget = false;
+            Color tint = sheenTint ?? new Color(1f, 0.99f, 0.90f, 1f);
+            sheen.color = tint.A(0f);
+
+            Image starR = null, starL = null;
+            if (withCornerStars)
+            {
+                starR = Icon(body, "ui/fx_gold_star", 30f, new Vector2(sz.x * 0.5f - 24f, sz.y * 0.5f - 10f), "sheenStarR");
+                starR.raycastTarget = false;
+                starL = Icon(body, "ui/fx_gold_star", 26f, new Vector2(-sz.x * 0.5f + 26f, -sz.y * 0.5f + 12f), "sheenStarL");
+                starL.raycastTarget = false;
+            }
+
+            float p = Mathf.Max(2.2f, period);
+            const float sweepDur = 0.82f;
+            Tween.Run(holder, 9999f, _ =>
+            {
+                if (!sheen) return;
+                float t = Time.unscaledTime + phaseOffset;
+                float cyc = t % p;
+                if (cyc < sweepDur)
+                {
+                    float u = cyc / sweepDur;
+                    float ease = u * u * (3f - 2f * u);
+                    sheen.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-span, span, ease), 0f);
+                    sheen.color = tint.A(Mathf.Sin(u * Mathf.PI) * 0.58f);
+                }
+                else if (sheen.color.a > 0.001f)
+                {
+                    sheen.color = tint.A(0f);
+                }
+                if (starR)
+                {
+                    float u1 = (t % p) - 0.48f;
+                    float w1 = Mathf.Exp(-u1 * u1 * 8.5f);
+                    starR.color = new Color(1f, 1f, 1f, 0.22f + 0.78f * w1);
+                    starR.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.55f, 1.02f, w1);
+                    starR.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -10f + 24f * w1);
+                }
+                if (starL)
+                {
+                    float u2 = ((t + p * 0.45f) % p) - 0.42f;
+                    float w2 = Mathf.Exp(-u2 * u2 * 8.5f);
+                    starL.color = new Color(1f, 1f, 1f, 0.85f * w2);
+                    starL.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.20f, 0.92f, w2);
+                    starL.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 12f - 24f * w2);
+                }
+            });
+        }
+
+        /// <summary>高阶品质卡框（传说/绝世）内敛斜角流光：直接铺在裁切窗内，严守原生比例防拉伸、低频柔和不喧宾夺主。</summary>
+        public static void AttachCardFoilSheen(Transform maskContainer, Vector2 areaSize, Color tint, float period = 5.2f, float phaseOffset = 0f)
+        {
+            if (maskContainer == null || maskContainer.Find("foilSheen") != null) return;
+            float sheenH = areaSize.y * 1.18f;
+            float sheenW = sheenH * 0.82f; // 与 ui/fx_gold_sheen (180x220) 原生比例 100% 对齐
+            float span = areaSize.x * 0.5f + sheenW * 0.65f;
+            var sheen = Icon(maskContainer, "ui/fx_gold_sheen", sheenH, new Vector2(-span, 0f), "foilSheen");
+            sheen.preserveAspect = false;
+            sheen.rectTransform.sizeDelta = new Vector2(sheenW, sheenH);
+            sheen.raycastTarget = false;
+            sheen.color = tint.A(0f);
+            float p = Mathf.Max(3.0f, period);
+            const float sweepDur = 0.90f;
+            Tween.Run(sheen, 9999f, _ =>
+            {
+                if (!sheen) return;
+                float cyc = (Time.unscaledTime + phaseOffset) % p;
+                if (cyc < sweepDur)
+                {
+                    float u = cyc / sweepDur;
+                    float ease = u * u * (3f - 2f * u);
+                    sheen.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(-span, span, ease), 0f);
+                    sheen.color = tint.A(Mathf.Sin(u * Mathf.PI) * 0.40f);
+                }
+                else if (sheen.color.a > 0.001f)
+                {
+                    sheen.color = tint.A(0f);
+                }
+            });
+        }
+
         public static void SetBtnText(RectTransform btn, string s)
         {
             var t = btn.Find("body/text") ?? btn.Find("text");
@@ -1238,7 +1348,7 @@ namespace Liangshan
                 {
                     if (g.color.a < 0.2f) continue;
                     var n = g.gameObject.name;
-                    if (n == "glow" || n == "hit" || n == "lip" || n == "lipRim") continue;
+                    if (n == "glow" || n == "hit" || n == "lip" || n == "lipRim" || n == "sheen" || n == "sheenStarR" || n == "sheenStarL") continue;
                     _tints.Add(new Tint { G = g, C = g.color });
                 }
             }
