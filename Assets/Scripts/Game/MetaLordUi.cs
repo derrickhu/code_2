@@ -322,16 +322,17 @@ namespace Liangshan
             Ui.Label(p, $"已开词条槽 {openSlots}/{Meta.CloakSlotsMax} · 升阶显著提升传说/不朽词条概率",
                 19, Pal.Hex("FFE69E"), new Vector2(66, top - 242), new Vector2(560, 32), TextAnchor.MiddleLeft, Fonts.Bold);
 
-            // 2) 配装方案 1..6 联动切换胶囊（v1.4.0 Sprint D3：严格收束在 900px 井宽 [-450, +450] 内）
-            float barY = top - 320f;
-            var cloakLbl = Ui.Label(p, "披风词条（可叠加）", 23, WarmTitle, new Vector2(-324, barY), new Vector2(252, 40), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Fit(cloakLbl, 19);
+            // 2) 独立标题行 + 满宽 6 方案大热区切换栏（136×58 拇指舒适热区，零缩字零拥挤）
+            float hdrY = top - 304f;
+            var cloakLbl = Ui.Label(p, "披风词条（可叠加 · 随配装方案独立保存）", 24, WarmTitle, new Vector2(0, hdrY), new Vector2(890, 38), TextAnchor.MiddleLeft, Fonts.Heavy);
+            cloakLbl.resizeTextForBestFit = false;
+            float barY = top - 358f;
             for (int pi = 0; pi < Meta.EquipPresetCount; pi++)
             {
                 bool on = pi == S.EquipPreset;
-                float px = -86f + pi * 98f;
-                var btn = Ui.Pill(p, new Vector2(92f, 44f), new Vector2(px, barY), on ? Ui.PillStyle.Gold : Ui.PillStyle.Obsidian, "cp" + pi);
-                Ui.Outlined(btn.transform, $"方案{pi + 1}", 19, on ? Pal.Hex("FFF8DC") : Pal.Hex("D8E6F2"), Vector2.zero, new Vector2(82, 36), Pal.Ink, 1.3f);
+                float px = -370f + pi * 148f;
+                var btn = Ui.Pill(p, new Vector2(136f, 58f), new Vector2(px, barY), on ? Ui.PillStyle.Gold : Ui.PillStyle.Obsidian, "cp" + pi);
+                Ui.Outlined(btn.transform, $"方案 {pi + 1}", 22, on ? Pal.Hex("FFF8DC") : Pal.Hex("D8E6F2"), Vector2.zero, new Vector2(118, 42), Pal.Ink, 1.4f);
                 int cpi = pi;
                 Ui.Tap(btn, () =>
                 {
@@ -345,32 +346,34 @@ namespace Liangshan
             }
 
             // 3) 5 条披风词条行
-            const float rowStep = 90f;
+            const float rowStep = 86f;
             int[] unlockTiers = { 1, 2, 3, 5, 7 };
             for (int i = 0; i < Meta.CloakSlotsMax; i++)
             {
                 var r = Ui.Rect(p, "ca" + i);
-                r.anchoredPosition = new Vector2(0, barY - 76f - i * rowStep);
-                r.sizeDelta = new Vector2(900, 80);
+                r.anchoredPosition = new Vector2(0, barY - 82f - i * rowStep);
+                r.sizeDelta = new Vector2(900, 78);
                 bool slotOpen = i < openSlots;
                 bool hasAffix = slotOpen && Meta.CloakAffixOf(S, i, out _, out _);
-                Ui.Skin(r, slotOpen ? "row" : "row_done", new Vector2(900, 80), Vector2.zero, 0.72f);
+                Ui.Skin(r, slotOpen ? "row" : "row_done", new Vector2(900, 78), Vector2.zero, 0.72f);
                 if (hasAffix)
                 {
                     Meta.CloakAffixOf(S, i, out int k, out int rar);
                     Badge(r, Meta.CloakRarityNames[rar], CloakQualColor(rar), new Vector2(110, 42), new Vector2(-372, 0), 21);
                     Ui.Label(r, Meta.CloakAffixText(k, rar, true), 25, Pal.Hex("262F38"), new Vector2(-18, 0), new Vector2(560, 44), TextAnchor.MiddleLeft, Fonts.Bold);
                     bool locked = Meta.IsCloakSlotLocked(S, i);
-                    var lk = Ui.Icon(r, "ic_lock", 52, new Vector2(394, 0));
+                    var lkHit = Ui.Box(r, new Vector2(62, 62), new Vector2(394, 0), new Color(0, 0, 0, 0), Art.White, "lockHit");
+                    var lk = Ui.Icon(lkHit.transform, "ic_lock", 48, Vector2.zero);
+                    lk.raycastTarget = false;
                     lk.color = locked ? Color.white : new Color(0.55f, 0.55f, 0.58f, 0.38f);
                     int si = i;
-                    Ui.Tap(lk, () =>
+                    Ui.Tap(lkHit, () =>
                     {
                         Meta.ToggleCloakLock(S, si);
                         Save();
                         Sfx.Play(Snd.Tap, 0.7f);
                         Cloak(layer, changed);
-                    });
+                    }, lkHit.transform);
                 }
                 else if (slotOpen)
                 {
@@ -383,7 +386,7 @@ namespace Liangshan
             }
 
             // 4) 洗炼按钮行
-            float washY = barY - 76f - Meta.CloakSlotsMax * rowStep - 24f;
+            float washY = barY - 82f - Meta.CloakSlotsMax * rowStep - 16f;
             int wCost = Meta.CloakWashCost(S);
             OneLine(Ui.Label(p, $"锦缎 {Ui.Num(S.Silk)}/{wCost}（点锁保留词条，洗炼同步升阶）", 21,
                 S.Silk >= wCost ? Pal.GreenDeep : Pal.Hex("C8423B"), new Vector2(-124, washY), new Vector2(560, 40), TextAnchor.MiddleLeft, Fonts.Bold));

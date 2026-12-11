@@ -1,13 +1,18 @@
 using System;
+using Gp.PublishSdk;
 using Liangshan.Sim;
 using UnityEngine;
 
 namespace Liangshan
 {
-    /// <summary>玩家存档：整份 SaveData 以 JSON 存在 PlayerPrefs，读档时补齐数组、跨天重置、回体力。</summary>
+    /// <summary>
+    /// 玩家存档：整份 SaveData 以 JSON 经统一包 LocalDualSlotStore 主备双槽（save + save_bak）防坏档持久化；
+    /// 保留既有 "save" 主键实现线上老玩家 100% 无损升级，读档时主槽损坏自动回退备份槽并补齐数组、跨天重置、回体力。
+    /// </summary>
     public static class Profile
     {
-        const string Key = "save";
+        public const string Key = "save";
+        public const string BackupKey = "save_bak";
         public static SaveData S { get; private set; }
         public static event Action Changed;
 
@@ -18,12 +23,12 @@ namespace Liangshan
         /// <summary>自检截图时置上：只在本机改档，不上云。</summary>
         public static bool Volatile;
 
-        public static bool HasLocal => PlayerPrefs.HasKey(Key);
-        public static string Raw => PlayerPrefs.GetString(Key, "");
+        public static bool HasLocal => PlayerPrefs.HasKey(Key) || PlayerPrefs.HasKey(BackupKey);
+        public static string Raw => LocalDualSlotStore.ReadWithBackupFallback(null, Key, BackupKey) ?? "";
 
         public static void Load()
         {
-            var json = PlayerPrefs.GetString(Key, "");
+            var json = LocalDualSlotStore.ReadWithBackupFallback(null, Key, BackupKey);
             SaveData s = null;
             if (!string.IsNullOrEmpty(json))
             {
@@ -69,8 +74,7 @@ namespace Liangshan
 
         static void Write()
         {
-            PlayerPrefs.SetString(Key, JsonUtility.ToJson(S));
-            PlayerPrefs.Save();
+            LocalDualSlotStore.WriteWithBackupRotation(null, Key, BackupKey, JsonUtility.ToJson(S));
             Changed?.Invoke();
         }
 
@@ -83,7 +87,7 @@ namespace Liangshan
 
         public static void Reset()
         {
-            PlayerPrefs.DeleteKey(Key);
+            LocalDualSlotStore.RemoveBoth(null, Key, BackupKey);
             S = Meta.NewSave(Now);
             Meta.Normalize(S);
             Tick();

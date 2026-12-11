@@ -223,19 +223,9 @@ namespace Liangshan
             };
             PlayerPrefs.SetString(CloudConfig.TokenKey, JsonUtility.ToJson(_tok));
             PlayerPrefs.Save();
-            LogLocalIdentity("login");
+            PublishBridge.SyncIdentity(_tok.userId, _tok.platform, _tok.unionId, _tok.token, _tok.expiresAt, "login");
             Announce("login");
             done(null);
-        }
-
-        static void LogLocalIdentity(string source)
-        {
-            if (_tok == null || string.IsNullOrEmpty(_tok.userId)) return;
-            string uid = _tok.userId;
-            int cut = uid.IndexOf(':');
-            string openId = cut >= 0 && cut < uid.Length - 1 ? uid.Substring(cut + 1) : uid;
-            string unionText = string.IsNullOrEmpty(_tok.unionId) ? "(none)" : _tok.unionId;
-            Debug.Log($"[Identity] source={source} platform={_tok.platform} openId={openId} userId={uid} unionId={unionText}");
         }
 
         static void Announce(string source)
@@ -244,7 +234,8 @@ namespace Liangshan
             LoginFailed = false;
             if (_announced) return;
             _announced = true;
-            if (source != "login") LogLocalIdentity(source);
+            if (source != "login" && _tok != null)
+                PublishBridge.SyncIdentity(_tok.userId, _tok.platform, _tok.unionId, _tok.token, _tok.expiresAt, source);
             AccountReady?.Invoke();
         }
 
@@ -299,6 +290,7 @@ namespace Liangshan
             _tok = null;
             _announced = false;
             PlayerPrefs.DeleteKey(CloudConfig.TokenKey);
+            PublishBridge.ClearIdentity();
             AccountCleared?.Invoke();
         }
 

@@ -1508,8 +1508,9 @@ namespace Liangshan
             var face = Ui.Icon(avMask, Meta.LordPortrait(S), 176, new Vector2(0, -20));
             Avatars.Fill(face, avMask, WxProfile.Avatar);
             int lv = Meta.LordLevel(S, out _);
-            Ui.Icon(av, "ui/h_round", 52, new Vector2(-50, -50), "lvBadge");
-            Ui.Outlined(av, lv.ToString(), 24, Color.white, new Vector2(-50, -49), new Vector2(48, 40), Pal.Ink, 1.4f);
+            var lvPill = Ui.Pill(av, new Vector2(82, 30), new Vector2(0, -76), Ui.PillStyle.Obsidian, "lvBadge");
+            lvPill.raycastTarget = false;
+            Ui.Outlined(lvPill.transform, $"Lv.{lv}", 20, Pal.Hex("FFE89A"), new Vector2(0, 0.5f), new Vector2(76, 28), Pal.Ink, 1.4f).raycastTarget = false;
 
             string nick = RankService.MyName;
             int nickSz = nick.Length > 8 ? 30 : 40;
@@ -1606,8 +1607,8 @@ namespace Liangshan
                 Settings(layer);
             }, "低端/鸿蒙更丝滑");
 
-            // v1.4.0 Sprint D3：BGM / SFX 双轨独立音量四档微调（0% / 35% / 70% / 100%，本地持久化）
-            VolumeBarRow(p, "音乐音量", S.Music == 1 ? Sfx.BgmVolume : 0f, -132f, v =>
+            // v1.4.0 Sprint D3 + v1.4.1 56px 大热区触控升级：BGM / SFX 双轨独立音量四档微调
+            VolumeBarRow(p, "音乐音量", S.Music == 1 ? Sfx.BgmVolume : 0f, -138f, v =>
             {
                 Sfx.SetBgmVolume(v);
                 S.Music = Sfx.Music ? 1 : 0;
@@ -1615,7 +1616,7 @@ namespace Liangshan
                 Sfx.PlayMusic(Sfx.Music ? Bgm.Menu : Bgm.None);
                 Settings(layer);
             });
-            VolumeBarRow(p, "音效音量", S.Sound == 1 ? Sfx.SfxVolume : 0f, -202f, v =>
+            VolumeBarRow(p, "音效音量", S.Sound == 1 ? Sfx.SfxVolume : 0f, -216f, v =>
             {
                 Sfx.SetSfxVolume(v);
                 S.Sound = Sfx.On ? 1 : 0;
@@ -1624,14 +1625,14 @@ namespace Liangshan
                 Settings(layer);
             });
 
-            Ui.Label(p, "福利与分享", 30, WarmTitle, new Vector2(-300, -286), new Vector2(280, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Btn(p, "口令兑换", new Vector2(376, 94), new Vector2(-202, -380), Pal.Gold, () =>
+            Ui.Label(p, "福利与分享", 30, WarmTitle, new Vector2(-300, -304), new Vector2(280, 42), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Btn(p, "口令兑换", new Vector2(376, 94), new Vector2(-202, -396), Pal.Gold, () =>
             {
                 GiftCode(layer, () => { if (layer) Settings(layer); });
             }, 36, null, Pal.Hex("543008"));
 
             bool canInviteReward = Meta.CanClaimShareBragReward(S, Profile.Today);
-            var invBtn = Ui.Btn(p, "邀请好友", new Vector2(376, 94), new Vector2(202, -380), Pal.Teal, () =>
+            var invBtn = Ui.Btn(p, "邀请好友", new Vector2(376, 94), new Vector2(202, -396), Pal.Teal, () =>
             {
                 TriggerSettingsInvite(layer);
             }, 36);
@@ -1653,7 +1654,7 @@ namespace Liangshan
 
         static void VolumeBarRow(Transform p, string title, float curVol, float y, Action<float> onPick)
         {
-            var row = Ui.Skin(p, "row", new Vector2(792, 58), new Vector2(0, y), 0.72f, null, "vol_" + title);
+            var row = Ui.Skin(p, "row", new Vector2(792, 68), new Vector2(0, y), 0.72f, null, "vol_" + title);
             Ui.Label(row.transform, title, 23, WarmTitle, new Vector2(-304, 0), new Vector2(146, 40), TextAnchor.MiddleLeft, Fonts.Heavy);
             int curIdx = 0;
             float bestDiff = 99f;
@@ -1666,10 +1667,10 @@ namespace Liangshan
             {
                 bool active = i == curIdx;
                 float bx = -148f + i * 122f;
-                var seg = Ui.Pill(row.transform, new Vector2(110, 40), new Vector2(bx, 0),
+                var seg = Ui.Pill(row.transform, new Vector2(112, 56), new Vector2(bx, 0),
                     active ? (i == 0 ? Ui.PillStyle.Crimson : Ui.PillStyle.Jade) : Ui.PillStyle.Obsidian, "seg" + i);
-                Ui.Outlined(seg.transform, VolLabels[i], 19, active ? Color.white : Pal.Hex("B8C8D8"),
-                    Vector2.zero, new Vector2(96, 32), Pal.Ink, 1.3f);
+                Ui.Outlined(seg.transform, VolLabels[i], 21, active ? Color.white : Pal.Hex("C8D6E4"),
+                    Vector2.zero, new Vector2(96, 36), Pal.Ink, 1.3f);
                 float val = VolSteps[i];
                 Ui.Tap(seg, () => onPick(val), seg.transform);
             }
@@ -2187,7 +2188,8 @@ namespace Liangshan
             var ms = re.Matches(raw);
             if (ms.Count == 0)
             {
-                Fit(Ui.Label(p, HighlightNums(raw, on), 26, on ? WarmTitle : WarmSub, new Vector2(28, y), new Vector2(628, 56), TextAnchor.MiddleLeft, Fonts.Heavy), 20);
+                var lbl = Ui.Label(p, HighlightNums(raw, on), 24, on ? WarmTitle : WarmSub, new Vector2(28, y), new Vector2(628, 56), TextAnchor.MiddleLeft, Fonts.Heavy);
+                lbl.resizeTextForBestFit = false;
                 return;
             }
 
@@ -2214,9 +2216,9 @@ namespace Liangshan
                 string shown = link ? (on ? "[" + seg.skill + "]" : "「" + seg.skill + "」") : HighlightNums(seg.text, on);
                 if (string.IsNullOrEmpty(shown)) continue;
                 Color col = link ? (on ? SkillOn : SkillOff) : (on ? WarmTitle : WarmSub);
-                var t = Ui.Label(host, shown, 26, col, Vector2.zero, new Vector2(900, 56), TextAnchor.MiddleLeft, Fonts.Heavy, link ? "skill" : "txt");
+                var t = Ui.Label(host, shown, 24, col, Vector2.zero, new Vector2(900, 56), TextAnchor.MiddleLeft, Fonts.Heavy, link ? "skill" : "txt");
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
-                // Label 默认锚在父节点中心。这里要从说明区左缘接上，和没有「」的行对齐。
+                t.raycastTarget = false;
                 var rt = t.rectTransform;
                 rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
                 rt.pivot = new Vector2(0f, 0.5f);
@@ -2233,13 +2235,25 @@ namespace Liangshan
                 }
                 x += w;
             }
-            foreach (var lk in links)
-            {
-                var rt = lk.t.rectTransform;
-                string title = lk.skill;
-                Ui.Tap(lk.t, () => ShowSkill(rt, h, i, title, on));
-            }
             if (x > 620f) host.localScale = Vector3.one * (620f / x);
+            // 在未缩放父级挂整行/分栏 60px 高触控热区，杜绝缩放导致内联技能词低于 56px 难点击
+            if (links.Count == 1)
+            {
+                string title = links[0].skill;
+                var hit = Ui.Box(p, new Vector2(624, 60), new Vector2(28, y), new Color(0, 0, 0, 0), Art.White, "talentHit_" + i);
+                Ui.Tap(hit, () => ShowSkill(hit.rectTransform, h, i, title, on));
+            }
+            else if (links.Count >= 2)
+            {
+                float halfW = 306f;
+                for (int li = 0; li < 2; li++)
+                {
+                    string title = links[li].skill;
+                    float hx = 28f + (li == 0 ? -156f : 156f);
+                    var hit = Ui.Box(p, new Vector2(halfW, 60), new Vector2(hx, y), new Color(0, 0, 0, 0), Art.White, $"talentHit_{i}_{li}");
+                    Ui.Tap(hit, () => ShowSkill(hit.rectTransform, h, i, title, on));
+                }
+            }
         }
 
         static void StatBox(Transform p, Vector2 pos, string icon, string label, string value, string sub, Color? iconBg = null)
@@ -2251,10 +2265,10 @@ namespace Liangshan
             Slot(r, "slot_wood", 96, new Vector2(-152, 0));
             if (iconBg.HasValue) Ui.Box(r, Vector2.one * 68, new Vector2(-152, 0), iconBg.Value, Art.Circle, "roleBg");
             Ui.Icon(r, icon, 62, new Vector2(-152, 2));
-            Ui.Label(r, label, 26, Pal.SubInk, new Vector2(10, 28), new Vector2(200, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
-            Ui.Label(r, value, 38, Pal.Ink, new Vector2(10, -16), new Vector2(200, 50), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(r, label, 24, Pal.SubInk, new Vector2(10, 28), new Vector2(200, 36), TextAnchor.MiddleLeft, Fonts.Heavy);
+            Ui.Label(r, value, 36, Pal.Ink, new Vector2(10, -16), new Vector2(200, 50), TextAnchor.MiddleLeft, Fonts.Heavy);
             if (sub != null)
-                Ui.Label(r, sub, sub.StartsWith("+") ? 30 : 22, sub.StartsWith("+") ? Pal.GreenDeep : Pal.SubInk, new Vector2(150, -16), new Vector2(150, 50), TextAnchor.MiddleLeft, Fonts.Heavy);
+                Ui.Label(r, sub, sub.StartsWith("+") ? 28 : 22, sub.StartsWith("+") ? Pal.GreenDeep : Pal.SubInk, new Vector2(150, -16), new Vector2(150, 50), TextAnchor.MiddleLeft, Fonts.Heavy);
         }
 
         static Image CostTile(Transform p, Vector2 pos, string skin, string icon, string text, bool ok, bool shard)
@@ -2266,21 +2280,22 @@ namespace Liangshan
             if (shard)
             {
                 var mask = Ui.Rect(r, "bustMask");
-                mask.sizeDelta = Vector2.one * 100f;
-                mask.anchoredPosition = new Vector2(0, 17);
+                mask.sizeDelta = Vector2.one * 96f;
+                mask.anchoredPosition = new Vector2(0, 16);
                 mask.gameObject.AddComponent<RectMask2D>();
-                Ui.Icon(mask, icon, 96, new Vector2(0, -1));
-                Ui.Icon(r, "ic_shard", 42, new Vector2(-42, 58));
+                Ui.Icon(mask, icon, 92, new Vector2(0, -1));
+                Ui.Icon(r, "ic_shard", 40, new Vector2(-42, 58));
             }
             else
             {
                 Ui.Icon(r, icon, 92, new Vector2(0, 18));
             }
-            Ui.Outlined(r, text, 28, ok ? Color.white : Pal.Hex("FF7A6A"), new Vector2(0, -66), new Vector2(200, 40), Pal.Ink, 2f);
+            // 不足数量采用深朱砂红（WCAG CR>6.0），确保浅宣纸底一眼看清
+            Ui.Label(r, text, 28, ok ? Pal.Ink : Pal.Hex("B82018"), new Vector2(0, -68), new Vector2(200, 40), TextAnchor.MiddleCenter, Fonts.Heavy, "costNum");
             if (!ok)
             {
-                var plus = Ui.Box(r, Vector2.one * 40, new Vector2(50, 66), Pal.Green, Art.Circle, "plus");
-                Ui.Outlined(plus.transform, "+", 30, Color.white, new Vector2(0, 2), new Vector2(40, 40), Pal.GreenDeep, 1.5f);
+                var plus = Ui.Box(r, Vector2.one * 38, new Vector2(64, 76), Pal.Green, Art.Circle, "plus");
+                Ui.Outlined(plus.transform, "+", 28, Color.white, new Vector2(0, 1), new Vector2(36, 36), Pal.GreenDeep, 1.5f);
             }
             return face;
         }
@@ -2327,11 +2342,11 @@ namespace Liangshan
 
             if (hasS4)
             {
-                var s4Btn = Ui.Pill(p, new Vector2(216f, 48f), new Vector2(266f, 720f),
+                var s4Btn = Ui.Pill(p, new Vector2(236f, 58f), new Vector2(274f, 722f),
                     showS4 ? Ui.PillStyle.Azure : Ui.PillStyle.Gold, "star4Toggle");
-                var s4Lbl = Ui.Outlined(s4Btn.transform, showS4 ? "返回原形态" : "★ 预览4★觉醒", 21, Color.white,
-                    Vector2.zero, new Vector2(194f, 38f), showS4 ? Pal.Ink : Pal.Hex("542B04"), 1.6f);
-                Fit(s4Lbl, 17);
+                var s4Lbl = Ui.Outlined(s4Btn.transform, showS4 ? "返回原形态" : "★ 预览4★觉醒", 22, Color.white,
+                    Vector2.zero, new Vector2(216f, 40f), showS4 ? Pal.Ink : Pal.Hex("542B04"), 1.6f);
+                s4Lbl.resizeTextForBestFit = false;
                 Ui.Tap(s4Btn, () =>
                 {
                     Sfx.Play(showS4 ? Snd.Tap : Snd.Awaken, 0.68f);
@@ -2340,10 +2355,10 @@ namespace Liangshan
 
                 if (showS4)
                 {
-                    var titlePill = Ui.Pill(p, new Vector2(262f, 46f), new Vector2(-286f, 720f), Ui.PillStyle.Obsidian, "star4Title");
-                    var tLbl = Ui.Outlined(titlePill.transform, Defs.Star4Title(h), 20, Pal.Hex("FFE26A"),
-                        Vector2.zero, new Vector2(236f, 36f), Pal.Ink, 1.5f);
-                    Fit(tLbl, 16);
+                    var titlePill = Ui.Pill(p, new Vector2(288f, 52f), new Vector2(-286f, 722f), Ui.PillStyle.Obsidian, "star4Title");
+                    var tLbl = Ui.Outlined(titlePill.transform, Defs.Star4Title(h), 22, Pal.Hex("FFE26A"),
+                        Vector2.zero, new Vector2(268f, 38f), Pal.Ink, 1.5f);
+                    tLbl.resizeTextForBestFit = false;
                 }
             }
 
@@ -2404,12 +2419,13 @@ namespace Liangshan
                 var hx = MetaFx.Hex(p, SkillIcon(d, i), 116, new Vector2(x, 308), locked, d.Rarity);
                 var pill = Ui.Box(p, new Vector2(76, 28), new Vector2(x, 244), Pal.Hex(tagCols[i]), Art.Pill, "skTag" + i);
                 Ui.Outlined(pill.transform, tags[i], 18, Color.white, new Vector2(0, 1), new Vector2(76, 28), Pal.Ink, 1.4f);
-                var cap = Ui.Outlined(p, names[i], 25, locked ? Pal.Hex("C8C2B4") : Color.white, new Vector2(x, 208), new Vector2(204, 38), Pal.Ink, 2f);
+                // 浅宣纸底改用深墨字色（WCAG CR>7.5），并合并至六边形单一点击热区消除按钮叠撞
+                var cap = Ui.Label(p, names[i], 24, locked ? Pal.Hex("5A544C") : Pal.Hex("23303C"), new Vector2(x, 208), new Vector2(204, 38), TextAnchor.MiddleCenter, Fonts.Heavy, "skCap" + i);
+                cap.raycastTarget = false;
                 int si = i;
-                var hit = Ui.Box(hx, new Vector2(160, 176), Vector2.zero, new Color(0, 0, 0, 0.001f), Art.White, "hit");
+                var hit = Ui.Box(hx, new Vector2(180, 198), new Vector2(0, -24), new Color(0, 0, 0, 0.001f), Art.White, "hit");
                 void Open() => OpenHexSkill(hx, h, si, ulv);
                 Ui.Tap(hit, Open, hx);
-                Ui.Tap(cap, Open, hx);
             }
 
             Ui.Skin(p, "modal_well", new Vector2(912, 396), new Vector2(0, -54), 1f);
@@ -2428,7 +2444,8 @@ namespace Liangshan
 
             float sy = -316;
             Ui.Box(p, new Vector2(920, 60), new Vector2(0, sy), Pal.Hex("5CD890").A(0.24f), Art.Rounded, "bonus");
-            Ui.Label(p, $"升级奖励：全军暴击伤害 <color=#1E7A40>+1%</color>（当前 +{Meta.LevelCritDmg(S) * 100:0}%）", 29, Pal.GreenDeep, new Vector2(0, sy), new Vector2(900, 56), TextAnchor.MiddleCenter, Fonts.Heavy);
+            Ui.Icon(p, "ic_sword", 36, new Vector2(-344, sy));
+            Ui.Label(p, $"每次升级全军暴击伤害 <color=#1E7A40>+1%</color>（当前 +{Meta.LevelCritDmg(S) * 100:0}%）", 28, Pal.GreenDeep, new Vector2(20, sy), new Vector2(760, 52), TextAnchor.MiddleCenter, Fonts.Heavy);
 
             float by = -490;
             if (!owned)
@@ -2451,7 +2468,7 @@ namespace Liangshan
             var ct = CostTile(p, new Vector2(-200, cy), "slot_wood", "ic_coins", $"{Ui.Num(S.Copper)}/{Ui.Num(cc)}", copperOk, false);
             Ui.Tap(ct, () => GetPaths(layer, null), ct.transform.parent);
             bool can = shardOk && copperOk;
-            var up = Ui.Btn(p, "升级", new Vector2(390, 138), new Vector2(200, cy), can ? Pal.Green : Pal.Slate, () => DoLevelUp(layer, h), 56);
+            var up = Ui.Btn(p, "升级", new Vector2(390, 138), new Vector2(200, cy), can ? Pal.Green : Pal.Slate, () => DoLevelUp(layer, h), 50, null, can ? (Color?)null : Pal.Hex("253442"));
             GuideAnchor.Bind(up, "hero_levelup");
             var arrow = Ui.UpgradeMark(up.Find("body"), 66, new Vector2(156, 42), "upArrow");
             if (can)

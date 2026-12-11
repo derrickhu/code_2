@@ -381,12 +381,12 @@ namespace Liangshan
             var leader = Ui.Bottom(_root, 0, 32, new Vector2(150, 44), "leader");
             Ui.Pill(leader, new Vector2(136, 38), Vector2.zero, Ui.PillStyle.Obsidian, "leaderBg", new Color(1f, 1f, 1f, 0.90f));
             _leaderText = Ui.Outlined(leader, "0/5", 30, Pal.Hex("8CE0FF"), new Vector2(0, 1), new Vector2(140, 40), Pal.Hex("0B1520"), 2.2f);
-            var leaderHit = Ui.Bottom(_root, 0, 158, new Vector2(236, 236), "leaderHit").gameObject.AddComponent<Image>();
+            var leaderHit = Ui.Bottom(_root, 0, 158, new Vector2(156, 224), "leaderHit").gameObject.AddComponent<Image>();
             leaderHit.color = new Color(0, 0, 0, 0);
             Ui.Tap(leaderHit, () => LordInfo(), null, false);
 
-            // 寨主技能章挂在点将碉台右侧台肩，紧凑精致不压人物与铭牌。
-            _lordBadge = Ui.Bottom(_root, 108, 108, new Vector2(68, 68), "lordSkill");
+            // 寨主技能章挂在点将碉台右侧台肩，左右均与 leaderHit 和召唤钮留足安全间距，倒计时胶囊落于底缘绝不压盖剑标。
+            _lordBadge = Ui.Bottom(_root, 116, 118, new Vector2(68, 68), "lordSkill");
             _lordGlow = Ui.Box(_lordBadge, new Vector2(118, 118), Vector2.zero, Pal.Gold.A(0), Art.SoftDot, "glow");
             Ui.Box(_lordBadge, new Vector2(68, 68), Vector2.zero, Pal.Hex("D8B258"), Art.Circle);
             var lbg = Ui.Box(_lordBadge, new Vector2(60, 60), Vector2.zero, Pal.Hex("152434"), Art.Circle);
@@ -396,8 +396,8 @@ namespace Liangshan
             _lordFill.fillOrigin = (int)Image.Origin360.Top;
             _lordFill.fillClockwise = true;
             Ui.Box(_lordBadge, new Vector2(46, 46), Vector2.zero, Pal.Hex("1E3248").A(0.94f), Art.Circle);
-            Ui.Icon(_lordBadge, "ic_sword", 36, new Vector2(0, 4));
-            _lordCd = Ui.Outlined(_lordBadge, "", 20, Pal.Hex("FFF2B2"), new Vector2(0, -16), new Vector2(84, 26), Pal.Hex("0E1A28"), 1.8f);
+            Ui.Icon(_lordBadge, "ic_sword", 32, new Vector2(0, 8));
+            _lordCd = Ui.Outlined(_lordBadge, "", 19, Pal.Hex("FFF2B2"), new Vector2(0, -28), new Vector2(84, 24), Pal.Hex("0E1A28"), 1.8f);
             Ui.Tap(lbg, () => LordInfo(), _lordBadge, false);
 
             _bubble = Ui.Bottom(_root, 0, 396, new Vector2(488, 102), "bubble");
@@ -414,7 +414,7 @@ namespace Liangshan
         RectTransform BottomButton(float x, string label, out Text lbl, out Text cost, out Image glow,
             out Image rim, out Image face, out Image bevel, Action onTap, Transform prop)
         {
-            var hit = Ui.Bottom(_root, x, 154, new Vector2(316, 268), label + "Hit");
+            var hit = Ui.Bottom(_root, x, 154, new Vector2(276, 268), label + "Hit");
             var hitImg = hit.gameObject.AddComponent<Image>();
             hitImg.color = new Color(0, 0, 0, 0);
             // 对标蔚蓝星球上下双色铭牌：上层深靛标题栏、下层亮底价格栏、左侧外凸立体圆银币，标题 34 号 / 价格固定 36 号。

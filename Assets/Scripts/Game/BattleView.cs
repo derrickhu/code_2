@@ -528,9 +528,9 @@ namespace Liangshan
                                 Hud?.ShowCutIn(e.Hero, Defs.Star4Title(e.Hero), "满 星 觉 醒 变 身");
                             }
                         }
-                        fx.Say(p + new Vector2(0, 0.95f), StarText(e.Value), WorldFx.Tx.Buff, c, 1.3f);
+                        fx.Say(p + new Vector2(0, 0.90f), StarText(e.Value), WorldFx.Tx.Buff, c, 1.25f);
                         var trait = StarTraits.At(Defs.Hero(e.Hero), e.Value);
-                        if (trait != null) fx.Say(p + new Vector2(0, 1.55f), $"解锁「{trait.Name}」", WorldFx.Tx.Skill, Pal.Hex("FFC63A"), 0.85f);
+                        if (trait != null) fx.Say(p + new Vector2(0, 2.25f), $"解锁「{trait.Name}」", WorldFx.Tx.Skill, Pal.Hex("FFC63A"), 0.80f);
                         Sfx.Play(Snd.Merge, 0.7f, 0.9f + e.Value * 0.06f);
                         LastMergeTime = Time.unscaledTime;
                         Hud?.OnTutorialMerge(e.Value);

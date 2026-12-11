@@ -24,6 +24,7 @@ namespace Liangshan
         HomeScreen _home;
         Vector2Int _screen;
         string _shots;
+        bool _auditMode;
         /// <summary>只截局外界面（调界面布局时用，几十秒跑完）。</summary>
         bool _metaOnly;
         int _autoSkill = -1;
@@ -42,6 +43,7 @@ namespace Liangshan
             Application.targetFrameRate = 60;
             Input.multiTouchEnabled = false;
             ParseArgs();
+            PublishBridge.Init();
             var camGo = new GameObject("Camera");
             camGo.transform.SetParent(transform, false);
             _cam = camGo.AddComponent<Camera>();
@@ -72,6 +74,7 @@ namespace Liangshan
             ArtPack.Ensure(HomeArt());
             Sfx.SyncFromSave(Profile.S);
             if (_shots != null) StartCoroutine(SelfCheck());
+            else if (_auditMode) ShowHome();
             else if (Application.isBatchMode) ShowHome();
             else
             {
@@ -144,13 +147,14 @@ namespace Liangshan
             for (int i = 0; i < args.Length - 1; i++)
             {
                 if (args[i] == "-shots") _shots = args[i + 1];
+                if (args[i] == "-studio-audit") _auditMode = true;
                 if (args[i] == "-safe-top" && float.TryParse(args[i + 1], out float st)) Ui.FakeSafeTopPx = st;
                 if (args[i] == "-safe-bottom" && float.TryParse(args[i + 1], out float sb)) Ui.FakeSafeBottomPx = sb;
             }
             _metaOnly = Array.IndexOf(args, "-quickmeta") >= 0;
-            if (_shots != null)
+            if (_shots != null || _auditMode)
             {
-                Directory.CreateDirectory(_shots);
+                if (_shots != null) Directory.CreateDirectory(_shots);
                 PlayerPrefs.DeleteAll();
                 Profile.Volatile = true;
                 Ads.Fast = true;
@@ -215,6 +219,14 @@ namespace Liangshan
         }
 
         public HomeScreen Home => _home;
+        public BattleView CurrentBattle => _battle;
+
+        public void RefreshViewport()
+        {
+            FitCamera();
+            Ui.Fit();
+            if (_home) ShowHome(_home.Tab);
+        }
 
         /// <summary>首通解锁的新好汉：回到主页后全屏揭晓一次。</summary>
         HeroId? _pendingReveal;
@@ -239,7 +251,7 @@ namespace Liangshan
                     if (home && home == _home && home.Layer != null) MetaFx.HeroReveal(home.Layer, h);
                 });
             }
-            else if (!_loginWelcomeShown && _shots == null && !Application.isBatchMode && _autoSkill < 0
+            else if (!_loginWelcomeShown && _shots == null && !_auditMode && !Application.isBatchMode && _autoSkill < 0
                 && (!Meta.InCoreGuide(Profile.S) || (Meta.DayNo(Profile.S, Profile.Today) >= 2 && (Profile.S.Cleared >= 1 || Profile.S.Battles >= 1)))
                 && tab == HomeScreen.TabBattle && Meta.ShouldShowLoginGiftPopup(Profile.S, Profile.Today))
             {
@@ -251,7 +263,7 @@ namespace Liangshan
                         MetaUi.LoginWelcome(home.Layer);
                 });
             }
-            else if (!_loginPatrolShown && _shots == null && !Application.isBatchMode && _autoSkill < 0
+            else if (!_loginPatrolShown && _shots == null && !_auditMode && !Application.isBatchMode && _autoSkill < 0
                 && !Meta.InCoreGuide(Profile.S)
                 && tab == HomeScreen.TabBattle && Meta.ShouldShowLoginPatrol(Profile.S, Profile.Now))
             {
@@ -263,7 +275,7 @@ namespace Liangshan
                         MetaUi.Idle(home.Layer);
                 });
             }
-            else if (_shots == null && !Application.isBatchMode && _autoSkill < 0
+            else if (_shots == null && !_auditMode && !Application.isBatchMode && _autoSkill < 0
                 && !Meta.InCoreGuide(Profile.S)
                 && tab == HomeScreen.TabBattle && Meta.ShouldShowTomorrowPreview(Profile.S, Profile.Today))
             {
