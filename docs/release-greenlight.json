@@ -4,8 +4,8 @@
   "project": "code_2",
   "engine": "unity",
   "appid": "wxde332003e4d0ef23",
-  "approvedVersion": "1.4.1",
-  "approvedAt": "2026-12-11T14:09:34+08:00",
+  "approvedVersion": "1.4.2",
+  "approvedAt": "2026-12-11T14:19:21+08:00",
   "approvedBy": "game-release-readiness-gate",
   "summary": {
     "passed": 32,

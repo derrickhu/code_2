@@ -409,7 +409,7 @@ namespace Liangshan
             TickRange();
             TickMark();
             foreach (var d in _doors) d?.Tick();
-            bool frozen = Paused || (Hud != null && Hud.Blocking);
+            bool frozen = Paused || Ads.IsBusy || (Hud != null && Hud.Blocking);
             bool running = B.Phase == Phase.Running && !frozen;
             if (!frozen && _awakenSlowT > 0f) _awakenSlowT = Mathf.Max(0f, _awakenSlowT - Time.unscaledDeltaTime);
             float guideMul = Hud != null ? Hud.GuideSlowMo : 1f;
@@ -462,7 +462,7 @@ namespace Liangshan
         float SlowMo()
         {
             if (_slowT < 0f) return 1f;
-            if (!Paused && !Hud.Blocking) _slowT += Time.unscaledDeltaTime;
+            if (!Paused && !Ads.IsBusy && !Hud.Blocking) _slowT += Time.unscaledDeltaTime;
             if (_slowT < SlowHold) return SlowFloor;
             float k = (_slowT - SlowHold) / SlowBack;
             if (k >= 1f) { _slowT = -1f; return 1f; }
@@ -2079,7 +2079,7 @@ namespace Liangshan
         void HandleInput()
         {
             if (Auto != null) return;
-            bool can = B.Phase == Phase.Running && !Paused && !Hud.Blocking;
+            bool can = B.Phase == Phase.Running && !Paused && !Ads.IsBusy && !Hud.Blocking;
             if (!can)
             {
                 if (_dragFrom >= 0) CancelDrag();
