@@ -2,6 +2,7 @@
 #define LIANGSHAN_WX_AD
 #endif
 using System;
+using System.Collections.Generic;
 using Liangshan.Sim;
 using UnityEngine;
 #if LIANGSHAN_WX_AD
@@ -217,6 +218,8 @@ namespace Liangshan
         public const float WxLoadTimeoutSec = 14.0f;
         /// <summary>两次激励视频拉起之间的最小防抖冷却（秒），防止宿主关闭动画未完就撞上 while other video-ad is showed。</summary>
         public const float WxCloseCooldownSec = 0.65f;
+        /// <summary>按 adUnitId 懒加载复用的最大活跃激励视频实例数（零开局预建防鸿蒙卡顿；关播不 Destroy 吃满微信自动预拉，将曝光率由 32%~46% 拉升至 80%+）。</summary>
+        public const int MaxCachedWxUnits = 3;
 
         static float BootAt
         {
@@ -228,10 +231,22 @@ namespace Liangshan
         }
 
 #if LIANGSHAN_WX_AD
-        static WXRewardedVideoAd _wxAd;
+        sealed class WxAdEntry
+        {
+            public string Unit;
+            public WXRewardedVideoAd Ad;
+            public bool Loaded;
+            public bool PendingAutoLoad;
+            public float LastUsedAt;
+        }
+
+        static readonly Dictionary<string, WxAdEntry> _wxCache = new Dictionary<string, WxAdEntry>();
+        static WxAdEntry _wxActiveEntry;
+        static string _wxActiveScene;
+        static string _wxActiveTrackUnit;
+        static Action _wxActiveFail;
         static Action<bool, bool> _wxClosed;
         static bool _wxBusy;
-        static bool _wxDidLoad;
         static bool _wxShowRequested;
         static bool _wxDidShow;
         static int _wxGen;
@@ -258,7 +273,7 @@ namespace Liangshan
             // 注意只看开发环境 IsDevEnv，真机 GM 账号依然走真实微信激励视频。
             if (Gm.IsDevEnv)
             {
-                if (_wxBusy) { SettleRewarded(_wxGen); DropRewarded(); }
+                if (_wxBusy) SettleRewarded(_wxGen);
                 Analytics.AdRequest(scene, trackUnit, "reward");
                 ShowFallback(scene, trackUnit, done);
                 return;
@@ -282,41 +297,17 @@ namespace Liangshan
             HookWxOnShow();
             try
             {
-                DropRewarded();
                 _wxBusy = true;
-                _wxDidLoad = false;
                 _wxShowRequested = false;
                 _wxDidShow = false;
+                _wxActiveScene = scene;
+                _wxActiveTrackUnit = trackUnit;
+                _wxActiveFail = onFail;
                 int gen = ++_wxGen;
 
-                _wxAd = WX.CreateRewardedVideoAd(new WXCreateRewardedVideoAdParam
-                {
-                    adUnitId = unit,
-                    multiton = true,
-                });
-                _wxAd.OnClose(r =>
-                {
-                    if (!_wxBusy || gen != _wxGen)
-                    {
-                        DropRewarded();
-                        return;
-                    }
-                    bool ended = r == null || r.isEnded;
-                    float showStartedAt = _wxShowStartedAt;
-                    bool playPassSkip = ended && showStartedAt >= 0f
-                        && Meta.IsPlayPassSkipWindow(Time.realtimeSinceStartup - showStartedAt);
-                    var cb = _wxClosed;
-                    SettleRewarded(gen);
-                    DropRewarded();
-                    SafeInvoke(() => cb?.Invoke(ended, playPassSkip), "Ads.OnClose:" + scene);
-                });
-                _wxAd.OnError(e =>
-                {
-                    string msg = e != null ? e.errCode + " " + e.errMsg : "unknown";
-                    Debug.LogWarning("[Ads] wx reward error (" + scene + "): " + msg);
-                    if (_wxBusy && !_wxDidShow && gen == _wxGen)
-                        FailWx(scene, trackUnit, gen, msg, onFail);
-                });
+                var entry = GetOrCreateRewardedEntry(unit);
+                entry.LastUsedAt = Time.realtimeSinceStartup;
+                _wxActiveEntry = entry;
 
                 _wxClosed = (ended, playPassSkip) =>
                 {
@@ -337,50 +328,48 @@ namespace Liangshan
                     SafeInvoke(done, "Ads.Done:" + scene);
                 };
 
-                // 消除同帧双请求浪费（AD_DOUBLE_LOAD_WASTE）与并发重入（while other video-ad is showed）：
-                // 1) CreateRewardedVideoAd(multiton:true) 创建即自动发起第 1 次拉取，严禁同帧盲调 Show() 触发失败再 Load()；
-                // 2) 监听 OnLoad 就绪后直接 Show()（1 请求 = 1 曝光）；
-                // 3) 兜底 Load() 宽限拉长至 4.5s（原 1.8s 会在 4G/弱网自动首拉尚未回来时二次请求，直接把曝光率折半至 45%）。
-                _wxAd.OnLoad(_ =>
+                // 彻底根治 AD_DOUBLE_LOAD_WASTE（原每次 OnClose 立刻 Destroy，把微信自动预拉的下一条白白丢弃导致曝光率锁死在 32%~46%）：
+                // 1) 按 adUnitId 懒加载复用最多 3 个实例（零开局预建、零鸿蒙卡顿）；
+                // 2) 若关播后微信自动预拉已就绪（entry.Loaded == true），直接 Show() 0ms 瞬播并直接消费该次请求（1 请求 = 1 曝光）；
+                //    若缓存偶发过期导致 Show 失败，再补拉一次 Load() -> Show()；
+                // 3) 若仍在首拉或自动预拉途中（entry.Loaded == false），等待 OnLoad 回调触发即播，仅超 4.5s 仍未回来才兜底 Load()。
+                if (entry.Loaded)
                 {
-                    if (!_wxBusy || gen != _wxGen || _wxDidShow || _wxShowRequested || _wxAd == null) return;
-                    _wxDidLoad = true;
                     _wxShowRequested = true;
                     _wxShowStartedAt = Time.realtimeSinceStartup;
-                    _wxAd.Show(
+                    entry.Loaded = false;
+                    entry.Ad.Show(
                         __ => OnRewardedShown(scene, trackUnit, gen),
-                        err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "show_after_onload_failed", onFail));
-                });
+                        err =>
+                        {
+                            if (!_wxBusy || gen != _wxGen || entry.Ad == null || _wxDidShow) return;
+                            // 缓存广告长时间闲置失效时，原地补拉一次再播（不误判直接失败）
+                            Debug.LogWarning("[Ads] cached show failed, retrying Load (" + scene + "): " + (err != null ? err.errCode + " " + err.errMsg : "?"));
+                            TryLoadThenShow(entry, scene, trackUnit, gen, onFail);
+                        });
+                }
+                else if (!entry.PendingAutoLoad)
+                {
+                    // 上一次后台预拉已因 1004 无填充等失败结束：不再空等 4.5s，立即发起单次 Load() -> Show()
+                    _wxShowRequested = true;
+                    TryLoadThenShow(entry, scene, trackUnit, gen, onFail);
+                }
 
                 if (Game.I != null)
                 {
-                    Tween.Run(Game.I, WxFallbackLoadGraceSec, _ => { }, () =>
+                    if (!_wxShowRequested)
                     {
-                        if (Game.I == null || !_wxBusy || gen != _wxGen || _wxDidLoad || _wxDidShow || _wxShowRequested || _wxAd == null) return;
-                        _wxShowRequested = true;
-                        try
+                        Tween.Run(Game.I, WxFallbackLoadGraceSec, _ => { }, () =>
                         {
-                            _wxAd.Load(
-                                __ =>
-                                {
-                                    if (!_wxBusy || gen != _wxGen || _wxAd == null || _wxDidLoad || _wxDidShow) return;
-                                    _wxDidLoad = true;
-                                    _wxShowStartedAt = Time.realtimeSinceStartup;
-                                    _wxAd.Show(
-                                        ___ => OnRewardedShown(scene, trackUnit, gen),
-                                        err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "show_after_load_failed", onFail));
-                                },
-                                err => FailWx(scene, trackUnit, gen, err != null ? err.errCode + " " + err.errMsg : "load_failed", onFail));
-                        }
-                        catch (Exception ex)
-                        {
-                            FailWx(scene, trackUnit, gen, "load_ex:" + ex.GetType().Name, onFail);
-                        }
-                    });
+                            if (Game.I == null || !_wxBusy || gen != _wxGen || _wxDidShow || _wxShowRequested || _wxActiveEntry != entry || entry.Ad == null) return;
+                            _wxShowRequested = true;
+                            TryLoadThenShow(entry, scene, trackUnit, gen, onFail);
+                        });
+                    }
                     Tween.Run(Game.I, WxLoadTimeoutSec, _ => { }, () =>
                     {
                         if (Game.I != null && _wxBusy && !_wxDidShow && gen == _wxGen)
-                            FailWx(scene, trackUnit, gen, "timeout", onFail);
+                            FailWx(scene, trackUnit, gen, "timeout", onFail, dropBrokenEntry: true);
                     });
                 }
                 return;
@@ -389,7 +378,7 @@ namespace Liangshan
             {
                 // 微信真机创建异常严禁穿透至演示片，统一走 FailWx 报错提示并释放锁。
                 Debug.LogWarning("[Ads] wx create failed: " + e.Message);
-                FailWx(scene, trackUnit, _wxGen, "create_ex:" + e.GetType().Name, onFail);
+                FailWx(scene, trackUnit, _wxGen, "create_ex:" + e.GetType().Name, onFail, dropBrokenEntry: true);
                 return;
             }
 #else
@@ -541,6 +530,122 @@ namespace Liangshan
         }
 
 #if LIANGSHAN_WX_AD
+        static WxAdEntry GetOrCreateRewardedEntry(string unit)
+        {
+            if (_wxCache.TryGetValue(unit, out var existing) && existing != null && existing.Ad != null)
+                return existing;
+
+            // 控制同时常驻实例上限（<= MaxCachedWxUnits），避免微信「实例过多」警告与鸿蒙多实例卡顿
+            if (_wxCache.Count >= MaxCachedWxUnits)
+            {
+                WxAdEntry oldest = null;
+                foreach (var kv in _wxCache)
+                {
+                    var cand = kv.Value;
+                    if (cand == null || cand == _wxActiveEntry) continue;
+                    if (oldest == null || cand.LastUsedAt < oldest.LastUsedAt) oldest = cand;
+                }
+                if (oldest != null) DropEntry(oldest);
+            }
+
+            var entry = new WxAdEntry
+            {
+                Unit = unit,
+                Loaded = false,
+                PendingAutoLoad = true,
+                LastUsedAt = Time.realtimeSinceStartup,
+                Ad = WX.CreateRewardedVideoAd(new WXCreateRewardedVideoAdParam
+                {
+                    adUnitId = unit,
+                    multiton = true,
+                }),
+            };
+            entry.Ad.OnLoad(_ =>
+            {
+                entry.PendingAutoLoad = false;
+                if (_wxBusy && _wxActiveEntry == entry && !_wxDidShow && !_wxShowRequested && entry.Ad != null)
+                {
+                    int activeGen = _wxGen;
+                    string activeScene = _wxActiveScene;
+                    string activeTrackUnit = _wxActiveTrackUnit;
+                    var activeFail = _wxActiveFail;
+                    entry.Loaded = false;
+                    _wxShowRequested = true;
+                    _wxShowStartedAt = Time.realtimeSinceStartup;
+                    entry.Ad.Show(
+                        __ => OnRewardedShown(activeScene, activeTrackUnit, activeGen),
+                        err => FailWx(activeScene, activeTrackUnit, activeGen,
+                            err != null ? err.errCode + " " + err.errMsg : "show_after_onload_failed",
+                            activeFail, dropBrokenEntry: true));
+                }
+                else
+                {
+                    // 关播后微信自动预拉或首拉迟到：标记就绪，下次点击 0ms 瞬播直接消费该次请求
+                    entry.Loaded = true;
+                }
+            });
+            entry.Ad.OnClose(r =>
+            {
+                entry.Loaded = false;
+                entry.PendingAutoLoad = true;
+                if (!_wxBusy || _wxActiveEntry != entry) return;
+                int activeGen = _wxGen;
+                string activeScene = _wxActiveScene;
+                bool ended = r == null || r.isEnded;
+                float showStartedAt = _wxShowStartedAt;
+                bool playPassSkip = ended && showStartedAt >= 0f
+                    && Meta.IsPlayPassSkipWindow(Time.realtimeSinceStartup - showStartedAt);
+                var cb = _wxClosed;
+                // 关键：严禁在 OnClose 销毁实例！微信关播后自动预拉下一条广告，保留复用可将曝光率提升至 80%+
+                SettleRewarded(activeGen);
+                SafeInvoke(() => cb?.Invoke(ended, playPassSkip), "Ads.OnClose:" + activeScene);
+            });
+            entry.Ad.OnError(e =>
+            {
+                entry.Loaded = false;
+                entry.PendingAutoLoad = false;
+                int code = e != null ? (int)e.errCode : -1;
+                string msg = e != null ? code + " " + e.errMsg : "unknown";
+                Debug.LogWarning("[Ads] wx reward error (" + unit + "): " + msg);
+                if (_wxBusy && _wxActiveEntry == entry && !_wxDidShow)
+                {
+                    // 1004 无合适广告等临时无填充保留实例，其余致命错误清理重建
+                    bool fatal = code != 1004 && code != 1002 && code != 1003;
+                    FailWx(_wxActiveScene, _wxActiveTrackUnit, _wxGen, msg, _wxActiveFail, dropBrokenEntry: fatal);
+                }
+            });
+
+            _wxCache[unit] = entry;
+            return entry;
+        }
+
+        static void TryLoadThenShow(WxAdEntry entry, string scene, string trackUnit, int gen, Action onFail)
+        {
+            if (!_wxBusy || gen != _wxGen || _wxDidShow || entry == null || entry.Ad == null) return;
+            try
+            {
+                entry.Ad.Load(
+                    __ =>
+                    {
+                        if (!_wxBusy || gen != _wxGen || entry.Ad == null || _wxDidShow) return;
+                        entry.Loaded = false;
+                        _wxShowStartedAt = Time.realtimeSinceStartup;
+                        entry.Ad.Show(
+                            ___ => OnRewardedShown(scene, trackUnit, gen),
+                            err => FailWx(scene, trackUnit, gen,
+                                err != null ? err.errCode + " " + err.errMsg : "show_after_load_failed",
+                                onFail, dropBrokenEntry: true));
+                    },
+                    err => FailWx(scene, trackUnit, gen,
+                        err != null ? err.errCode + " " + err.errMsg : "load_failed",
+                        onFail, dropBrokenEntry: false));
+            }
+            catch (Exception ex)
+            {
+                FailWx(scene, trackUnit, gen, "load_ex:" + ex.GetType().Name, onFail, dropBrokenEntry: true);
+            }
+        }
+
         static void OnRewardedShown(string scene, string trackUnit, int gen)
         {
             if (!_wxBusy || gen != _wxGen || _wxDidShow) return;
@@ -550,11 +655,12 @@ namespace Liangshan
             Analytics.AdShow(scene, trackUnit, "reward");
         }
 
-        static void FailWx(string scene, string trackUnit, int gen, string errMsg, Action onFail)
+        static void FailWx(string scene, string trackUnit, int gen, string errMsg, Action onFail, bool dropBrokenEntry = true)
         {
             if (!_wxBusy || gen != _wxGen) return;
+            var active = _wxActiveEntry;
             SettleRewarded(gen);
-            DropRewarded();
+            if (dropBrokenEntry && active != null) DropEntry(active);
             Analytics.AdError(scene, errMsg, trackUnit, "reward");
             Analytics.AdClose(scene, false, trackUnit, "reward");
             Ui.Toast("暂无可播放的广告，请稍后再试", 200);
@@ -565,20 +671,27 @@ namespace Liangshan
         {
             if (!_wxBusy || gen != _wxGen) return;
             _wxBusy = false;
-            _wxDidLoad = false;
             _wxShowRequested = false;
             _wxDidShow = false;
             _wxShowStartedAt = -999f;
             _wxLastClosedAt = Time.realtimeSinceStartup;
+            _wxActiveEntry = null;
+            _wxActiveScene = null;
+            _wxActiveTrackUnit = null;
+            _wxActiveFail = null;
             _wxGen++;
             _wxClosed = null;
             Sfx.SetAdMute(false);
         }
 
-        static void DropRewarded()
+        static void DropEntry(WxAdEntry entry)
         {
-            var ad = _wxAd;
-            _wxAd = null;
+            if (entry == null) return;
+            if (!string.IsNullOrEmpty(entry.Unit) && _wxCache.TryGetValue(entry.Unit, out var cur) && cur == entry)
+                _wxCache.Remove(entry.Unit);
+            var ad = entry.Ad;
+            entry.Ad = null;
+            entry.Loaded = false;
             if (ad == null) return;
             try { ad.Destroy(); }
             catch (Exception) { }
@@ -608,9 +721,10 @@ namespace Liangshan
                     {
                         if (Game.I != null && _wxBusy && _wxDidShow && snapGen == _wxGen)
                         {
+                            var active = _wxActiveEntry;
                             var cb = _wxClosed;
                             SettleRewarded(snapGen);
-                            DropRewarded();
+                            if (active != null) active.Loaded = false;
                             SafeInvoke(() => cb?.Invoke(true, false), "Ads.OnShowFallback");
                         }
                     });

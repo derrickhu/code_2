@@ -55,8 +55,8 @@ namespace Liangshan
         float _guideAnimT;
         int _guideStep = -1;
         int _guideRecShown = -1;
-        bool _guideStep1Logged, _guideStep2Logged, _guideStep3Logged, _g3HintUpgraded;
-        float _g3WaitSec;
+        bool _guideStep1Logged, _guideStep2Logged, _guideStep3Logged, _g0HintUpgraded, _g0AutoRescued, _g3HintUpgraded;
+        float _g0WaitSec, _g3WaitSec;
         RectTransform _speedRoot;
         GameObject _speedAdMark;
         bool _hadSpeedBoost;
@@ -1405,10 +1405,12 @@ namespace Liangshan
                         int idx = s.Index;
                         Action doSwap = () =>
                         {
-                            if (!B.SwapUnit(idx)) return;
+                            if (B == null || B.Phase != Phase.Running || idx < 0 || idx >= B.Slots.Count || !B.SwapUnit(idx)) return;
                             CloseInfo();
                             Sfx.Play(Snd.Reveal, 0.8f);
-                            Say($"换将令生效！\n变身为 {B.Slots[idx].Unit.Def.Name}");
+                            var swapped = B.Slots[idx].Unit;
+                            if (swapped != null && swapped.Def != null)
+                                Say($"换将令生效！\n变身为 {swapped.Def.Name}");
                         };
                         if (freeForSup) doSwap();
                         else FakeAd("swap_unit", doSwap);
@@ -2258,10 +2260,12 @@ namespace Liangshan
             };
             reroll = Ui.Btn(c, "刷新", new Vector2(320, 102), new Vector2(showTakeAll ? -196 : 0, -476), Pal.Teal, () =>
             {
-                if (B.RerolledOnce) return;
+                if (B.RerolledOnce || Ads.IsBusy || _modalKind != "cards" || B.Phase != Phase.Choosing || B.Choices == null) return;
                 FakeAd("reroll", () =>
                 {
+                    if (!c || _modalKind != "cards" || B.Phase != Phase.Choosing || B.Choices == null) return;
                     B.Reroll();
+                    if (B.Choices == null || B.Choices.Length == 0) return;
                     foreach (var x in cards) if (x) Destroy(x.gameObject);
                     cards.Clear();
                     BuildCards(c, cards);
@@ -2272,8 +2276,10 @@ namespace Liangshan
             {
                 takeAll = Ui.Btn(c, "全收下", new Vector2(340, 102), new Vector2(196, -476), Pal.Gold, () =>
                 {
+                    if (Ads.IsBusy || _modalKind != "cards" || B.Phase != Phase.Choosing || B.Choices == null) return;
                     FakeAd("take_all", () =>
                     {
+                        if (!c || _modalKind != "cards" || B.Phase != Phase.Choosing || B.Choices == null) return;
                         Profile.S.AdTakeAll++;
                         Profile.Save();
                         Sfx.Play(Snd.Jackpot, 0.8f);
@@ -2296,6 +2302,7 @@ namespace Liangshan
 
         void BuildCards(RectTransform c, List<RectTransform> cards)
         {
+            if (!c || B == null || B.Choices == null || B.Choices.Length == 0) return;
             var choices = B.Choices;
             const float cw = 326f, chh = 624f, gap = 22f;
             for (int i = 0; i < choices.Length; i++)
@@ -2423,7 +2430,7 @@ namespace Liangshan
 
         void PickCard(int i, List<RectTransform> cards)
         {
-            if (_modalKind != "cards" || B.Phase != Phase.Choosing) return;
+            if (Ads.IsBusy || _modalKind != "cards" || B == null || B.Phase != Phase.Choosing || B.Choices == null || i < 0 || i >= B.Choices.Length) return;
             _modalKind = "picking";
             var p = B.Choices[i];
             Sfx.Play(Snd.Merge, 0.7f, 1.1f);
@@ -2824,7 +2831,7 @@ namespace Liangshan
 
             Action collect = () =>
             {
-                if (!canClose || _modalKind != "reels") return;
+                if (!canClose || Ads.IsBusy || _modalKind != "reels") return;
                 _modalKind = "collecting";
                 int gainedSilver = r != null ? B.ReelSilverOf(r) : 0;
                 CloseModal(() =>
@@ -2949,9 +2956,10 @@ namespace Liangshan
             takeBtn.gameObject.SetActive(false);
             luckyBtn = Ui.Btn(c, "鸿运重转", new Vector2(340, 104), new Vector2(188, -536), Pal.Gold, () =>
             {
-                if (usedLucky) return;
+                if (usedLucky || Ads.IsBusy || _modalKind != "reels") return;
                 FakeAd("reel_jackpot", () =>
                 {
+                    if (!c || _modalKind != "reels" || !closeHint || !takeBtn || !luckyBtn || !backFxLayer || !fxLayer || !cardsLayer) return;
                     usedLucky = true;
                     canClose = false;
                     closeHint.gameObject.SetActive(false);
@@ -3413,12 +3421,13 @@ namespace Liangshan
                     new Vector2(guideWinLoop ? 340 : 326, 124),
                     new Vector2(guideWinLoop ? -190 : -332, btnY), Pal.Teal, () =>
                 {
-                    if (doubled) return;
+                    if (doubled || Ads.IsBusy || _modal != c) return;
                     FakeAd("double", () =>
                     {
+                        if (doubled || !c || _modal != c) return;
                         doubled = true;
                         Game.I.GiveAgain(r);
-                        Ui.SetBtnText(dbl, "已双倍");
+                        if (dbl) Ui.SetBtnText(dbl, "已双倍");
                         Ui.Toast(r.First ? "铜钱精铁碎片已双倍入库" : "奖励已翻倍", 200);
                         Sfx.Play(Snd.Jackpot, 0.6f);
                     });
@@ -3466,6 +3475,7 @@ namespace Liangshan
                     new Vector2(guideWinLoop ? 190 : 326, btnY),
                     guideWinLoop ? Pal.Gold : Pal.Slate, () =>
                 {
+                    if (Ads.IsBusy) return;
                     if (guideWinLoop && Profile.S.GuideStage < Meta.GuideBattleDone)
                     {
                         Profile.S.GuideStage = Meta.GuideBattleDone;
@@ -3491,6 +3501,7 @@ namespace Liangshan
                 var pre = Game.I.Preview(B, false);
                 void Leave(int tab)
                 {
+                    if (Ads.IsBusy) return;
                     Game.I.Settle(B, false);
                     CloseModal();
                     Game.I.ShowHome(tab);
@@ -3498,6 +3509,7 @@ namespace Liangshan
                 }
                 void LeaveToHint(UpgradeHint hint)
                 {
+                    if (Ads.IsBusy) return;
                     Game.I.Settle(B, false);
                     CloseModal();
                     Game.I.ShowHome(hint.Tab);
@@ -3573,8 +3585,10 @@ namespace Liangshan
                 {
                     Ui.Btn(c, "复活再战", new Vector2(340, 124), new Vector2(-340, -640), Pal.Teal, () =>
                     {
+                        if (Ads.IsBusy || _modal != c) return;
                         FakeAd("revive", () =>
                         {
+                            if (!c || _modal != c) return;
                             CloseModal();
                             B.Revive();
                             Sfx.PlayMusic(Bgm.Battle);
@@ -3585,8 +3599,10 @@ namespace Liangshan
                 {
                     Ui.Btn(c, "神兵试穿", new Vector2(340, 124), new Vector2(-340, -640), Pal.Orange, () =>
                     {
+                        if (Ads.IsBusy || _modal != c) return;
                         FakeAd("gear_trial", () =>
                         {
+                            if (!c || _modal != c) return;
                             Game.I.Settle(B, false);
                             CloseModal();
                             Game.I.StartLevel(B.Stage.No, false, true);
@@ -3597,8 +3613,10 @@ namespace Liangshan
                 {
                     Ui.Btn(c, "双倍抚恤", new Vector2(340, 124), new Vector2(-340, -640), Pal.Teal, () =>
                     {
+                        if (Ads.IsBusy || _modal != c) return;
                         FakeAd("lose_double", () =>
                         {
+                            if (!c || _modal != c) return;
                             var settled = Game.I.Settle(B, false);
                             Game.I.GiveAgain(settled);
                             CloseModal();
@@ -3775,8 +3793,36 @@ namespace Liangshan
             {
                 case 0:
                     if (B.Recruited >= 1) NextGuide();
-                    else if (_guide == null && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot()) ShowGuide();
+                    else if (_guide == null && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot())
+                    {
+                        _g0WaitSec = 0f;
+                        _g0HintUpgraded = false;
+                        ShowGuide();
+                    }
                     else if (_guide != null && (B.SpendableCoins < B.SummonCost || !B.HasEmptySlot())) ClearBattleGuide();
+                    else if (_guide != null)
+                    {
+                        // 线上实测防呆（v1.5.5）：避免新手在首步发呆 150s 误以为自动开打而直接退游。
+                        // 4.5s 强化高亮指向右下角「召唤」钮；12.0s 仍未操作则由宋江代擂首通战鼓，丝滑推进至第 2 步。
+                        _g0WaitSec += Time.unscaledDeltaTime;
+                        if (!_g0HintUpgraded && _g0WaitSec >= 4.5f)
+                        {
+                            _g0HintUpgraded = true;
+                            var msgT = _guide.Find("tip/msg")?.GetComponent<Text>();
+                            if (msgT) msgT.text = "点击右下角发光<color=#C94028>「召唤」战鼓</color>，派出第一位好汉迎战！";
+                            if (_sumBtn) Tween.Punch(_sumBtn, 0.28f, 0.14f);
+                        }
+                        if (!_g0AutoRescued && _g0WaitSec >= 12.0f && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot())
+                        {
+                            _g0AutoRescued = true;
+                            Analytics.GuideStep("battle_g1_auto_rescue", Profile.S.GuideStage);
+                            if (_v.Drum) Tween.Punch(_v.Drum, 0.22f, 0.12f);
+                            if (_sumBtn) Tween.Punch(_sumBtn, 0.22f, 0.12f);
+                            B.Summon();
+                            Ui.Toast("宋江帮你擂响首通战鼓！继续点击右下角召唤吧！", 230);
+                            NextGuide();
+                        }
+                    }
                     break;
                 case 1:
                     // G2：击杀赚够第 2 次召唤银两后立刻引导再点战鼓（保底出同名射手）
@@ -3815,7 +3861,7 @@ namespace Liangshan
                             if (!_g3HintUpgraded && _g3WaitSec >= 4.0f)
                             {
                                 _g3HintUpgraded = true;
-                                var msgT = _guide.Find("guideCard/msg")?.GetComponent<Text>();
+                                var msgT = _guide.Find("tip/msg")?.GetComponent<Text>();
                                 if (msgT) msgT.text = "拖到同名好汉上，或<color=#C94028>依次点击两位相同好汉</color>即可升星！";
                             }
                         }
@@ -4578,7 +4624,7 @@ namespace Liangshan
             var tag = Ui.Pill(box, new Vector2(116, 38), new Vector2(faceX, -60), Ui.PillStyle.Crimson, "nameTag");
             tag.raycastTarget = false;
             Ui.Outlined(tag.transform, "宋江", 22, Color.white, new Vector2(0, 1), new Vector2(96, 32), Pal.Hex("54160E"), 1.6f).raycastTarget = false;
-            var lbl = Ui.Label(box, s, 31, Pal.Hex("1E2D3D"), new Vector2(-side * 76f, -4f), new Vector2(boxW - 220f, 114f), TextAnchor.MiddleLeft, Fonts.Heavy);
+            var lbl = Ui.Label(box, s, 31, Pal.Hex("1E2D3D"), new Vector2(-side * 76f, -4f), new Vector2(boxW - 220f, 114f), TextAnchor.MiddleLeft, Fonts.Heavy, "msg");
             lbl.supportRichText = true;
             lbl.lineSpacing = 1.08f;
             lbl.raycastTarget = false;

@@ -905,9 +905,17 @@ namespace Liangshan
 
             if (hasIdle)
             {
-                Analytics.AdEntryShow("idle", "reward");
-                Ui.Label(wrap, "看视频享 2.5 倍暴击", 22, Pal.Hex("B8520E"),
-                    new Vector2(142f, -216f), new Vector2(256f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy);
+                if (!again) Analytics.AdEntryShow("idle", "reward");
+                int baseCopper = 0;
+                for (int ri = 0; ri < r.Items.Count; ri++)
+                {
+                    if (r.Items[ri].Cur == Cur.Copper) { baseCopper = r.Items[ri].N; break; }
+                }
+                int extraCopper = Math.Max(0, Mathf.RoundToInt(baseCopper * (Meta.IdleAdMultiplier - 1f)));
+                string adKicker = extraCopper > 0 ? $"看视频多领 +{Ui.Num(extraCopper)} 铜钱" : "看视频享 2.5 倍暴击";
+                var adLead = Ui.Label(wrap, adKicker, 22, Pal.Hex("B8520E"),
+                    new Vector2(148f, -216f), new Vector2(276f, 38f), TextAnchor.MiddleLeft, Fonts.Heavy);
+                adLead.horizontalOverflow = HorizontalWrapMode.Overflow;
 
                 // 右主按钮：2.5 倍激励视频高价值领取（鎏金扫光 + 右上朱金 2.5倍 气泡）
                 var claim25Btn = Ui.Btn(wrap, "2.5倍领取", new Vector2(366f, btnH), new Vector2(198f, btnRowY), Pal.Gold, () =>
