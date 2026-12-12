@@ -1,13 +1,76 @@
 {
   "game_key": "biehuang",
   "game_name": "宋江别慌张",
+  "wechat_app_id": "wxde332003e4d0ef23",
+  "account_key": "luckygua_official",
   "version_tag": "v3",
   "base_dir": "/Users/huyi/dk_proj/code_2",
   "gameos_url": "https://www.luckygua.cn/game-analysis/publishing",
   "flagship_videos": [
     {
+      "creative_id": "biehuang_cinema_h3_workplace_v3",
+      "badge": "4:3:2:1 破圈起号 (40%) · 职场爆笑微短剧",
+      "short_title": "高俅空降梁山查KPI武松掀桌",
+      "title": "【职场微短剧 · 首推起号】高俅空降梁山查 KPI，宋江改 PPT 崩溃 → 武松掀桌摸鱼清屏",
+      "subtitle": "反广告起号首选！前 8 秒纯古装职场爆笑微短剧（双声优对口：霸道老板高俅 + 打工人武松掀桌），丝滑切入 58K 清屏解压 + 口令 WXC03",
+      "hook_type": "H3_WORKPLACE_SKIT",
+      "gift_code": "WXC03",
+      "video_file": "store/phase2_launch_kit/videos/biehuang_cinema_h3_workplace_v3.mp4",
+      "cover_file": "store/phase2_launch_kit/videos/biehuang_cinema_h3_workplace_v3_cover.jpg",
+      "titles": [
+        "高俅空降梁山查KPI让宋江通宵改PPT？武松直接掀桌单手摸鱼清屏！",
+        "当水浒好汉进了你的工位：老板画大饼，我3分钟清屏专治上班血压高",
+        "打工人午休解压神器！单手二合升星58K清场，免下载点左下角秒开"
+      ],
+      "body": "上班被老板画大饼憋一肚子气？来梁山帮宋江把高俅KPI桌子掀了！免下载微信秒开，同名好汉单手一拖二合升星、满星奥义 58K 清屏，3 分钟一局专治上班血压高！点左下角直接开局，左上角头像 → 口令兑换输【WXC03】领 20 体力 + 2 招募令 + 120 元宝！",
+      "tags": ["职场搞笑", "打工人摸鱼", "微信小游戏", "宋江别慌张", "解压小游戏"],
+      "pinned_comment": "打工人摸鱼专属口令【WXC03】：点左下角免下载开局 → 左上角头像 → 口令兑换，立领 20 体力 + 2 招募令 + 120 元宝！你最想让哪位水浒好汉当你同事？评论区聊聊～",
+      "qa": {
+        "score": 100,
+        "checks": [
+          { "name": "1080p_30fps", "pass": true, "actual": "1080x1920 @ 30fps" },
+          { "name": "duration", "pass": true, "actual": "20.17s" },
+          { "name": "hook_alive", "pass": true, "actual": "MAD 11.87" },
+          { "name": "mid_motion", "pass": true, "actual": "MAD 14.14" },
+          { "name": "end_alive", "pass": true, "actual": "MAD 1.80" },
+          { "name": "loudness", "pass": true, "actual": "-15.1 LUFS" }
+        ]
+      }
+    },
+    {
+      "creative_id": "biehuang_cinema_h4_devlog_v3",
+      "badge": "4:3:2:1 高评起号 (30%) · AI 听劝手办 DevLog",
+      "short_title": "把32位水浒好汉做成Q萌手办",
+      "title": "【独立开发听劝实录 · 高评论引擎】昨天吐槽第 5 关太卡手连夜改完！32 位水浒 Q 萌手办亮相",
+      "subtitle": "天然高评论互动起号片！暖光工作台 Q 萌盲盒手办展示（扈三娘/林冲/鲁智深/李逵）+ 听劝改手感 + 评论区点菜下个版本新大招 + 口令 WXC04",
+      "hook_type": "H4_DEVLOG",
+      "gift_code": "WXC04",
+      "video_file": "store/phase2_launch_kit/videos/biehuang_cinema_h4_devlog_v3.mp4",
+      "cover_file": "store/phase2_launch_kit/videos/biehuang_cinema_h4_devlog_v3_cover.jpg",
+      "titles": [
+        "听劝！昨天吐槽第5关太卡手连夜调完，顺手把32位水浒好汉做成了Q萌手办✨",
+        "独立小团队用AI死磕国风手办画质！下个版本想先看林冲、鲁智深还是李逵？",
+        "免下载微信小游戏研发日记：每条评论建议我们真做进游戏里！"
+      ],
+      "body": "昨天收到好几位玩家吐槽第 5 关有点卡手，我们小团队连夜把拖拽二合手感和满屏剑气暴击都调顺了！顺便给大家展示我们死磕出来的 32 位 Q 萌盲盒风梁山好汉～下个版本你们最想先看林冲、鲁智深还是黑旋风李逵的新大招？直接评论区点菜！点左下角免下载试玩，左上角头像 → 口令兑换输【WXC04】领开发者答谢礼（2 招募令 + 200 元宝 + 150 精铁）！",
+      "tags": ["独立游戏开发", "国风手办", "听劝", "微信小游戏", "宋江别慌张"],
+      "pinned_comment": "开发者答谢口令【WXC04】（2 招募令 + 200 元宝 + 150 精铁），左下角免下载试玩！下个版本最想看林冲 / 鲁智深 / 李逵哪位的新大招，或者觉得哪关不够爽，直接评论区点菜我们真听劝改！",
+      "qa": {
+        "score": 100,
+        "checks": [
+          { "name": "1080p_30fps", "pass": true, "actual": "1080x1920 @ 30fps" },
+          { "name": "duration", "pass": true, "actual": "21.80s" },
+          { "name": "hook_alive", "pass": true, "actual": "MAD 17.01" },
+          { "name": "mid_motion", "pass": true, "actual": "MAD 13.55" },
+          { "name": "end_alive", "pass": true, "actual": "MAD 1.36" },
+          { "name": "loudness", "pass": true, "actual": "-14.2 LUFS" }
+        ]
+      }
+    },
+    {
       "creative_id": "biehuang_cinema_h1_wxc01_v3",
-      "badge": "CINEMA v3.0 · 旗舰 #1",
+      "badge": "CINEMA v3.0 · 剧情反转 (WXC01)",
+      "short_title": "高俅堵门满星武松一拳清屏",
       "title": "【剧情反转】高俅兵临城下 → 满星武松陨石清屏 + 扈三娘降世",
       "subtitle": "Veo 3.1 1080p 锁角色动画开场 + 双角色声优配音（宋江求救 / 武松救场）+ 实机二合 58K 暴击 + 金鼓抽将 + 动态口令浮层",
       "hook_type": "H1_COMEDY",

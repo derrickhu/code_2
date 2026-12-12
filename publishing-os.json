@@ -5,8 +5,9 @@
   "wechat_app_id": "wxde332003e4d0ef23",
   "galaxy": "strategy_td",
   "brand_account": {
-    "name": "幸运呱游戏社",
-    "strategy": "unified_studio_brand"
+    "name": "幸运呱呱哒",
+    "account_key": "luckygua_official",
+    "strategy": "4_3_2_1_anti_ad_matrix"
   },
   "human_cadence": "light_15min",
   "one_time_platform_checks": [
