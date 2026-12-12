@@ -3,7 +3,7 @@
   "game_name": "宋江别慌张",
   "wechat_app_id": "wxde332003e4d0ef23",
   "account_key": "luckygua_official",
-  "version_tag": "v3",
+  "version_tag": "v4",
   "base_dir": "/Users/huyi/dk_proj/code_2",
   "gameos_url": "https://www.luckygua.cn/game-analysis/publishing",
   "flagship_videos": [
@@ -12,7 +12,7 @@
       "badge": "4:3:2:1 破圈起号 (40%) · 职场爆笑微短剧",
       "short_title": "高俅空降梁山查KPI武松掀桌",
       "title": "【职场微短剧 · 首推起号】高俅空降梁山查 KPI，宋江改 PPT 崩溃 → 武松掀桌摸鱼清屏",
-      "subtitle": "反广告起号首选！前 8 秒纯古装职场爆笑微短剧（双声优对口：霸道老板高俅 + 打工人武松掀桌），丝滑切入 58K 清屏解压 + 口令 WXC03",
+      "subtitle": "反广告起号首选！前 8 秒古装职场爆笑微短剧（高俅查 KPI + 武松掀桌），丝滑切入 58K 清屏解压 + 结尾清晰口播「微信搜《宋江别慌张》小游戏免下载点开就玩」+ 口令 WXC03",
       "hook_type": "H3_WORKPLACE_SKIT",
       "gift_code": "WXC03",
       "video_file": "store/phase2_launch_kit/videos/biehuang_cinema_h3_workplace_v3.mp4",
@@ -22,18 +22,58 @@
         "当水浒好汉进了你的工位：老板画大饼，我3分钟清屏专治上班血压高",
         "打工人午休解压神器！单手二合升星58K清场，免下载点左下角秒开"
       ],
-      "body": "上班被老板画大饼憋一肚子气？来梁山帮宋江把高俅KPI桌子掀了！免下载微信秒开，同名好汉单手一拖二合升星、满星奥义 58K 清屏，3 分钟一局专治上班血压高！点左下角直接开局，左上角头像 → 口令兑换输【WXC03】领 20 体力 + 2 招募令 + 120 元宝！",
-      "tags": ["职场搞笑", "打工人摸鱼", "微信小游戏", "宋江别慌张", "解压小游戏"],
-      "pinned_comment": "打工人摸鱼专属口令【WXC03】：点左下角免下载开局 → 左上角头像 → 口令兑换，立领 20 体力 + 2 招募令 + 120 元宝！你最想让哪位水浒好汉当你同事？评论区聊聊～",
+      "body": "上班被老板画大饼憋一肚子气？来梁山帮宋江把高俅KPI桌子掀了！免下载微信秒开，同名好汉单手一拖二合升星、满星奥义 58K 清屏，3 分钟一局专治上班血压高！微信搜《宋江别慌张》免下载直接开局，左上角头像 → 口令兑换输【WXC03】领 20 体力 + 2 招募令 + 120 元宝！",
+      "tags": [
+        "职场搞笑",
+        "打工人摸鱼",
+        "微信小游戏",
+        "宋江别慌张",
+        "解压小游戏"
+      ],
+      "pinned_comment": "打工人摸鱼专属口令【WXC03】：微信搜《宋江别慌张》免下载开局 → 左上角头像 → 口令兑换，立领 20 体力 + 2 招募令 + 120 元宝！你最想让哪位水浒好汉当你同事？评论区聊聊～",
       "qa": {
         "score": 100,
         "checks": [
-          { "name": "1080p_30fps", "pass": true, "actual": "1080x1920 @ 30fps" },
-          { "name": "duration", "pass": true, "actual": "20.17s" },
-          { "name": "hook_alive", "pass": true, "actual": "MAD 11.87" },
-          { "name": "mid_motion", "pass": true, "actual": "MAD 14.14" },
-          { "name": "end_alive", "pass": true, "actual": "MAD 1.80" },
-          { "name": "loudness", "pass": true, "actual": "-15.1 LUFS" }
+          {
+            "name": "1080p_30fps",
+            "pass": true,
+            "actual": "1080x1920 @ 30.0fps"
+          },
+          {
+            "name": "duration_10_25s",
+            "pass": true,
+            "actual": "21.30s"
+          },
+          {
+            "name": "hook_0_1.8s_alive",
+            "pass": true,
+            "actual": "medianMAD=11.87 (mean=13.96, >=4.0 禁静态封面)"
+          },
+          {
+            "name": "mid_action_motion",
+            "pass": true,
+            "actual": "medianMAD=14.14 (mean=29.55, >=3.0)"
+          },
+          {
+            "name": "ending_alive",
+            "pass": true,
+            "actual": "medianMAD=1.55 (mean=3.52, >=1.0 禁死板尾帧)"
+          },
+          {
+            "name": "broadcast_loudness",
+            "pass": true,
+            "actual": "-15.0 LUFS (peak -1.3 dBFS)"
+          },
+          {
+            "name": "brand_name_and_entry_vo",
+            "pass": true,
+            "actual": "口播含《宋江别慌张》+入口引导 · 0违禁词"
+          },
+          {
+            "name": "vo_timing_no_clip",
+            "pass": true,
+            "actual": "lastVO=20.29s / 21.30s (余量+1.01s, 重叠0.00s)"
+          }
         ]
       }
     },
@@ -42,7 +82,7 @@
       "badge": "4:3:2:1 高评起号 (30%) · AI 听劝手办 DevLog",
       "short_title": "把32位水浒好汉做成Q萌手办",
       "title": "【独立开发听劝实录 · 高评论引擎】昨天吐槽第 5 关太卡手连夜改完！32 位水浒 Q 萌手办亮相",
-      "subtitle": "天然高评论互动起号片！暖光工作台 Q 萌盲盒手办展示（扈三娘/林冲/鲁智深/李逵）+ 听劝改手感 + 评论区点菜下个版本新大招 + 口令 WXC04",
+      "subtitle": "高评论互动起号片！暖光工作台 Q 萌盲盒手办展示 + 听劝改手感 + 评论区点菜新大招 + 结尾清晰口播「微信搜《宋江别慌张》免下载点开就玩」+ 口令 WXC04（零截断）",
       "hook_type": "H4_DEVLOG",
       "gift_code": "WXC04",
       "video_file": "store/phase2_launch_kit/videos/biehuang_cinema_h4_devlog_v3.mp4",
@@ -52,18 +92,58 @@
         "独立小团队用AI死磕国风手办画质！下个版本想先看林冲、鲁智深还是李逵？",
         "免下载微信小游戏研发日记：每条评论建议我们真做进游戏里！"
       ],
-      "body": "昨天收到好几位玩家吐槽第 5 关有点卡手，我们小团队连夜把拖拽二合手感和满屏剑气暴击都调顺了！顺便给大家展示我们死磕出来的 32 位 Q 萌盲盒风梁山好汉～下个版本你们最想先看林冲、鲁智深还是黑旋风李逵的新大招？直接评论区点菜！点左下角免下载试玩，左上角头像 → 口令兑换输【WXC04】领开发者答谢礼（2 招募令 + 200 元宝 + 150 精铁）！",
-      "tags": ["独立游戏开发", "国风手办", "听劝", "微信小游戏", "宋江别慌张"],
-      "pinned_comment": "开发者答谢口令【WXC04】（2 招募令 + 200 元宝 + 150 精铁），左下角免下载试玩！下个版本最想看林冲 / 鲁智深 / 李逵哪位的新大招，或者觉得哪关不够爽，直接评论区点菜我们真听劝改！",
+      "body": "昨天收到好几位玩家吐槽第 5 关有点卡手，我们小团队连夜把拖拽二合手感和满屏剑气暴击都调顺了！顺便给大家展示我们死磕出来的 32 位 Q 萌盲盒风梁山好汉～下个版本你们最想先看林冲、鲁智深还是黑旋风李逵的新大招？直接评论区点菜！微信搜《宋江别慌张》免下载试玩，左上角头像 → 口令兑换输【WXC04】领开发者答谢礼（2 招募令 + 200 元宝 + 150 精铁）！",
+      "tags": [
+        "独立游戏开发",
+        "国风手办",
+        "听劝",
+        "微信小游戏",
+        "宋江别慌张"
+      ],
+      "pinned_comment": "开发者答谢口令【WXC04】（2 招募令 + 200 元宝 + 150 精铁），微信搜《宋江别慌张》免下载试玩！下个版本最想看林冲 / 鲁智深 / 李逵哪位的新大招，或者觉得哪关不够爽，直接评论区点菜我们真听劝改！",
       "qa": {
         "score": 100,
         "checks": [
-          { "name": "1080p_30fps", "pass": true, "actual": "1080x1920 @ 30fps" },
-          { "name": "duration", "pass": true, "actual": "21.80s" },
-          { "name": "hook_alive", "pass": true, "actual": "MAD 17.01" },
-          { "name": "mid_motion", "pass": true, "actual": "MAD 13.55" },
-          { "name": "end_alive", "pass": true, "actual": "MAD 1.36" },
-          { "name": "loudness", "pass": true, "actual": "-14.2 LUFS" }
+          {
+            "name": "1080p_30fps",
+            "pass": true,
+            "actual": "1080x1920 @ 30.0fps"
+          },
+          {
+            "name": "duration_10_25s",
+            "pass": true,
+            "actual": "24.20s"
+          },
+          {
+            "name": "hook_0_1.8s_alive",
+            "pass": true,
+            "actual": "medianMAD=17.01 (mean=16.45, >=4.0 禁静态封面)"
+          },
+          {
+            "name": "mid_action_motion",
+            "pass": true,
+            "actual": "medianMAD=13.55 (mean=16.47, >=3.0)"
+          },
+          {
+            "name": "ending_alive",
+            "pass": true,
+            "actual": "medianMAD=1.24 (mean=2.68, >=1.0 禁死板尾帧)"
+          },
+          {
+            "name": "broadcast_loudness",
+            "pass": true,
+            "actual": "-14.4 LUFS (peak -1.5 dBFS)"
+          },
+          {
+            "name": "brand_name_and_entry_vo",
+            "pass": true,
+            "actual": "口播含《宋江别慌张》+入口引导 · 0违禁词"
+          },
+          {
+            "name": "vo_timing_no_clip",
+            "pass": true,
+            "actual": "lastVO=23.53s / 24.20s (余量+0.67s, 重叠0.00s)"
+          }
         ]
       }
     },
@@ -72,7 +152,7 @@
       "badge": "CINEMA v3.0 · 剧情反转 (WXC01)",
       "short_title": "高俅堵门满星武松一拳清屏",
       "title": "【剧情反转】高俅兵临城下 → 满星武松陨石清屏 + 扈三娘降世",
-      "subtitle": "Veo 3.1 1080p 锁角色动画开场 + 双角色声优配音（宋江求救 / 武松救场）+ 实机二合 58K 暴击 + 金鼓抽将 + 动态口令浮层",
+      "subtitle": "Veo 3.1 1080p 锁角色动画开场 + 双角色配音（宋江求救 / 武松救场）+ 实机二合 58K 暴击 + 金鼓抽将 + 结尾清晰口播「微信搜《宋江别慌张》免下载点开就玩」+ 口令 WXC01",
       "hook_type": "H1_COMEDY",
       "gift_code": "WXC01",
       "video_file": "store/phase2_launch_kit/videos/biehuang_cinema_h1_wxc01_v3.mp4",
@@ -80,20 +160,60 @@
       "titles": [
         "宋江被高俅堵在梁山门口！满星武松空降一拳清屏，点左下角免下载秒开",
         "十万官军压境宋江急哭了，单手二合三星好汉 58K 暴击反杀太解压！",
-        "水浒 Q 萌肉鸽塔防：同名好汉一拖升星，开局白领两张招募令"
+        "水浒 Q 萌肉鸽塔防：同名好汉一拖升星，开局开局领两张招募令"
       ],
-      "body": "免下载微信秒开！高俅堵到梁山门口？同名梁山好汉单手一拖直接二合升星、觉醒满星本命奥义！58K 暴击一秒清屏，擂鼓还能白嫖传说好汉一丈青扈三娘。点左下角直接开局，左上角头像 → 口令兑换输【WXC01】立领 2 招募令 + 150 元宝 + 2000 铜钱！",
-      "tags": ["微信小游戏", "宋江别慌张", "水浒塔防", "解压小游戏", "摸鱼游戏"],
-      "pinned_comment": "左下角直接免下载开局 → 点左上角头像 → 口令兑换输【WXC01】，立领 2 张招募令 + 150 元宝 + 2000 铜钱，开局直接抽梁山神将！",
+      "body": "免下载微信秒开！高俅堵到梁山门口？同名梁山好汉单手一拖直接二合升星、觉醒满星本命奥义！58K 暴击一秒清屏，擂鼓还能招募传说好汉一丈青扈三娘。微信搜《宋江别慌张》免下载直接开局，左上角头像 → 口令兑换输【WXC01】立领 2 招募令 + 150 元宝 + 2000 铜钱！",
+      "tags": [
+        "微信小游戏",
+        "宋江别慌张",
+        "水浒塔防",
+        "解压小游戏",
+        "摸鱼游戏"
+      ],
+      "pinned_comment": "微信搜《宋江别慌张》免下载开局 → 点左上角头像 → 口令兑换输【WXC01】，立领 2 张招募令 + 150 元宝 + 2000 铜钱，开局直接抽梁山神将！",
       "qa": {
         "score": 100,
         "checks": [
-          { "name": "1080p_30fps", "pass": true, "actual": "1080x1920 @ 30fps" },
-          { "name": "duration", "pass": true, "actual": "19.37s" },
-          { "name": "hook_alive", "pass": true, "actual": "MAD 12.81" },
-          { "name": "mid_motion", "pass": true, "actual": "MAD 15.64" },
-          { "name": "end_alive", "pass": true, "actual": "MAD 1.73" },
-          { "name": "loudness", "pass": true, "actual": "-14.3 LUFS" }
+          {
+            "name": "1080p_30fps",
+            "pass": true,
+            "actual": "1080x1920 @ 30.0fps"
+          },
+          {
+            "name": "duration_10_25s",
+            "pass": true,
+            "actual": "20.27s"
+          },
+          {
+            "name": "hook_0_1.8s_alive",
+            "pass": true,
+            "actual": "medianMAD=12.8 (mean=14.82, >=4.0 禁静态封面)"
+          },
+          {
+            "name": "mid_action_motion",
+            "pass": true,
+            "actual": "medianMAD=15.65 (mean=24.62, >=3.0)"
+          },
+          {
+            "name": "ending_alive",
+            "pass": true,
+            "actual": "medianMAD=1.27 (mean=2.96, >=1.0 禁死板尾帧)"
+          },
+          {
+            "name": "broadcast_loudness",
+            "pass": true,
+            "actual": "-15.4 LUFS (peak -2.5 dBFS)"
+          },
+          {
+            "name": "brand_name_and_entry_vo",
+            "pass": true,
+            "actual": "口播含《宋江别慌张》+入口引导 · 0违禁词"
+          },
+          {
+            "name": "vo_timing_no_clip",
+            "pass": true,
+            "actual": "lastVO=19.14s / 20.27s (余量+1.13s, 重叠0.00s)"
+          }
         ]
       }
     },
@@ -101,7 +221,7 @@
       "creative_id": "biehuang_cinema_h2_wxc02_v3",
       "badge": "CINEMA v3.0 · 旗舰 #2",
       "title": "【极度解压】下班脑子不想转？满屏大招 3 秒清空官军治好强迫症",
-      "subtitle": "Veo 3.1 1080p 三好汉城墙齐射清屏开场 + 爽感女声配音 + 58K 暴击连击 + 擂鼓金将高潮 + 动态口令浮层",
+      "subtitle": "Veo 3.1 1080p 三好汉城墙齐射清屏开场 + Gemini Pro 爽感女声配音（零重叠零截断）+ 58K 暴击连击 + 结尾清晰口播「微信搜《宋江别慌张》免下载即玩」+ 口令 WXC02",
       "hook_type": "H2_SATISFY",
       "gift_code": "WXC02",
       "video_file": "store/phase2_launch_kit/videos/biehuang_cinema_h2_wxc02_v3.mp4",
@@ -111,18 +231,58 @@
         "单手摸鱼 3 分钟一局！穿云箭配轰天雷 58K 暴击清屏太解压了",
         "不用动脑的国风肉鸽塔防：二合升星满屏大招根本停不下来"
       ],
-      "body": "下班放空 / 通勤摸鱼神器！花荣穿云箭、卢俊义金枪、武松火焰拳全屏齐射，同名好汉单手二合升星、3 秒清空满屏官军！微信免下载秒开，点左下角直接玩，进游戏左上角头像 → 口令兑换输【WXC02】领 2 招募令 + 150 元宝开局军饷！",
-      "tags": ["解压小游戏", "割草塔防", "微信小游戏", "强迫症舒适", "宋江别慌张"],
-      "pinned_comment": "左下角直接开刷解压 → 点左上角头像 → 口令兑换输【WXC02】，立领 2 张招募令 + 150 元宝 + 2000 铜钱！",
+      "body": "下班放空 / 通勤摸鱼神器！花荣穿云箭、卢俊义金枪、武松火焰拳全屏齐射，同名好汉单手二合升星、3 秒清空满屏官军！微信免下载秒开，微信搜《宋江别慌张》免下载直接玩，进游戏左上角头像 → 口令兑换输【WXC02】领 2 招募令 + 150 元宝开局军饷！",
+      "tags": [
+        "解压小游戏",
+        "割草塔防",
+        "微信小游戏",
+        "强迫症舒适",
+        "宋江别慌张"
+      ],
+      "pinned_comment": "微信搜《宋江别慌张》免下载开刷解压 → 点左上角头像 → 口令兑换输【WXC02】，立领 2 张招募令 + 150 元宝 + 2000 铜钱！",
       "qa": {
         "score": 100,
         "checks": [
-          { "name": "1080p_30fps", "pass": true, "actual": "1080x1920 @ 30fps" },
-          { "name": "duration", "pass": true, "actual": "18.63s" },
-          { "name": "hook_alive", "pass": true, "actual": "MAD 17.02" },
-          { "name": "mid_motion", "pass": true, "actual": "MAD 8.12" },
-          { "name": "end_alive", "pass": true, "actual": "MAD 1.61" },
-          { "name": "loudness", "pass": true, "actual": "-13.8 LUFS" }
+          {
+            "name": "1080p_30fps",
+            "pass": true,
+            "actual": "1080x1920 @ 30.0fps"
+          },
+          {
+            "name": "duration_10_25s",
+            "pass": true,
+            "actual": "21.23s"
+          },
+          {
+            "name": "hook_0_1.8s_alive",
+            "pass": true,
+            "actual": "medianMAD=17.03 (mean=17.02, >=4.0 禁静态封面)"
+          },
+          {
+            "name": "mid_action_motion",
+            "pass": true,
+            "actual": "medianMAD=8.12 (mean=20.62, >=3.0)"
+          },
+          {
+            "name": "ending_alive",
+            "pass": true,
+            "actual": "medianMAD=1.37 (mean=2.78, >=1.0 禁死板尾帧)"
+          },
+          {
+            "name": "broadcast_loudness",
+            "pass": true,
+            "actual": "-14.0 LUFS (peak -1.2 dBFS)"
+          },
+          {
+            "name": "brand_name_and_entry_vo",
+            "pass": true,
+            "actual": "口播含《宋江别慌张》+入口引导 · 0违禁词"
+          },
+          {
+            "name": "vo_timing_no_clip",
+            "pass": true,
+            "actual": "lastVO=20.63s / 21.23s (余量+0.60s, 重叠0.00s)"
+          }
         ]
       }
     }
@@ -140,10 +300,26 @@
       "gift_code": "XHS04",
       "copy_text": "独立小团队用 AI 死磕国风画质！我们的水浒小游戏终于上线啦✨\n\n从第一个白盒一路打磨到现在的 32 位 Q 萌水浒肉鸽塔防《宋江别慌张》，这周刚上微信小游戏居然陆续有自然玩家来玩，真的超级开心！\n我们还在每周听劝迭代，特别想听听小红书姐妹和游戏搭子们的真实体验：第 1 关节奏顺不顺？最喜欢哪位好汉的手办画风？\n\n微信搜《宋江别慌张》免下载直接开玩，给大家留了专属答谢口令【XHS04】（进游戏点左上角头像 → 口令兑换，领 2 招募令 + 200 元宝 + 150 精铁），评论区留建议我每条都会认真看！\n\n#独立游戏开发 #国风小游戏 #微信小游戏推荐 #AI做游戏 #宋江别慌张",
       "images": [
-        { "name": "01 封面 · AI死磕水浒国风", "remote_name": "01_cover_devlog.jpg", "file": "store/phase2_launch_kit/xiaohongshu/set1_h4_devlog_XHS04/01_封面_AI死磕水浒国风.jpg" },
-        { "name": "02 32位梁山好汉与金阵招募", "remote_name": "02_heroes_gacha.jpg", "file": "store/phase2_launch_kit/xiaohongshu/set1_h4_devlog_XHS04/02_32位梁山好汉与金阵招募.jpg" },
-        { "name": "03 满屏暴击清屏实机", "remote_name": "03_combat_crits.jpg", "file": "store/phase2_launch_kit/xiaohongshu/set1_h4_devlog_XHS04/03_满屏暴击清屏实机.jpg" },
-        { "name": "04 微信入口与 XHS04 口令卡", "remote_name": "04_gift_xhs04.jpg", "file": "store/phase2_launch_kit/xiaohongshu/set1_h4_devlog_XHS04/04_微信入口与XHS04口令卡.jpg" }
+        {
+          "name": "01 封面 · AI死磕水浒国风",
+          "remote_name": "01_cover_devlog.jpg",
+          "file": "store/phase2_launch_kit/xiaohongshu/set1_h4_devlog_XHS04/01_封面_AI死磕水浒国风.jpg"
+        },
+        {
+          "name": "02 32位梁山好汉与金阵招募",
+          "remote_name": "02_heroes_gacha.jpg",
+          "file": "store/phase2_launch_kit/xiaohongshu/set1_h4_devlog_XHS04/02_32位梁山好汉与金阵招募.jpg"
+        },
+        {
+          "name": "03 满屏暴击清屏实机",
+          "remote_name": "03_combat_crits.jpg",
+          "file": "store/phase2_launch_kit/xiaohongshu/set1_h4_devlog_XHS04/03_满屏暴击清屏实机.jpg"
+        },
+        {
+          "name": "04 微信入口与 XHS04 口令卡",
+          "remote_name": "04_gift_xhs04.jpg",
+          "file": "store/phase2_launch_kit/xiaohongshu/set1_h4_devlog_XHS04/04_微信入口与XHS04口令卡.jpg"
+        }
       ]
     },
     {
@@ -153,26 +329,86 @@
       "gift_code": "XHS03",
       "copy_text": "打工人午休/地铁新宠！免下载单手竖屏水浒塔防🍵\n\n找了半天不占内存、随时能暂停的小游戏，终于挖到宝：《宋江别慌张》。软萌国风画风很耐看，午休单手拖两下合成好汉就能推关，还能开 2 倍速自动清场。\n微信直接搜就能玩，点左上角头像 → 口令兑换输【XHS03】领 20 体力 + 2 招募令 + 120 元宝，够午休爽打好几把！\n\n#打工人摸鱼 #通勤小游戏 #微信小游戏安利 #解压游戏 #宋江别慌张",
       "images": [
-        { "name": "01 封面 · 打工人午休摸鱼新宠", "remote_name": "01_cover_desk.jpg", "file": "store/phase2_launch_kit/xiaohongshu/set2_h3_desk_XHS03/01_封面_打工人午休摸鱼新宠.jpg" },
-        { "name": "02 单手2步上手零门槛", "remote_name": "02_one_hand_merge.jpg", "file": "store/phase2_launch_kit/xiaohongshu/set2_h3_desk_XHS03/02_单手2步上手零门槛.jpg" },
-        { "name": "03 满屏神兵解压割草", "remote_name": "03_full_screen_clear.jpg", "file": "store/phase2_launch_kit/xiaohongshu/set2_h3_desk_XHS03/03_满屏神兵解压割草.jpg" },
-        { "name": "04 午休体力口令 XHS03 福利卡", "remote_name": "04_gift_xhs03.jpg", "file": "store/phase2_launch_kit/xiaohongshu/set2_h3_desk_XHS03/04_午休体力口令XHS03福利卡.jpg" }
+        {
+          "name": "01 封面 · 打工人午休摸鱼新宠",
+          "remote_name": "01_cover_desk.jpg",
+          "file": "store/phase2_launch_kit/xiaohongshu/set2_h3_desk_XHS03/01_封面_打工人午休摸鱼新宠.jpg"
+        },
+        {
+          "name": "02 单手2步上手零门槛",
+          "remote_name": "02_one_hand_merge.jpg",
+          "file": "store/phase2_launch_kit/xiaohongshu/set2_h3_desk_XHS03/02_单手2步上手零门槛.jpg"
+        },
+        {
+          "name": "03 满屏神兵解压割草",
+          "remote_name": "03_full_screen_clear.jpg",
+          "file": "store/phase2_launch_kit/xiaohongshu/set2_h3_desk_XHS03/03_满屏神兵解压割草.jpg"
+        },
+        {
+          "name": "04 午休体力口令 XHS03 福利卡",
+          "remote_name": "04_gift_xhs03.jpg",
+          "file": "store/phase2_launch_kit/xiaohongshu/set2_h3_desk_XHS03/04_午休体力口令XHS03福利卡.jpg"
+        }
       ]
     }
   ],
   "storefront_images": [
-    { "name": "通用素材封面 (650×250)", "remote_name": "cover_650x250.jpg", "file": "store/wechat_promo/01_通用素材封面_650x250.jpg" },
-    { "name": "竖版 01 · 满屏技能爽快割草", "remote_name": "v01_mowing_720x1280.jpg", "file": "store/wechat_promo/vertical/竖版_01_满屏技能爽快割草_720x1280.jpg" },
-    { "name": "竖版 02 · 二合一升星觉醒奥义", "remote_name": "v02_merge_720x1280.jpg", "file": "store/wechat_promo/vertical/竖版_02_二合一升星觉醒奥义_720x1280.jpg" },
-    { "name": "竖版 03 · 三十二好汉齐聚梁山", "remote_name": "v03_heroes_720x1280.jpg", "file": "store/wechat_promo/vertical/竖版_03_三十二好汉齐聚梁山_720x1280.jpg" },
-    { "name": "横版 01 · 满屏技能爽快割草", "remote_name": "h01_mowing_1280x720.jpg", "file": "store/wechat_promo/horizontal/横版_01_满屏技能爽快割草_1280x720.jpg" },
-    { "name": "横版 02 · 二合一升星觉醒奥义", "remote_name": "h02_merge_1280x720.jpg", "file": "store/wechat_promo/horizontal/横版_02_二合一升星觉醒奥义_1280x720.jpg" },
-    { "name": "分享图 01 · 求助救场 (5:4)", "remote_name": "share01_assist_500x400.jpg", "file": "store/wechat_promo/share/分享图_01_求助救场_500x400.jpg" },
-    { "name": "分享图 02 · 满屏割草 (5:4)", "remote_name": "share02_mowing_500x400.jpg", "file": "store/wechat_promo/share/分享图_02_满屏割草_500x400.jpg" }
+    {
+      "name": "通用素材封面 (650×250)",
+      "remote_name": "cover_650x250.jpg",
+      "file": "store/wechat_promo/01_通用素材封面_650x250.jpg"
+    },
+    {
+      "name": "竖版 01 · 满屏技能爽快割草",
+      "remote_name": "v01_mowing_720x1280.jpg",
+      "file": "store/wechat_promo/vertical/竖版_01_满屏技能爽快割草_720x1280.jpg"
+    },
+    {
+      "name": "竖版 02 · 二合一升星觉醒奥义",
+      "remote_name": "v02_merge_720x1280.jpg",
+      "file": "store/wechat_promo/vertical/竖版_02_二合一升星觉醒奥义_720x1280.jpg"
+    },
+    {
+      "name": "竖版 03 · 三十二好汉齐聚梁山",
+      "remote_name": "v03_heroes_720x1280.jpg",
+      "file": "store/wechat_promo/vertical/竖版_03_三十二好汉齐聚梁山_720x1280.jpg"
+    },
+    {
+      "name": "横版 01 · 满屏技能爽快割草",
+      "remote_name": "h01_mowing_1280x720.jpg",
+      "file": "store/wechat_promo/horizontal/横版_01_满屏技能爽快割草_1280x720.jpg"
+    },
+    {
+      "name": "横版 02 · 二合一升星觉醒奥义",
+      "remote_name": "h02_merge_1280x720.jpg",
+      "file": "store/wechat_promo/horizontal/横版_02_二合一升星觉醒奥义_1280x720.jpg"
+    },
+    {
+      "name": "分享图 01 · 求助救场 (5:4)",
+      "remote_name": "share01_assist_500x400.jpg",
+      "file": "store/wechat_promo/share/分享图_01_求助救场_500x400.jpg"
+    },
+    {
+      "name": "分享图 02 · 满屏割草 (5:4)",
+      "remote_name": "share02_mowing_500x400.jpg",
+      "file": "store/wechat_promo/share/分享图_02_满屏割草_500x400.jpg"
+    }
   ],
   "storefront_videos": [
-    { "name": "微信商店 · 竖版实机推广视频 (720×1280)", "remote_name": "store_promo_vertical_720x1280.mp4", "file": "store/wechat_promo/video/推广视频_竖版实机_720x1280.mp4" },
-    { "name": "微信商店 · 横版实机推广视频 (1280×720)", "remote_name": "store_promo_horizontal_1280x720.mp4", "file": "store/wechat_promo/video/推广视频_横版实机_1280x720.mp4" },
-    { "name": "微信商店 · 纯实机画面视频 (16.4s)", "remote_name": "store_pure_gameplay_720x1280.mp4", "file": "store/wechat_promo/video/推广视频_纯实机画面_竖版_720x1280.mp4" }
+    {
+      "name": "微信商店 · 竖版实机推广视频 (720×1280)",
+      "remote_name": "store_promo_vertical_720x1280.mp4",
+      "file": "store/wechat_promo/video/推广视频_竖版实机_720x1280.mp4"
+    },
+    {
+      "name": "微信商店 · 横版实机推广视频 (1280×720)",
+      "remote_name": "store_promo_horizontal_1280x720.mp4",
+      "file": "store/wechat_promo/video/推广视频_横版实机_1280x720.mp4"
+    },
+    {
+      "name": "微信商店 · 纯实机画面视频 (16.4s)",
+      "remote_name": "store_pure_gameplay_720x1280.mp4",
+      "file": "store/wechat_promo/video/推广视频_纯实机画面_竖版_720x1280.mp4"
+    }
   ]
 }

@@ -1,0 +1,42 @@
+{
+  "game_name": "宋江别慌张",
+  "entry_guide": "微信搜一搜《宋江别慌张》免下载点开就玩",
+  "total_dur_sec": 20.267,
+  "cta_button": "微信搜「宋江别慌张」开局 ▶",
+  "voiceovers": [
+    {
+      "file": "/tmp/forge_v3/vo_tight/h1_b1.wav",
+      "start_sec": 0.12,
+      "duration_sec": 4.811,
+      "end_sec": 4.931,
+      "transcript": "完了完了！高俅大军都堵到梁山门口了，武松兄弟你再不来，我宋江今天真要散伙了！"
+    },
+    {
+      "file": "/tmp/forge_v3/vo_tight/h1_b2.wav",
+      "start_sec": 4.95,
+      "duration_sec": 3.723,
+      "end_sec": 8.673,
+      "transcript": "慌什么！两个同名好汉一拖二合，直接满星觉醒！"
+    },
+    {
+      "file": "/tmp/forge_v3/vo_tight/h1_b3.wav",
+      "start_sec": 8.72,
+      "duration_sec": 3.479,
+      "end_sec": 12.199,
+      "transcript": "穿云箭加轰天雷，五万八暴击全屏清空，太解压了！"
+    },
+    {
+      "file": "/tmp/forge_v4/vo_final/h1_b4_final.wav",
+      "start_sec": 12.75,
+      "duration_sec": 6.385,
+      "end_sec": 19.135,
+      "transcript": "微信搜宋江别慌张，免下载点开就玩！输口令WXC01，领两张招募令救我上梁山！"
+    }
+  ],
+  "full_vo_transcript": "完了完了！高俅大军都堵到梁山门口了，武松兄弟你再不来，我宋江今天真要散伙了！ 慌什么！两个同名好汉一拖二合，直接满星觉醒！ 穿云箭加轰天雷，五万八暴击全屏清空，太解压了！ 微信搜宋江别慌张，免下载点开就玩！输口令WXC01，领两张招募令救我上梁山！",
+  "max_vo_overlap_sec": 0.0,
+  "last_vo_end_sec": 19.135,
+  "vo_tail_margin_sec": 1.132,
+  "video_file": "biehuang_cinema_h1_wxc01_v3.mp4",
+  "final_dur_sec": 20.267
+}

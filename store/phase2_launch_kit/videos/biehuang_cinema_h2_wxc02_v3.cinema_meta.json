@@ -1,0 +1,42 @@
+{
+  "game_name": "宋江别慌张",
+  "entry_guide": "微信搜一搜《宋江别慌张》免下载点开就玩",
+  "total_dur_sec": 21.233,
+  "cta_button": "微信搜「宋江别慌张」解压 ▶",
+  "voiceovers": [
+    {
+      "file": "/tmp/forge_v3/vo_tight/h2_b1.wav",
+      "start_sec": 0.12,
+      "duration_sec": 4.196,
+      "end_sec": 4.316,
+      "transcript": "下班脑子不想转？看这满屏大招三秒清屏，直接治好强迫症！"
+    },
+    {
+      "file": "/tmp/forge_v3/vo_tight/h2_b2.wav",
+      "start_sec": 4.6,
+      "duration_sec": 4.125,
+      "end_sec": 8.725,
+      "transcript": "单手拖拽同名好汉二合升星，满星奥义满屏暴击根本停不下来！"
+    },
+    {
+      "file": "/tmp/forge_v3/vo_tight/h2_b3.wav",
+      "start_sec": 10.75,
+      "duration_sec": 4.1,
+      "end_sec": 14.85,
+      "transcript": "还能擂鼓招三十二位Q萌梁山好汉，一丈青扈三娘一发入魂！"
+    },
+    {
+      "file": "/tmp/forge_v3/vo_tight/h2_b4.wav",
+      "start_sec": 15.05,
+      "duration_sec": 5.581,
+      "end_sec": 20.631,
+      "transcript": "微信搜宋江别慌张免下载即玩，左上角输口令WXC02，开局直接领军饷！"
+    }
+  ],
+  "full_vo_transcript": "下班脑子不想转？看这满屏大招三秒清屏，直接治好强迫症！ 单手拖拽同名好汉二合升星，满星奥义满屏暴击根本停不下来！ 还能擂鼓招三十二位Q萌梁山好汉，一丈青扈三娘一发入魂！ 微信搜宋江别慌张免下载即玩，左上角输口令WXC02，开局直接领军饷！",
+  "max_vo_overlap_sec": 0.0,
+  "last_vo_end_sec": 20.631,
+  "vo_tail_margin_sec": 0.602,
+  "video_file": "biehuang_cinema_h2_wxc02_v3.mp4",
+  "final_dur_sec": 21.233
+}

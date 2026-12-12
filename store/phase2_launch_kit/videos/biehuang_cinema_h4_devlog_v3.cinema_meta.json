@@ -1,0 +1,42 @@
+{
+  "game_name": "宋江别慌张",
+  "entry_guide": "微信搜一搜《宋江别慌张》免下载点开就玩",
+  "total_dur_sec": 24.2,
+  "cta_button": "微信搜「宋江别慌张」试玩 ▶",
+  "voiceovers": [
+    {
+      "file": "/tmp/forge_v3/vo_v4/h4_b1_fast.wav",
+      "start_sec": 0.12,
+      "duration_sec": 6.361,
+      "end_sec": 6.481,
+      "transcript": "听劝！昨天大家吐槽第五关太卡手，我们连夜调完手感，还把三十二位水浒好汉全都做成了Q萌手办！"
+    },
+    {
+      "file": "/tmp/forge_v3/vo_v4/h4_b2_fast.wav",
+      "start_sec": 6.6,
+      "duration_sec": 5.23,
+      "end_sec": 11.83,
+      "transcript": "你看这单手二合的满屏剑气和五万八暴击，微信免下载点开三分钟就能爽一局！"
+    },
+    {
+      "file": "/tmp/forge_v3/vo_v4/h4_b3_fast.wav",
+      "start_sec": 12.1,
+      "duration_sec": 4.711,
+      "end_sec": 16.811,
+      "transcript": "下个版本最想先看林冲、鲁智深还是李逵的新大招，直接评论区点菜！"
+    },
+    {
+      "file": "/tmp/forge_v4/vo_final/h4_b4_final.wav",
+      "start_sec": 17.0,
+      "duration_sec": 6.533,
+      "end_sec": 23.533,
+      "transcript": "微信搜宋江别慌张，免下载点开就玩！输口令WXC04，领两张招募令答谢礼！"
+    }
+  ],
+  "full_vo_transcript": "听劝！昨天大家吐槽第五关太卡手，我们连夜调完手感，还把三十二位水浒好汉全都做成了Q萌手办！ 你看这单手二合的满屏剑气和五万八暴击，微信免下载点开三分钟就能爽一局！ 下个版本最想先看林冲、鲁智深还是李逵的新大招，直接评论区点菜！ 微信搜宋江别慌张，免下载点开就玩！输口令WXC04，领两张招募令答谢礼！",
+  "max_vo_overlap_sec": 0.0,
+  "last_vo_end_sec": 23.533,
+  "vo_tail_margin_sec": 0.667,
+  "video_file": "biehuang_cinema_h4_devlog_v3.mp4",
+  "final_dur_sec": 24.2
+}

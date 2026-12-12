@@ -1,0 +1,42 @@
+{
+  "game_name": "宋江别慌张",
+  "entry_guide": "微信搜一搜《宋江别慌张》小游戏免下载点开就玩",
+  "total_dur_sec": 21.3,
+  "cta_button": "微信搜「宋江别慌张」开局 ▶",
+  "voiceovers": [
+    {
+      "file": "/tmp/forge_v3/vo_v4/h3_b1.wav",
+      "start_sec": 0.12,
+      "duration_sec": 4.167,
+      "end_sec": 4.287,
+      "transcript": "宋江！下周梁山KPI翻倍，今晚通宵把PPT改完！"
+    },
+    {
+      "file": "/tmp/forge_v3/vo_v4/h3_b2.wav",
+      "start_sec": 4.35,
+      "duration_sec": 3.615,
+      "end_sec": 7.965,
+      "transcript": "改个锤子！高俅画大饼，我直接单手摸鱼把官军全清屏！"
+    },
+    {
+      "file": "/tmp/forge_v3/vo_v4/h3_b3.wav",
+      "start_sec": 8.05,
+      "duration_sec": 4.822,
+      "end_sec": 12.872,
+      "transcript": "同名好汉一拖二合，满星奥义五万八暴击，三分钟一局专治上班血压高！"
+    },
+    {
+      "file": "/tmp/forge_v4/vo_final/h3_b4_final.wav",
+      "start_sec": 13.35,
+      "duration_sec": 6.938,
+      "end_sec": 20.288,
+      "transcript": "微信搜宋江别慌张小游戏，免下载点开就玩！输口令WXC03，领二十体力和两张招募令！"
+    }
+  ],
+  "full_vo_transcript": "宋江！下周梁山KPI翻倍，今晚通宵把PPT改完！ 改个锤子！高俅画大饼，我直接单手摸鱼把官军全清屏！ 同名好汉一拖二合，满星奥义五万八暴击，三分钟一局专治上班血压高！ 微信搜宋江别慌张小游戏，免下载点开就玩！输口令WXC03，领二十体力和两张招募令！",
+  "max_vo_overlap_sec": 0.0,
+  "last_vo_end_sec": 20.288,
+  "vo_tail_margin_sec": 1.012,
+  "video_file": "biehuang_cinema_h3_workplace_v3.mp4",
+  "final_dur_sec": 21.3
+}
