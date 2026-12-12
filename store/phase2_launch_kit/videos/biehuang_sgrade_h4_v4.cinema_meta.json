@@ -1,0 +1,35 @@
+{
+  "game_name": "宋江别慌张",
+  "entry_guide": "微信搜一搜《宋江别慌张》免下载即玩",
+  "total_dur_sec": 13.267,
+  "cta_button": "微信搜「宋江别慌张」免下载即玩",
+  "voiceovers": [
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/h4_b1.wav",
+      "start_sec": 0.15,
+      "duration_sec": 4.844,
+      "end_sec": 4.994,
+      "transcript": "你看这单手二合的满屏剑气和五万八暴击，微信免下载点开三分钟就能爽一局！"
+    },
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/h4_b2.wav",
+      "start_sec": 5.25,
+      "duration_sec": 4.376,
+      "end_sec": 9.626,
+      "transcript": "下个版本最想先看林冲、鲁智深还是李逵的新大招，直接评论区点菜！"
+    },
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/cta_universal.wav",
+      "start_sec": 9.95,
+      "duration_sec": 2.24,
+      "end_sec": 12.19,
+      "transcript": "微信搜宋江别慌张，免下载即玩！"
+    }
+  ],
+  "full_vo_transcript": "你看这单手二合的满屏剑气和五万八暴击，微信免下载点开三分钟就能爽一局！ 下个版本最想先看林冲、鲁智深还是李逵的新大招，直接评论区点菜！ 微信搜宋江别慌张，免下载即玩！",
+  "max_vo_overlap_sec": 0.0,
+  "last_vo_end_sec": 12.19,
+  "vo_tail_margin_sec": 1.077,
+  "video_file": "biehuang_sgrade_h4_v4.mp4",
+  "final_dur_sec": 13.267
+}

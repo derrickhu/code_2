@@ -1,0 +1,42 @@
+{
+  "game_name": "宋江别慌张",
+  "entry_guide": "微信搜一搜《宋江别慌张》免下载即玩",
+  "total_dur_sec": 14.567,
+  "cta_button": "微信搜「宋江别慌张」免下载即玩",
+  "voiceovers": [
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/h3_b1.wav",
+      "start_sec": 0.06,
+      "duration_sec": 3.429,
+      "end_sec": 3.489,
+      "transcript": "宋江！下周梁山KPI翻倍，今晚通宵把PPT改完！"
+    },
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/h3_b2.wav",
+      "start_sec": 3.56,
+      "duration_sec": 3.165,
+      "end_sec": 6.725,
+      "transcript": "改个锤子！高俅画大饼，我直接单手摸鱼把官军全清屏！"
+    },
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/h3_b3.wav",
+      "start_sec": 6.85,
+      "duration_sec": 4.272,
+      "end_sec": 11.122,
+      "transcript": "同名好汉一拖二合，满星奥义五万八暴击，三分钟一局专治上班血压高！"
+    },
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/cta_universal.wav",
+      "start_sec": 11.4,
+      "duration_sec": 2.24,
+      "end_sec": 13.64,
+      "transcript": "微信搜宋江别慌张，免下载即玩！"
+    }
+  ],
+  "full_vo_transcript": "宋江！下周梁山KPI翻倍，今晚通宵把PPT改完！ 改个锤子！高俅画大饼，我直接单手摸鱼把官军全清屏！ 同名好汉一拖二合，满星奥义五万八暴击，三分钟一局专治上班血压高！ 微信搜宋江别慌张，免下载即玩！",
+  "max_vo_overlap_sec": 0.0,
+  "last_vo_end_sec": 13.64,
+  "vo_tail_margin_sec": 0.927,
+  "video_file": "biehuang_sgrade_h3_v4.mp4",
+  "final_dur_sec": 14.567
+}

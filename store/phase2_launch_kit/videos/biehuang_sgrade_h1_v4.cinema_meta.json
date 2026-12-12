@@ -1,0 +1,42 @@
+{
+  "game_name": "宋江别慌张",
+  "entry_guide": "微信搜一搜《宋江别慌张》免下载即玩",
+  "total_dur_sec": 14.267,
+  "cta_button": "微信搜「宋江别慌张」免下载即玩",
+  "voiceovers": [
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/h1_b1.wav",
+      "start_sec": 0.08,
+      "duration_sec": 3.915,
+      "end_sec": 3.995,
+      "transcript": "完了完了！高俅大军都堵到梁山门口了，武松兄弟你再不来，我宋江今天真要散伙了！"
+    },
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/h1_b2.wav",
+      "start_sec": 4.08,
+      "duration_sec": 3.291,
+      "end_sec": 7.371,
+      "transcript": "慌什么！两个同名好汉一拖二合，直接满星觉醒！"
+    },
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/h1_b3.wav",
+      "start_sec": 7.48,
+      "duration_sec": 3.216,
+      "end_sec": 10.696,
+      "transcript": "穿云箭加轰天雷，五万八暴击全屏清空，太解压了！"
+    },
+    {
+      "file": "/tmp/forge_v4_sgrade/vo/cta_universal.wav",
+      "start_sec": 11.2,
+      "duration_sec": 2.24,
+      "end_sec": 13.44,
+      "transcript": "微信搜宋江别慌张，免下载即玩！"
+    }
+  ],
+  "full_vo_transcript": "完了完了！高俅大军都堵到梁山门口了，武松兄弟你再不来，我宋江今天真要散伙了！ 慌什么！两个同名好汉一拖二合，直接满星觉醒！ 穿云箭加轰天雷，五万八暴击全屏清空，太解压了！ 微信搜宋江别慌张，免下载即玩！",
+  "max_vo_overlap_sec": 0.0,
+  "last_vo_end_sec": 13.44,
+  "vo_tail_margin_sec": 0.827,
+  "video_file": "biehuang_sgrade_h1_v4.mp4",
+  "final_dur_sec": 14.267
+}
