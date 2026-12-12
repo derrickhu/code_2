@@ -190,7 +190,7 @@ namespace Liangshan
                 {
                     if (!home || home.Layer == null) return;
                     Ui.Toast(ok ? $"已加入聚义小队 {Profile.S.SquadCode}！" : msg, 220f);
-                    MetaSocialUi.Open(home.Layer, 1, () => home.Rebuild(false));
+                    MetaSocialUi.Open(home.Layer, 2, () => home.Rebuild(false));
                 });
                 return;
             }

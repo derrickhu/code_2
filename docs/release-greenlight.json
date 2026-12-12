@@ -4,15 +4,15 @@
   "project": "code_2",
   "engine": "unity",
   "appid": "wxde332003e4d0ef23",
-  "approvedVersion": "1.5.3",
-  "approvedAt": "2026-12-12T12:03:30+08:00",
+  "approvedVersion": "1.5.4",
+  "approvedAt": "2026-12-12T12:35:12+08:00",
   "approvedBy": "game-release-readiness-gate",
   "summary": {
     "passed": 32,
     "total": 32,
     "p0Fail": 0,
     "p1Warn": 0,
-    "uiScreens": 40,
+    "uiScreens": 48,
     "audioTracks": 109
   },
   "pillars": {

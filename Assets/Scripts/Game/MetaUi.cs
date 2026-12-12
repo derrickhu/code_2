@@ -961,9 +961,9 @@ namespace Liangshan
                     new Vector2(-198f, -378f), new Vector2(366f, 34f), TextAnchor.MiddleCenter, Fonts.Bold);
 
                 var freeBtn = Ui.Rect(wrap, "freeClaimBtn");
-                freeBtn.sizeDelta = new Vector2(326f, 48f);
-                freeBtn.anchoredPosition = new Vector2(198f, -378f);
-                var freeFace = Ui.Pill(freeBtn, new Vector2(326f, 48f), Vector2.zero, Ui.PillStyle.Ivory, "face");
+                freeBtn.sizeDelta = new Vector2(326f, 56f);
+                freeBtn.anchoredPosition = new Vector2(198f, -380f);
+                var freeFace = Ui.Pill(freeBtn, new Vector2(326f, 56f), Vector2.zero, Ui.PillStyle.Ivory, "face");
                 Ui.Label(freeBtn, "普通领取（1倍）", 23, Pal.Hex("4A3B28"), new Vector2(0f, 1f), new Vector2(286f, 36f), TextAnchor.MiddleCenter, Fonts.Heavy);
                 Ui.Tap(freeFace, () =>
                 {
@@ -1889,17 +1889,38 @@ namespace Liangshan
         {
             var st = Defs.DailyStage(S.Cleared, Profile.Today);
             var bd = Defs.Enemy(st.BossKind);
-            Modal(layer, "daily", "日常挑战", new Vector2(920, 1180), out var p);
-            Ui.Skin(p, "dark", new Vector2(840, 420), new Vector2(0, 300));
-            Ui.Box(p, new Vector2(500, 200), new Vector2(0, 160), Pal.Hex("4AD0FF").A(0.28f), Art.SoftDot);
-            Ui.Icon(p, bd.Art, 300, new Vector2(0, 270));
-            Ui.Outlined(p, $"今日首领：{bd.Name}", 40, Pal.Champagne, new Vector2(0, 474), new Vector2(800, 56), Pal.Ink, 3f);
-            Ui.Label(p, $"强化版第 {Mathf.Min(Defs.LevelCount, S.Cleared + 2)} 关 · 每天轮换首领", 28, Pal.SubInk, new Vector2(0, 50), new Vector2(820, 44));
-            if (st.BuffRole.HasValue) Ui.Label(p, "本关增益：" + st.BuffText, 28, Pal.GreenDeep, new Vector2(0, 6), new Vector2(820, 44), TextAnchor.MiddleCenter, Fonts.Heavy);
-            Ui.Label(p, "胜利奖励", 30, Pal.Ink, new Vector2(0, -50), new Vector2(400, 44), TextAnchor.MiddleCenter, Fonts.Heavy);
+            Modal(layer, "daily", "校场演武", new Vector2(940, 1140), out var p);
+
+            // 1. 顶部玄墨鎏金首领演武台（含脚底贴地影 + 双特征胶囊，层次通透）
+            var stage = Ui.Skin(p, "gacha_dock_gold", new Vector2(868f, 376f), new Vector2(0f, 304f), 0.78f, null, "dailyStage");
+            stage.raycastTarget = false;
+            Ui.GradOutlined(stage.transform, $"今日首领 · {bd.Name}", 35, Pal.Hex("FFFDE6"), Pal.Hex("FFD258"),
+                new Vector2(0f, 142f), new Vector2(760f, 48f), Pal.Hex("3E1E04"), 2.4f);
+            Ui.Box(stage.transform, new Vector2(420f, 180f), new Vector2(0f, 4f), Pal.Hex("4AD0FF").A(0.24f), Art.SoftDot).raycastTarget = false;
+            Ui.Box(stage.transform, new Vector2(184f, 32f), new Vector2(0f, -92f), new Color(0.03f, 0.08f, 0.14f, 0.56f), Art.GroundShadow).raycastTarget = false;
+            Ui.Icon(stage.transform, bd.Art, 224f, new Vector2(0f, 14f));
+
+            var lvPill = Ui.Pill(stage.transform, new Vector2(266f, 38f), new Vector2(st.BuffRole.HasValue ? -168f : 0f, -142f), Ui.PillStyle.Obsidian, "lvPill");
+            Ui.Outlined(lvPill.transform, $"强化第 {Mathf.Min(Defs.LevelCount, S.Cleared + 2)} 关", 20, Pal.Hex("FFE896"),
+                Vector2.zero, new Vector2(244f, 30f), Pal.Ink, 1.4f);
+            if (st.BuffRole.HasValue)
+            {
+                var buffPill = Ui.Pill(stage.transform, new Vector2(316f, 38f), new Vector2(150f, -142f), Ui.PillStyle.Jade, "buffPill");
+                Ui.Outlined(buffPill.transform, st.BuffText, 20, Color.white, Vector2.zero, new Vector2(292f, 30f), Pal.Ink, 1.4f);
+            }
+
+            // 2. 中部暖宣纸奖励凹槽（320px 宽绰间距：道具名与底部说明留足 24px 呼吸空间）
+            var rwWell = Ui.Skin(p, "modal_well", new Vector2(868f, 320f), new Vector2(0f, -68f), 1f, null, "dailyRwWell");
+            rwWell.raycastTarget = false;
+            var rwTag = Ui.Pill(rwWell.transform, new Vector2(240f, 38f), new Vector2(0f, 122f), Ui.PillStyle.Gold, "rwTag");
+            Ui.Outlined(rwTag.transform, "今日胜利必得豪礼", 20, Pal.Hex("FFFDF0"), Vector2.zero, new Vector2(220f, 30f), Pal.Hex("4D2404"), 1.5f);
+
             var r = Meta.BattleRewards(S, st, true, st.Waves, 1, 0, new Rng(1));
-            ItemRow(p, r.Items, new Vector2(0, -160), 130);
-            Ui.Label(p, "失败也保底得招募令与精铁 · 首胜后解锁一键速战", 24, Pal.Muted, new Vector2(0, -300), new Vector2(760, 40));
+            ItemRow(rwWell.transform, r.Items, new Vector2(0f, 8f), 120);
+            Ui.Label(rwWell.transform, "败北亦保底招募令与精铁 · 首胜后解锁一键速战", 21, Pal.Hex("6B4D28"),
+                new Vector2(0f, -126f), new Vector2(780f, 32f), TextAnchor.MiddleCenter, Fonts.Heavy);
+
+            // 3. 底部行动钮 + 免体力底徽
             int maxDaily = Meta.DailyTriesMax + S.AdDailyTries;
             int left = maxDaily - S.DailyTries;
             int adLeft = Meta.AdDailyTriesMax - S.AdDailyTries;
@@ -1907,8 +1928,8 @@ namespace Liangshan
             bool quick = Meta.CanQuickDaily(S);
             if (left > 0 && quick)
             {
-                Ui.Btn(p, "手动挑战", new Vector2(280, 114), new Vector2(-216, -420), Pal.Azure, () => Game.I.StartDaily(), 36);
-                var sweepBtn = Ui.Btn(p, $"一键速战（剩{left}次）", new Vector2(416, 114), new Vector2(152, -420), Pal.Gold, () =>
+                Ui.Btn(p, "手动演武", new Vector2(296f, 108f), new Vector2(-212f, -338f), Pal.Azure, () => Game.I.StartDaily(), 34);
+                var sweepBtn = Ui.Btn(p, $"一键速战（剩{left}次）", new Vector2(420f, 108f), new Vector2(158f, -338f), Pal.Gold, () =>
                 {
                     var sr = Meta.SweepDaily(S, Profile.Today, new Rng(Environment.TickCount));
                     if (sr == null) return;
@@ -1916,15 +1937,16 @@ namespace Liangshan
                     Save();
                     Sfx.Play(Snd.Coin);
                     Daily(layer);
-                    ShowRewards(layer, "日常挑战 · 速战领奖", sr);
-                }, 36);
+                    ShowRewards(layer, "校场演武 · 速战领奖", sr);
+                }, 34, null, Pal.Hex("4D2404"));
+                Ui.AttachButtonSheen(sweepBtn, 3.2f, 0.25f);
                 GuideAnchor.Bind(sweepBtn, "daily_start_btn");
             }
             else
             {
-                string btnTxt = left > 0 ? $"挑战（剩 {left} 次）" : canAd ? $"免费加次 ({adLeft}/{Meta.AdDailyTriesMax})" : "今日已用完";
+                string btnTxt = left > 0 ? $"立即演武（剩 {left} 次）" : canAd ? $"免费加次 ({adLeft}/{Meta.AdDailyTriesMax})" : "今日已用完";
                 Color btnCol = left > 0 ? Pal.Gold : canAd ? Pal.Green : Pal.Slate;
-                var startBtn = Ui.Btn(p, btnTxt, new Vector2(480, 120), new Vector2(0, -420), btnCol, () =>
+                var startBtn = Ui.Btn(p, btnTxt, new Vector2(480f, 112f), new Vector2(0f, -338f), btnCol, () =>
                 {
                     if (left > 0) { Game.I.StartDaily(); return; }
                     if (!canAd) return;
@@ -1938,45 +1960,79 @@ namespace Liangshan
                             Save();
                             Sfx.Play(Snd.Coin);
                             Daily(layer);
-                            if (sr != null) ShowRewards(layer, "日常挑战 · 速战领奖", sr);
+                            if (sr != null) ShowRewards(layer, "校场演武 · 速战领奖", sr);
                             return;
                         }
                         Save();
                         Game.I.StartDaily();
                     });
-                }, canAd ? 36 : 42, canAd ? "ic_ad" : null);
-                if (left > 0) GuideAnchor.Bind(startBtn, "daily_start_btn");
+                }, canAd ? 34 : 38, canAd ? "ic_ad" : null, left > 0 ? Pal.Hex("4D2404") : (Color?)null);
+                if (left > 0)
+                {
+                    Ui.AttachButtonSheen(startBtn, 3.2f, 0.25f);
+                    GuideAnchor.Bind(startBtn, "daily_start_btn");
+                }
                 else if (!Meta.HasGuideFlag(S, Meta.GF_FortUnlock)) GuideCtrl.NotifySoftAction(Meta.GF_FortUnlock);
             }
-            Ui.Label(p, "免体力挑战 · 每日稳产招募令与寻宝锤", 24, Pal.GreenDeep, new Vector2(0, -504), new Vector2(640, 36), TextAnchor.MiddleCenter, Fonts.Heavy);
+
+            var footPill = Ui.Pill(p, new Vector2(560f, 44f), new Vector2(0f, -448f), Ui.PillStyle.Ivory, "dailyFoot");
+            Ui.Label(footPill.transform, "免体力玩法 · 每日稳产招募令与寻宝锤", 22, Pal.Hex("1A6638"),
+                Vector2.zero, new Vector2(520f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
         }
 
         public static void Escort(Transform layer)
         {
             var st = Defs.EscortStage(Mathf.Max(S.Cleared, S.BestEscortStage));
-            Modal(layer, "escort", "智取生辰纲", new Vector2(920, 1140), out var p);
-            Ui.Skin(p, "dark", new Vector2(840, 390), new Vector2(0, 296));
-            for (int i = 0; i < 3; i++) Ui.Icon(p, "en_porter", 220, new Vector2((i - 1) * 230, 276 - Mathf.Abs(i - 1) * 20));
-            Ui.Outlined(p, "梁中书的生辰纲正路过黄泥冈", 36, Pal.Champagne, new Vector2(0, 454), new Vector2(820, 56), Pal.Ink, 3f);
-            Ui.Label(p, $"共 {st.Waves} 波挑夫，每波 {st.PorterCount} 担。截下越多，铜钱、精铁与锦缎越丰厚。", 27, Pal.SubInk, new Vector2(0, 56), new Vector2(820, 72));
+            int totalPorters = st.Waves * st.PorterCount;
+            Modal(layer, "escort", "智取生辰纲", new Vector2(940, 1140), out var p);
+
+            // 1. 顶部黄泥冈生辰纲车队舞台（宋韵玄墨鎏金框 + 3 位挑夫编队与脚底阴影 + 双状态胶囊）
+            var stage = Ui.Skin(p, "gacha_dock_gold", new Vector2(868f, 376f), new Vector2(0f, 304f), 0.78f, null, "escortStage");
+            stage.raycastTarget = false;
+            Ui.GradOutlined(stage.transform, "黄泥冈 · 截取梁中书生辰纲", 33, Pal.Hex("FFFDE6"), Pal.Hex("FFD258"),
+                new Vector2(0f, 142f), new Vector2(780f, 48f), Pal.Hex("3E1E04"), 2.4f);
+            Ui.Box(stage.transform, new Vector2(560f, 170f), new Vector2(0f, 4f), Pal.Gold.A(0.20f), Art.SoftDot).raycastTarget = false;
+            for (int i = 0; i < 3; i++)
+            {
+                float px = (i - 1) * 218f;
+                float py = i == 1 ? 16f : -4f;
+                Ui.Box(stage.transform, new Vector2(126f, 26f), new Vector2(px, py - 84f), new Color(0.03f, 0.08f, 0.14f, 0.54f), Art.GroundShadow).raycastTarget = false;
+                Ui.Icon(stage.transform, "en_porter", i == 1 ? 200f : 180f, new Vector2(px, py));
+            }
+
+            var wavePill = Ui.Pill(stage.transform, new Vector2(268f, 38f), new Vector2(-154f, -142f), Ui.PillStyle.Azure, "wavePill");
+            Ui.Outlined(wavePill.transform, $"共 {st.Waves} 波 · {totalPorters} 担镖队", 20, Color.white,
+                Vector2.zero, new Vector2(248f, 30f), Pal.Ink, 1.4f);
+            var recPill = Ui.Pill(stage.transform, new Vector2(276f, 38f), new Vector2(154f, -142f), Ui.PillStyle.Gold, "recPill");
+            Ui.Outlined(recPill.transform, S.BestEscortPorters > 0 ? $"最高截获 {S.BestEscortPorters}/{totalPorters} 担" : "首战定档免体力扫荡",
+                20, Pal.Hex("FFFDF0"), Vector2.zero, new Vector2(256f, 30f), Pal.Hex("4D2404"), 1.4f);
+
+            // 2. 中部暖宣纸奖励凹槽（320px 宽绰间距：道具名与底部说明留足 24px 呼吸空间）
             bool canSweep = Meta.CanSweepEscort(S);
-            int sweepPorters = Mathf.Min(st.Waves * st.PorterCount, Meta.EscortSweepPorters(S));
-            Ui.Label(p, canSweep ? $"一键扫荡预计收益（按 {sweepPorters} 担结算）" : "每截下 1 担可得", 29, Pal.Ink, new Vector2(0, -34), new Vector2(680, 44), TextAnchor.MiddleCenter, Fonts.Heavy);
+            int sweepPorters = Mathf.Min(totalPorters, Meta.EscortSweepPorters(S));
+            var rwWell = Ui.Skin(p, "modal_well", new Vector2(868f, 320f), new Vector2(0f, -68f), 1f, null, "escortRwWell");
+            rwWell.raycastTarget = false;
+
+            var rwTag = Ui.Pill(rwWell.transform, new Vector2(360f, 38f), new Vector2(0f, 122f),
+                canSweep ? Ui.PillStyle.Gold : Ui.PillStyle.Azure, "rwTag");
+            Ui.Outlined(rwTag.transform, canSweep ? $"一键扫荡预计收益（{sweepPorters} 担）" : "每截下 1 担镖车可得",
+                20, Color.white, Vector2.zero, new Vector2(336f, 30f), Pal.Ink, 1.4f);
+
             var r = Meta.BattleRewards(S, st, true, st.Waves, 1, canSweep ? sweepPorters : 1, new Rng(1));
             r.Items.RemoveAll(x => x.N <= 0);
-            ItemRow(p, r.Items, new Vector2(0, -140), 120);
-            string recTxt = S.BestEscortPorters > 0
-                ? $"历史最高截获：{S.BestEscortPorters}/{st.Waves * st.PorterCount} 担 · 主线越高收益越高"
-                : "首次手打定下最高截获担数后，每日可免体力一键秒扫";
-            Ui.Label(p, recTxt, 24, Pal.Muted, new Vector2(0, -252), new Vector2(780, 40));
+            ItemRow(rwWell.transform, r.Items, new Vector2(0f, 8f), 120);
+            Ui.Label(rwWell.transform, "主线通关越高单担收益越丰 · 手打冲纪录不耗体力", 21, Pal.Hex("6B4D28"),
+                new Vector2(0f, -126f), new Vector2(780f, 32f), TextAnchor.MiddleCenter, Fonts.Heavy);
+
+            // 3. 底部行动钮 + 免体力底徽
             int maxEscort = Meta.EscortTriesMax + S.AdEscortTries;
             int left = maxEscort - S.EscortTries;
             int adLeft = Meta.AdEscortTriesMax - S.AdEscortTries;
             bool canAd = left <= 0 && adLeft > 0;
             if (left > 0 && canSweep)
             {
-                Ui.Btn(p, "手打冲刺", new Vector2(280, 114), new Vector2(-216, -390), Pal.Azure, () => Game.I.StartEscort(), 36);
-                var sweepBtn = Ui.Btn(p, $"一键扫荡（剩{left}次）", new Vector2(416, 114), new Vector2(152, -390), Pal.Gold, () =>
+                Ui.Btn(p, "手打冲刺", new Vector2(296f, 108f), new Vector2(-212f, -338f), Pal.Azure, () => Game.I.StartEscort(), 34);
+                var sweepBtn = Ui.Btn(p, $"一键扫荡（剩{left}次）", new Vector2(420f, 108f), new Vector2(158f, -338f), Pal.Gold, () =>
                 {
                     var sr = Meta.SweepEscort(S, new Rng(Environment.TickCount));
                     if (sr == null) return;
@@ -1985,15 +2041,16 @@ namespace Liangshan
                     Sfx.Play(Snd.Coin);
                     Escort(layer);
                     ShowRewards(layer, $"生辰纲扫荡（{sweepPorters}担）", sr);
-                }, 36);
+                }, 34, null, Pal.Hex("4D2404"));
+                Ui.AttachButtonSheen(sweepBtn, 3.2f, 0.25f);
                 GuideAnchor.Bind(sweepBtn, "escort_start_btn");
             }
             else if (left <= 0 && canSweep)
             {
-                var pushBtn = Ui.Btn(p, "冲刺纪录", new Vector2(280, 114), new Vector2(-216, -390), Pal.Azure, () => Game.I.StartEscort(), 36);
+                var pushBtn = Ui.Btn(p, "冲刺纪录", new Vector2(296f, 108f), new Vector2(-212f, -338f), Pal.Azure, () => Game.I.StartEscort(), 34);
                 GuideAnchor.Bind(pushBtn, "escort_start_btn");
                 string adTxt = canAd ? $"免费加扫 ({adLeft}/{Meta.AdEscortTriesMax})" : "今日扫荡已完";
-                Ui.Btn(p, adTxt, new Vector2(416, 114), new Vector2(152, -390), canAd ? Pal.Green : Pal.Slate, () =>
+                Ui.Btn(p, adTxt, new Vector2(420f, 108f), new Vector2(158f, -338f), canAd ? Pal.Green : Pal.Slate, () =>
                 {
                     if (!canAd) return;
                     Ads.Show("escort_extra", () =>
@@ -2006,13 +2063,13 @@ namespace Liangshan
                         Escort(layer);
                         if (sr != null) ShowRewards(layer, $"生辰纲扫荡（{sweepPorters}担）", sr);
                     });
-                }, canAd ? 34 : 36, canAd ? "ic_ad" : null);
+                }, canAd ? 32 : 34, canAd ? "ic_ad" : null);
             }
             else
             {
                 string btnTxt = left > 0 ? $"出发劫纲（剩 {left} 次）" : canAd ? $"免费加次 ({adLeft}/{Meta.AdEscortTriesMax})" : "今日已用完";
                 Color btnCol = left > 0 ? Pal.Gold : canAd ? Pal.Green : Pal.Slate;
-                var startBtn = Ui.Btn(p, btnTxt, new Vector2(480, 120), new Vector2(0, -390), btnCol, () =>
+                var startBtn = Ui.Btn(p, btnTxt, new Vector2(480f, 112f), new Vector2(0f, -338f), btnCol, () =>
                 {
                     if (left > 0) { Game.I.StartEscort(); return; }
                     if (!canAd) return;
@@ -2022,11 +2079,18 @@ namespace Liangshan
                         Save();
                         Game.I.StartEscort();
                     });
-                }, canAd ? 36 : 42, canAd ? "ic_ad" : null);
-                if (left > 0) GuideAnchor.Bind(startBtn, "escort_start_btn");
+                }, canAd ? 34 : 38, canAd ? "ic_ad" : null, left > 0 ? Pal.Hex("4D2404") : (Color?)null);
+                if (left > 0)
+                {
+                    Ui.AttachButtonSheen(startBtn, 3.2f, 0.25f);
+                    GuideAnchor.Bind(startBtn, "escort_start_btn");
+                }
                 else if (!Meta.HasGuideFlag(S, Meta.GF_EscortUnlock)) GuideCtrl.NotifySoftAction(Meta.GF_EscortUnlock);
             }
-            Ui.Label(p, "免体力玩法 · 手打冲刺最高担数不耗体力", 24, Pal.GreenDeep, new Vector2(0, -476), new Vector2(680, 36), TextAnchor.MiddleCenter, Fonts.Heavy);
+
+            var footPill = Ui.Pill(p, new Vector2(560f, 44f), new Vector2(0f, -448f), Ui.PillStyle.Ivory, "escortFoot");
+            Ui.Label(footPill.transform, "免体力玩法 · 每日稳产铜钱精铁与锦缎", 22, Pal.Hex("1A6638"),
+                Vector2.zero, new Vector2(520f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
         }
 
         // ---------------- 章节宝箱 ----------------

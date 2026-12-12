@@ -1105,7 +1105,7 @@ namespace Liangshan
 
         public void OnSlotAdded()
         {
-            Say("兵团壮大\n扩建城墙！");
+            Say("兵团壮大 · 扩建城墙！");
         }
 
         public void OnWallHit()

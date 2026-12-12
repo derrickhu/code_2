@@ -28,7 +28,7 @@ namespace Liangshan
         public static void Open(Transform layer, int tab = -1, Action onClose = null)
         {
             if (layer == null) return;
-            if (tab >= 0 && tab <= 2) _tab = tab;
+            if (tab >= 0 && tab <= 3) _tab = tab;
             _layer = layer;
             _onClose = onClose;
 
@@ -54,11 +54,11 @@ namespace Liangshan
                         if (Alive(_layer) && _tab == 0) BuildModal(_layer);
                     });
                 }
-                else if (_tab == 1)
+                else if (_tab == 2)
                 {
                     SocialService.RefreshSquadState(() =>
                     {
-                        if (Alive(_layer) && _tab == 1) BuildModal(_layer);
+                        if (Alive(_layer) && _tab == 2) BuildModal(_layer);
                     });
                 }
             }
@@ -78,41 +78,48 @@ namespace Liangshan
             body.anchoredPosition = new Vector2(0f, -44f);
 
             if (_tab == 0) BuildAssistTab(layer, body, cstDay);
-            else if (_tab == 1) BuildSquadTab(layer, body, cstDay);
+            else if (_tab == 1) MetaUi.BuildCoopBody(layer, _modal, body, () => { if (Alive(layer)) BuildModal(layer); });
+            else if (_tab == 2) BuildSquadTab(layer, body, cstDay);
             else BuildPeerTab(layer, body, cstDay);
         }
 
         static void BuildTabBar(Transform layer, RectTransform p, int cstDay)
         {
-            string[] titles = { "借将分红", "聚义小队", "同袍战报" };
+            string[] titles = { "借将分红", "双寨联防", "聚义小队", "同袍战报" };
             bool[] dots =
             {
                 Meta.DividendClaimableNow(S) > 0,
+                Meta.CoopBadge(S, Profile.Today),
                 Meta.ClaimableSquadChestCount(S, cstDay) > 0 || (!Meta.HasSquad(S) && S.Cleared >= 3),
                 Meta.PeerLikesLeft(S) > 0,
             };
 
-            const float tabW = 286f, tabH = 68f, gap = 18f, barY = 594f;
-            for (int i = 0; i < 3; i++)
+            const float tabW = 214f, tabH = 68f, gap = 12f, barY = 594f;
+            for (int i = 0; i < 4; i++)
             {
                 int idx = i;
                 bool active = _tab == i;
-                float x = (i - 1) * (tabW + gap);
+                float x = (i - 1.5f) * (tabW + gap);
                 var holder = Ui.Rect(p, "tab_" + i);
                 holder.sizeDelta = new Vector2(tabW, tabH);
                 holder.anchoredPosition = new Vector2(x, barY);
 
                 var face = Ui.Pill(holder, new Vector2(tabW, tabH), Vector2.zero,
                     active ? Ui.PillStyle.Gold : Ui.PillStyle.Obsidian, "face");
-                Ui.Outlined(holder, titles[i], active ? 30 : 27,
+                Ui.Outlined(holder, titles[i], active ? 27 : 25,
                     active ? Pal.Hex("FFFDF0") : Pal.Hex("CFE0F2"),
-                    new Vector2(0f, 1f), new Vector2(tabW - 24f, 44f),
-                    active ? Pal.Hex("4D2404") : Pal.Ink, active ? 2.2f : 1.6f);
-                if (dots[i]) MetaUi.Dot(holder, new Vector2(tabW * 0.5f - 18f, tabH * 0.5f - 10f));
+                    new Vector2(0f, 1f), new Vector2(tabW - 18f, 42f),
+                    active ? Pal.Hex("4D2404") : Pal.Ink, active ? 2.1f : 1.5f);
+                if (dots[i]) MetaUi.Dot(holder, new Vector2(tabW * 0.5f - 14f, tabH * 0.5f - 10f));
 
                 Ui.Tap(face, () =>
                 {
                     if (_tab == idx) return;
+                    if (idx == 1 && !Meta.CoopUnlocked(S))
+                    {
+                        Ui.Toast($"通关第 {Meta.CoopUnlock} 关后开放双寨联防", 200f);
+                        return;
+                    }
                     _tab = idx;
                     Sfx.Play(Snd.Tab, 0.75f);
                     Open(layer, _tab, _onClose);
@@ -528,8 +535,9 @@ namespace Liangshan
                 var coopBtn = Ui.Btn(body, "双寨联防 (+45)", new Vector2(338f, 88f), new Vector2(-278f, -492f), Pal.Gold, () =>
                 {
                     if (!Meta.CoopUnlocked(S)) { Ui.Toast($"通关第 {Meta.CoopUnlock} 关后开放双寨联防", 200f); return; }
-                    MetaUi.Close(_modal);
-                    MetaUi.CoopHub(layer);
+                    _tab = 1;
+                    Sfx.Play(Snd.Tab, 0.75f);
+                    Open(layer, 1, _onClose);
                 }, 26, "ic_flag", Pal.Hex("4D2404"));
                 Ui.AttachButtonSheen(coopBtn, 3.6f, 0.3f);
 
@@ -559,8 +567,9 @@ namespace Liangshan
                 var coopBtn = Ui.Btn(body, "前往双寨联防 (+45义气)", new Vector2(432f, 92f), new Vector2(-228f, -492f), Pal.Gold, () =>
                 {
                     if (!Meta.CoopUnlocked(S)) { Ui.Toast($"通关第 {Meta.CoopUnlock} 关后开放双寨联防", 200f); return; }
-                    MetaUi.Close(_modal);
-                    MetaUi.CoopHub(layer);
+                    _tab = 1;
+                    Sfx.Play(Snd.Tab, 0.75f);
+                    Open(layer, 1, _onClose);
                 }, 28, "ic_flag", Pal.Hex("4D2404"));
                 Ui.AttachButtonSheen(coopBtn, 3.6f, 0.3f);
 

@@ -2500,37 +2500,73 @@ namespace Liangshan
             }
         }
 
-        // ---------------- 山寨地图 ----------------
+        // ---------------- 山寨地图（v1.5.4 底图 1:1 建筑严格对齐 + 实体无尽烽火楼 + 图鉴归位侧栏） ----------------
 
-        // 去芜存菁（对标参考图领地主页）：移除与底栏/商城/寨主页重复的山门、铁匠铺、酒馆及啰嗦的副标题小字，
-        // 仅保留 5 座高辨识度核心地标，东侧护城河魁首石雕广场独占「排行榜」C位！
-        static readonly (string Name, float X, float Y, string Icon, bool Heroic)[] Buildings =
+        // 地图 6 大核心地标与实体建筑一一对应，严禁任何浮空草丛标签或抢占金顶大殿：
+        // - 金顶忠义大殿 → 「聚义堂」（收口 借将分红 / 双寨联防 / 聚义小队 / 同袍战报 四合一轻社交中枢）
+        // - 左上演武场 → 「校场」（Anchor: fort_bld_1）
+        // - 中左新建宋韵烽火战楼 → 「无尽守寨」（实体建筑贴图 + 贴地阴影，零悬空）
+        // - 中右护城河雕像 → 「排行榜」
+        // - 左下双舟码头 → 「水寨」（Anchor: fort_bld_3）
+        // - 右下聚宝阁楼 → 「金库」
+        static readonly (string Name, float X, float Y, string Icon, bool Heroic, string Anchor, int ActionId)[] Buildings =
         {
-            ("图鉴",     0.52f, 0.27f, "tab_codex",     false),
-            ("校场",     0.23f, 0.42f, "ic_medal",      false),
-            ("排行榜",   0.69f, 0.54f, "ic_rank_stage", true),
-            ("水寨",     0.24f, 0.70f, "ic_cart",       false),
-            ("金库",     0.73f, 0.76f, "tab_idle",      false),
-            ("双寨联防", 0.25f, 0.56f, "ic_flag",       true),
-            ("无尽守寨", 0.22f, 0.27f, "ic_crown",      true),
-            ("聚义堂",   0.78f, 0.22f, "ic_credit",     true),
+            ("聚义堂",   0.52f, 0.285f, "ic_credit",     true,  "fort_bld_social", 7),
+            ("校场",     0.23f, 0.432f, "ic_medal",      false, "fort_bld_1",      1),
+            ("无尽守寨", 0.23f, 0.602f, "ic_crown",      true,  "fort_bld_6",      6),
+            ("排行榜",   0.68f, 0.562f, "ic_rank_stage", true,  "fort_bld_2",      2),
+            ("水寨",     0.24f, 0.772f, "ic_cart",       false, "fort_bld_3",      3),
+            ("金库",     0.74f, 0.858f, "tab_idle",      false, "fort_bld_4",      4),
         };
 
         void BuildFort(bool anim)
         {
             var size = Cover("map_fort", new Vector2(1080, 1920), Color.white, 0.5f);
             Shade(0.24f, 0.16f);
+
+            // 中左平坝实装宋韵「无尽烽火战楼」实体建筑（严格挂在 map_fort 比例坐标系，9:16 与 19.5:9 零漂移）
+            float mapScale = size.x / 1080f;
+            var towerPos = new Vector2((0.23f - 0.5f) * size.x, (0.5f - 0.526f) * size.y);
+            float towerW = 312f * mapScale;
+            float towerH = towerW * (603f / 520f);
+            var towerSh = Ui.Box(_page, new Vector2(towerW * 0.92f, towerH * 0.24f),
+                towerPos + new Vector2(4f * mapScale, -towerH * 0.36f),
+                new Color(0.11f, 0.18f, 0.08f, 0.38f), Art.GroundShadow, "endlessTowerShadow");
+            towerSh.raycastTarget = false;
+            var towerImg = Ui.Box(_page, new Vector2(towerW, towerH), towerPos, Color.white, Art.Img("fort_endless_tower"), "endlessTowerArt");
+            towerImg.type = Image.Type.Simple;
+            towerImg.preserveAspect = true;
+            towerImg.raycastTarget = false;
+            var beaconGlow = Ui.Box(_page, new Vector2(90f * mapScale, 90f * mapScale),
+                towerPos + new Vector2(16f * mapScale, 28f * mapScale), Pal.Hex("FFB84A").A(0.32f), Art.SoftDot, "beaconGlow");
+            beaconGlow.raycastTarget = false;
+            Tween.Run(beaconGlow, 999f, k => beaconGlow.color = Pal.Hex("FFB84A").A(0.20f + 0.16f * Mathf.Sin(k * 999f * 4.2f)));
+
             HomeAmbientFx.Attach(_page, HomeAmbientFx.Theme.Fort, 2);
             bool dOpen = S.Cleared >= MetaUi.DailyUnlock, eOpen = S.Cleared >= MetaUi.EscortUnlock;
+
+            // 左上角悬浮「图鉴」工具钮（释放金顶忠义大殿给聚义堂，同时保持 1 秒直达）
+            float sp = Ui.Spare;
+            float codexY = 248f + sp * 0.04f;
+            SideDock(-468f, codexY, 136f, 1);
+            var codexBtn = SideBtn(-468f, codexY, "tab_codex", "图鉴", Meta.CodexBadge(S) > 0, () => MetaUi.Codex(Layer));
+            GuideAnchor.Bind(codexBtn, "fort_bld_0");
+
+            float minSafeY = -Ui.Height * 0.5f + TabH + 54f;
+            float maxSafeY = Ui.Height * 0.5f - Ui.SafeTop - 168f;
 
             for (int i = 0; i < Buildings.Length; i++)
             {
                 var b = Buildings[i];
-                var pos = new Vector2((b.X - 0.5f) * size.x, (0.5f - b.Y) * size.y);
+                float pw = b.Heroic ? 244f : 200f;
+                float ph = b.Heroic ? 66f : 58f;
+                float maxSafeX = Ui.W * 0.5f - pw * 0.5f - 18f;
+                var pos = new Vector2(
+                    Mathf.Clamp((b.X - 0.5f) * size.x, -maxSafeX, maxSafeX),
+                    Mathf.Clamp((0.5f - b.Y) * size.y, minSafeY, maxSafeY));
+
                 var c = Ui.Rect(_page, "bld" + i);
-                c.anchoredPosition = pos + new Vector2(0, -36);
-                float pw = b.Heroic ? 248f : 206f;
-                float ph = b.Heroic ? 68f : 60f;
+                c.anchoredPosition = pos;
                 c.sizeDelta = new Vector2(pw + 20f, ph + 44f);
 
                 if (b.Heroic)
@@ -2540,40 +2576,39 @@ namespace Liangshan
                 }
 
                 var plate = Ui.Skin(c, "h_capsule", new Vector2(pw, ph), Vector2.zero, -1f);
-                Ui.Icon(c, b.Icon, b.Heroic ? 76f : 64f, new Vector2(-pw * 0.5f + 28f, 4f));
+                Ui.Icon(c, b.Icon, b.Heroic ? 72f : 62f, new Vector2(-pw * 0.5f + 26f, 4f));
 
                 if (b.Heroic)
-                    Ui.GradOutlined(c, b.Name, 34, Pal.Hex("FFFBE0"), Pal.Hex("FFD458"), new Vector2(22f, 2f), new Vector2(168, 52), Pal.Hex("3E2206"), 2.8f);
+                    Ui.GradOutlined(c, b.Name, 33, Pal.Hex("FFFBE0"), Pal.Hex("FFD458"), new Vector2(22f, 2f), new Vector2(166, 50), Pal.Hex("3E2206"), 2.8f);
                 else
-                    Ui.Outlined(c, b.Name, 31, Paper, new Vector2(20f, 1f), new Vector2(146, 48), Ink, 2.0f);
+                    Ui.Outlined(c, b.Name, 30, Paper, new Vector2(20f, 1f), new Vector2(142, 46), Ink, 2.0f);
 
-                bool dot = i == 0 ? Meta.CodexBadge(S) > 0
-                    : i == 1 ? (dOpen && S.DailyTries < Meta.DailyTriesMax + S.AdDailyTries)
-                    : i == 2 ? RankBadge()
-                    : i == 3 ? (eOpen && S.EscortTries < Meta.EscortTriesMax + S.AdEscortTries)
-                    : i == 4 ? IdleBadge()
-                    : i == 5 ? Meta.CoopBadge(S, Profile.Today)
-                    : i == 6 ? Meta.EndlessBadge(S, Profile.TodayCst) > 0
-                    : Meta.SocialBadgeCount(S, Profile.TodayCst) > 0;
+                bool dot = b.ActionId == 1 ? (dOpen && S.DailyTries < Meta.DailyTriesMax + S.AdDailyTries)
+                    : b.ActionId == 2 ? RankBadge()
+                    : b.ActionId == 3 ? (eOpen && S.EscortTries < Meta.EscortTriesMax + S.AdEscortTries)
+                    : b.ActionId == 4 ? IdleBadge()
+                    : b.ActionId == 6 ? Meta.EndlessBadge(S, Profile.TodayCst) > 0
+                    : (Meta.SocialBadgeCount(S, Profile.TodayCst) > 0 || Meta.CoopBadge(S, Profile.Today));
                 if (dot) MetaUi.Dot(c, new Vector2(pw * 0.5f - 8f, ph * 0.5f - 2f));
 
-                if (i == 4)
+                if (b.ActionId == 4)
                 {
                     var r = Meta.IdleRewards(S, Meta.IdleHours(S, Profile.Now));
                     int copper = r.Get(Cur.Copper);
                     if (copper > 0)
                     {
-                        var bub = Ui.Skin(c, "row", new Vector2(182, 54), new Vector2(0, 74));
+                        float bubY = 304f * mapScale;
+                        var bub = Ui.Skin(c, "row", new Vector2(182, 54), new Vector2(0, bubY));
                         Ui.Icon(bub.transform, "ic_coins", 48, new Vector2(-62, 2));
                         Ui.Label(bub.transform, Ui.Num(copper), 26, Pal.Ink, new Vector2(16, 0), new Vector2(124, 46), TextAnchor.MiddleCenter, Fonts.Heavy);
-                        Tween.Run(bub, 999f, k => bub.rectTransform.anchoredPosition = new Vector2(0, 72 + 5 * Mathf.Sin(k * 999f * 3f)));
+                        Tween.Run(bub, 999f, k => bub.rectTransform.anchoredPosition = new Vector2(0, bubY + 5 * Mathf.Sin(k * 999f * 3f)));
                     }
                 }
-                int bi = i;
+                int actId = b.ActionId;
                 plate.raycastTarget = false;
                 var bHit = Ui.Box(c, new Vector2(pw + 14f, Mathf.Max(ph, 72f)), Vector2.zero, new Color(0, 0, 0, 0), Art.White, "hit");
-                Ui.Tap(bHit, () => OnBuilding(bi), c);
-                GuideAnchor.Bind(c, "fort_bld_" + i);
+                Ui.Tap(bHit, () => OnBuilding(actId), c);
+                GuideAnchor.Bind(c, b.Anchor);
                 if (anim) Tween.Pop(c, 0.22f, 0.02f + i * 0.02f);
             }
         }
@@ -2595,7 +2630,7 @@ namespace Liangshan
                 case 4: MetaUi.Idle(Layer); break;
                 case 5:
                     if (!Meta.CoopUnlocked(S)) Ui.Toast($"通关第 {Meta.CoopUnlock} 关后开放双寨联防", 200);
-                    else MetaUi.CoopHub(Layer);
+                    else MetaSocialUi.Open(Layer, 1, () => Rebuild(false));
                     break;
                 case 6:
                     if (!Meta.EndlessUnlocked(S)) Ui.Toast($"通关第 {Meta.EndlessUnlock} 关后开放无尽守寨", 200);

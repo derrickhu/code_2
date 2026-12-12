@@ -240,6 +240,15 @@ namespace Songjiang.TestHarness
             },
             new AuditScenario
             {
+                Id = "modal_social_coop",
+                Label = "聚义堂 · 双寨联防 借兄破阵",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterSocialCoop,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
                 Id = "modal_social_squad",
                 Label = "聚义堂 · 三人聚义小队周宝箱",
                 SettleFrames = 10,
@@ -254,6 +263,33 @@ namespace Songjiang.TestHarness
                 SettleFrames = 10,
                 ExtraWaitSec = 0.25f,
                 EnterRoutine = EnterSocialPeers,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_escort",
+                Label = "水寨 · 智取生辰纲镖队",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterEscort,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_daily",
+                Label = "校场 · 校场演武",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterDaily,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_idle",
+                Label = "金库 · 巡山奖励",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterIdle,
                 ExitRoutine = CloseModalsAndRestoreMidgame,
             },
             new AuditScenario
@@ -454,6 +490,22 @@ namespace Songjiang.TestHarness
             yield return new WaitForSecondsRealtime(0.25f);
         }
 
+        IEnumerator EnterSocialCoop()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 18;
+                s.Selected = 19;
+                s.CoopClears = 5;
+            }
+            yield return OpenHomeTab(HomeScreen.TabFort);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaSocialUi.Open(Game.I.Home.Layer, 1, null);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
         IEnumerator EnterSocialSquad()
         {
             var s = Profile.S;
@@ -470,7 +522,7 @@ namespace Songjiang.TestHarness
             yield return OpenHomeTab(HomeScreen.TabFort);
             yield return null;
             if (Game.I?.Home?.Layer != null)
-                MetaSocialUi.Open(Game.I.Home.Layer, 1, null);
+                MetaSocialUi.Open(Game.I.Home.Layer, 2, null);
             yield return new WaitForSecondsRealtime(0.25f);
         }
 
@@ -487,7 +539,49 @@ namespace Songjiang.TestHarness
             yield return OpenHomeTab(HomeScreen.TabFort);
             yield return null;
             if (Game.I?.Home?.Layer != null)
-                MetaSocialUi.Open(Game.I.Home.Layer, 2, null);
+                MetaSocialUi.Open(Game.I.Home.Layer, 3, null);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterEscort()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 18;
+                s.Selected = 19;
+                s.BestEscortStage = 18;
+                s.BestEscortPorters = 14;
+            }
+            yield return OpenHomeTab(HomeScreen.TabFort);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaUi.Escort(Game.I.Home.Layer);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterDaily()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 18;
+                s.Selected = 19;
+                s.DailyWonDay = Profile.Today + 1;
+            }
+            yield return OpenHomeTab(HomeScreen.TabFort);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaUi.Daily(Game.I.Home.Layer);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterIdle()
+        {
+            yield return OpenHomeTab(HomeScreen.TabFort);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaUi.Idle(Game.I.Home.Layer);
             yield return new WaitForSecondsRealtime(0.25f);
         }
 
