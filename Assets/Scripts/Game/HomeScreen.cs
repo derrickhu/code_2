@@ -127,7 +127,7 @@ namespace Liangshan
             }
         }
 
-        void Rebuild(bool anim)
+        public void Rebuild(bool anim)
         {
             Ui.Fit();
             if (_page) Ui.Discard(_page);
@@ -319,7 +319,7 @@ namespace Liangshan
             return false;
         }
         static bool RankBadge() => Meta.RankAllRewardBadge(S) > 0;
-        static bool FortBadge() => IdleBadge() || Meta.CodexBadge(S) > 0 || RankBadge() || Meta.CoopBadge(S, Profile.Today) || Meta.EndlessBadge(S, Profile.TodayCst) > 0;
+        static bool FortBadge() => IdleBadge() || Meta.CodexBadge(S) > 0 || RankBadge() || Meta.CoopBadge(S, Profile.Today) || Meta.EndlessBadge(S, Profile.TodayCst) > 0 || Meta.SocialBadgeCount(S, Profile.TodayCst) > 0;
         static bool SevenBadge() => !Meta.SevenFinished(S) && Meta.SevenBadge(S, Profile.Today) > 0;
         static bool SprintBadge() => Meta.SprintTierBadge(S) + Meta.SprintTaskBadge(S) > 0;
         static bool GrowthBadge() => SevenBadge() || SprintBadge() || Meta.CanWelfare(S, Profile.Today);
@@ -780,6 +780,29 @@ namespace Liangshan
                     Ui.Toast(leapMainOn ? "已关闭极速跃迁：本关从第 1 波正常开打" : "已开启极速跃迁：直冲第 3 波，开局银两 +180 极速爽刷！", 200f);
                     Rebuild(false);
                 }, lp);
+            }
+
+            // v1.5.2 Sprint E2：右侧对称「聚义借将」快入口（已请神将呈翠玉光晕，卡关/有分红红点一键借 4★ 好友破阵）
+            if (Meta.SocialUnlocked(S) && !Meta.InCoreGuide(S))
+            {
+                bool hasAssist = Meta.HasPendingAssist(S);
+                bool stuckHere = S.LostStage == S.Selected && S.LostStage >= Meta.SocialUnlockStage;
+                var asHolder = Bottom(428f, startY, new Vector2(158f, 76f), "assistQuickBtn");
+                var asStyle = hasAssist ? Ui.PillStyle.Jade : stuckHere ? Ui.PillStyle.Gold : Ui.PillStyle.Obsidian;
+                var asFace = Ui.Pill(asHolder, new Vector2(158f, 72f), Vector2.zero, asStyle, "face");
+                string topT = hasAssist ? $"4★{Defs.Hero(Meta.PendingAssistHero(S)).Name}" : "聚义借将";
+                string botT = hasAssist ? "0秒助战" : stuckHere ? "借将破关" : "借4★神将";
+                Ui.Outlined(asFace.transform, topT, 21, hasAssist || stuckHere ? Color.white : Pal.Hex("FFE9A8"),
+                    new Vector2(0, 14f), new Vector2(144f, 30f), Pal.Ink, 1.5f);
+                Ui.Outlined(asFace.transform, botT, 17, hasAssist ? Pal.Hex("FFF6A8") : stuckHere ? Pal.Hex("FFFBE0") : Pal.Hex("A8C8E4"),
+                    new Vector2(0, -14f), new Vector2(144f, 26f), Pal.Ink, 1.3f);
+                if (!hasAssist && Meta.SocialBadgeCount(S, Profile.TodayCst) > 0)
+                    MetaUi.Dot(asHolder, new Vector2(72f, 30f));
+                Ui.Tap(asFace, () =>
+                {
+                    Sfx.Play(Snd.Tap, 0.72f);
+                    MetaSocialUi.Open(Layer, 0, () => Rebuild(false));
+                }, asHolder);
             }
 
             if (S.Selected > 1) StageArrow(startY, -292f, -1);
@@ -2490,6 +2513,7 @@ namespace Liangshan
             ("金库",     0.73f, 0.76f, "tab_idle",      false),
             ("双寨联防", 0.25f, 0.56f, "ic_flag",       true),
             ("无尽守寨", 0.22f, 0.27f, "ic_crown",      true),
+            ("聚义堂",   0.78f, 0.22f, "ic_credit",     true),
         };
 
         void BuildFort(bool anim)
@@ -2529,7 +2553,8 @@ namespace Liangshan
                     : i == 3 ? (eOpen && S.EscortTries < Meta.EscortTriesMax + S.AdEscortTries)
                     : i == 4 ? IdleBadge()
                     : i == 5 ? Meta.CoopBadge(S, Profile.Today)
-                    : Meta.EndlessBadge(S, Profile.TodayCst) > 0;
+                    : i == 6 ? Meta.EndlessBadge(S, Profile.TodayCst) > 0
+                    : Meta.SocialBadgeCount(S, Profile.TodayCst) > 0;
                 if (dot) MetaUi.Dot(c, new Vector2(pw * 0.5f - 8f, ph * 0.5f - 2f));
 
                 if (i == 4)
@@ -2572,9 +2597,13 @@ namespace Liangshan
                     if (!Meta.CoopUnlocked(S)) Ui.Toast($"通关第 {Meta.CoopUnlock} 关后开放双寨联防", 200);
                     else MetaUi.CoopHub(Layer);
                     break;
-                default:
+                case 6:
                     if (!Meta.EndlessUnlocked(S)) Ui.Toast($"通关第 {Meta.EndlessUnlock} 关后开放无尽守寨", 200);
                     else MetaUi.EndlessHub(Layer, () => Rebuild(false));
+                    break;
+                default:
+                    if (!Meta.SocialUnlocked(S)) Ui.Toast($"通关第 {Meta.SocialUnlockStage} 关后开放聚义堂", 200);
+                    else MetaSocialUi.Open(Layer, 0, () => Rebuild(false));
                     break;
             }
         }

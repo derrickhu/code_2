@@ -413,12 +413,27 @@ namespace Liangshan
                 leftTxt = $"今日点赞福利已领完 ({Meta.RankLikesMax}/{Meta.RankLikesMax}){totalPart}";
                 leftCol = Pal.Hex("9CE8B4");
             }
-            Ui.Label(bar, leftTxt, 22, leftCol, new Vector2(-150f, 0f), new Vector2(620, 36), TextAnchor.MiddleLeft, Fonts.Bold);
+            bool showLocate = !loading && myRank >= 4 && myRank <= entryCount;
+            bool showSocial = !loading && Meta.SocialUnlocked(S);
+            float txtW = showLocate && showSocial ? 470f : (showLocate || showSocial ? 590f : 720f);
+            float txtX = -466f + txtW * 0.5f;
+            Ui.Label(bar, leftTxt, 21, leftCol, new Vector2(txtX, 0f), new Vector2(txtW, 36), TextAnchor.MiddleLeft, Fonts.Bold);
+
+            // 聚义借将/小队直达按钮（与全服榜天然闭环：看榜→借大佬4★神将）
+            if (showSocial)
+            {
+                float sx = showLocate ? 136f : 272f;
+                Ui.Btn(bar, "聚义借将", new Vector2(124, 56), new Vector2(sx, 0f), Pal.Gold, () =>
+                {
+                    Sfx.Play(Snd.Tap, 0.72f);
+                    if (Alive && _ctx.Layer != null) MetaSocialUi.Open(_ctx.Layer, 0, () => { });
+                }, 20, null, Pal.Hex("4D2404"));
+            }
 
             // 玩家位于 4~50 名时展示「定位我」一键滚动定位按钮
-            if (!loading && myRank >= 4 && myRank <= entryCount)
+            if (showLocate)
             {
-                Ui.Btn(bar, "定位我", new Vector2(124, 56), new Vector2(272f, 0f), Pal.Hex("2D7CA8"), () =>
+                Ui.Btn(bar, "定位我", new Vector2(122, 56), new Vector2(272f, 0f), Pal.Hex("2D7CA8"), () =>
                 {
                     ScrollToMyRow(myRank);
                 }, 20);

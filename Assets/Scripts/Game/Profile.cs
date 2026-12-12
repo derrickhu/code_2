@@ -66,6 +66,7 @@ namespace Liangshan
             if (S == null) return;
             Meta.RollDay(S, Today);
             Meta.EnsureEndlessWeek(S, TodayCst);
+            Meta.EnsureSquadWeek(S, TodayCst);
             Meta.RegenStamina(S, Now);
         }
 

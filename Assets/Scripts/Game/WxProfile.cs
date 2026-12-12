@@ -96,6 +96,8 @@ namespace Liangshan
                 var opt = WX.GetLaunchOptionsSync();
                 if (opt != null && opt.scene > 0)
                     LaunchScene = Convert.ToInt32(opt.scene);
+                if (opt != null && opt.query != null && opt.query.Count > 0)
+                    SocialService.OnLaunchQuery(opt.query);
             }
             catch (Exception e)
             {
@@ -107,6 +109,11 @@ namespace Liangshan
                 {
                     if (res != null && res.scene > 0)
                         LaunchScene = Convert.ToInt32(res.scene);
+                    if (res != null && res.query != null && res.query.Count > 0)
+                    {
+                        SocialService.OnLaunchQuery(res.query);
+                        SocialService.TryConsumeOnHotResume();
+                    }
                     if (_pendingShareReward != null)
                     {
                         var cb = _pendingShareReward;
@@ -305,6 +312,52 @@ namespace Liangshan
             }
 #else
             GUIUtility.systemCopyBuffer = msg;
+            onReturn?.Invoke(true);
+#endif
+        }
+
+        /// <summary>
+        /// Sprint E2 自定义深度链接社交卡片分享（聚义借将名帖 / 3人聚义小队邀请 / 微信群战报炫耀）：
+        /// 完整保留 Track-B 归因参数并附带 assistUid/assistHero/squadCode，好友点卡 3 秒丝滑落地。
+        /// </summary>
+        public static void ShareSocialCard(string scene, string title, string query, string creativeId, bool useReviveCard, Action<bool> onReturn = null)
+        {
+            EnsureShareReturnHook();
+            string sc = string.IsNullOrEmpty(scene) ? "social_assist" : scene;
+            string cid = string.IsNullOrEmpty(creativeId) ? Meta.ShareAssistCreativeId : creativeId;
+            string msg = string.IsNullOrEmpty(title) ? DefaultShareTitles[0] : title;
+            string q = string.IsNullOrEmpty(query) ? BuildShareQuery(sc, cid) : query;
+            string img = useReviveCard ? ShareReviveImageUrl : ShareBragImageUrl;
+
+            Analytics.Share(sc, new Dictionary<string, object>
+            {
+                ["creative_id"] = cid,
+                ["campaign_id"] = Meta.ShareCampaignId,
+            });
+            Analytics.Flush();
+
+#if LIANGSHAN_WX
+            _sharePendingScene = sc;
+            _shareStartedAt = Time.realtimeSinceStartup;
+            _shareReturnCb = onReturn;
+            try
+            {
+                WX.ShareAppMessage(new ShareAppMessageOption
+                {
+                    title = msg,
+                    imageUrl = img,
+                    query = q,
+                });
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[WxShare] shareSocialCard failed: " + e.Message);
+                _shareReturnCb = null;
+                Ui.Toast("拉起微信分享失败，请稍后重试", 220f);
+                onReturn?.Invoke(false);
+            }
+#else
+            GUIUtility.systemCopyBuffer = msg + "\n" + q;
             onReturn?.Invoke(true);
 #endif
         }

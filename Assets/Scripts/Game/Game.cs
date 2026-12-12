@@ -241,7 +241,9 @@ namespace Liangshan
             PowerBanner.Attach(_floatLayer);
             Sfx.PlayMusic(Bgm.Menu);
             RankService.SubmitIfChanged();
+            SocialService.PublishShowcaseIfReady(false);
             GameClubWatcher.EnsureBackgroundHook();
+            _mainlineAssist = null;
             if (_pendingReveal.HasValue && _autoSkill < 0)
             {
                 var h = _pendingReveal.Value;
@@ -284,6 +286,16 @@ namespace Liangshan
                 {
                     if (home && home == _home && home.Layer != null && !MetaUi.IsOpen(home.Layer, "tomorrow_preview"))
                         MetaUi.TomorrowPreview(home.Layer);
+                });
+            }
+            else if (_shots == null && !_auditMode && !Application.isBatchMode && _autoSkill < 0
+                && !Meta.InCoreGuide(Profile.S)
+                && tab == HomeScreen.TabBattle && SocialService.HasPendingLaunchIntent)
+            {
+                var homeRef = _home;
+                Tween.Run(homeRef, 0.30f, _ => { }, () =>
+                {
+                    if (homeRef && homeRef == _home) SocialService.ConsumePendingLaunchIntent(homeRef);
                 });
             }
             _pendingReveal = null;
@@ -358,6 +370,7 @@ namespace Liangshan
         {
             _bonus2Star = bonus2Star;
             _gearTrial = gearTrial;
+            _mainlineAssist = null;
             int targetNo = Mathf.Min(no, Profile.S.Cleared + 1);
             var st = Defs.Level(targetNo);
             if (waveLeap && Meta.CanWaveLeapMain(Profile.S, targetNo))
@@ -371,6 +384,8 @@ namespace Liangshan
         bool _spentStaminaThisRun;
         bool _escortRecordOnly;
         CoopAllySnapshot _coopAlly;
+        MainlineAssistSnapshot _mainlineAssist;
+        string _mainlineAssistDesc;
 
         public void StartDaily() => Play(Defs.DailyStage(Profile.S.Cleared, Profile.Today));
 
@@ -496,9 +511,22 @@ namespace Liangshan
             _stage = st;
             _settled = false;
             var lo = Meta.BuildLoadout(Profile.S, null, _gearTrial);
+            _mainlineAssistDesc = null;
             if (st.Mode == StageMode.Coop && _coopAlly != null)
             {
                 Meta.ApplyCoopAllyLoadout(lo, Profile.S, _coopAlly);
+            }
+            else if (st.Mode == StageMode.Main)
+            {
+                if (_mainlineAssist == null && Meta.HasPendingAssist(Profile.S))
+                {
+                    _mainlineAssist = Meta.TakePendingAssistSnapshot(Profile.S);
+                    if (_mainlineAssist != null) Profile.Save();
+                }
+                if (_mainlineAssist != null)
+                {
+                    Meta.ApplyMainlineAssist(lo, _mainlineAssist, out _mainlineAssistDesc);
+                }
             }
             var artLineup = lo.Lineup;
             if (lo.CoopAllyHeroes != null && lo.CoopAllyHeroes.Length > 0)
@@ -529,6 +557,12 @@ namespace Liangshan
             {
                 _battle.Hud?.QueueCoin(180);
                 _battle.Hud?.Banner("极速波次跃迁 · 直冲第 3 波！", "开局银两 +180 · 起步主力已就位 · 极速畅刷！", Pal.Hex("1D9E6E"), "ic_flag", true);
+            }
+            if (!string.IsNullOrEmpty(_mainlineAssistDesc))
+            {
+                string desc = _mainlineAssistDesc;
+                _mainlineAssistDesc = null;
+                _battle.Hud?.Banner("聚义借将 · 神将破阵！", $"{desc} 0 秒登场助战！", Pal.Gold, "ic_flag", true);
             }
             if (_guideLv2Debut)
             {
@@ -614,16 +648,22 @@ namespace Liangshan
         {
             if (_settled) return _last;
             _settled = true;
+            _mainlineAssist = null;
             if (b.Stage.Mode == StageMode.Endless)
             {
                 if (b.EndlessClearedWaves > 0) Analytics.LevelClear(b.EndlessClearedWaves, b.Kills);
                 else Analytics.LevelFail("endless_0", Math.Max(1, b.Wave), b.Kills);
                 var es = Profile.S;
                 var er = Meta.FinishEndless(es, Profile.TodayCst, b.EndlessClearedWaves, b.Kills, new Rng(_seed ^ 0x5A5A), out bool newRec);
+                if (b.EndlessClearedWaves > 0) Meta.AddSquadValor(es, Profile.TodayCst, Meta.ValorEndlessRun);
                 if (newRec) Ui.Toast($"刷新本周无尽纪录：守住第 {b.EndlessClearedWaves} 波！", 240);
                 Meta.MarkSeen(es, b.Seen);
                 Profile.Save();
-                if (b.EndlessClearedWaves > 0) RankService.SubmitIfChanged();
+                if (b.EndlessClearedWaves > 0)
+                {
+                    RankService.SubmitIfChanged();
+                    SocialService.SyncSquadProgress(false);
+                }
                 _last = er;
                 return er;
             }
@@ -634,13 +674,19 @@ namespace Liangshan
             var r = Compute(b, win);
             Meta.Give(s, r);
             Meta.FinishMain(s, b.Stage, win, r, b.PortersKilled);
-            if (b.Stage.Mode == StageMode.Coop && win) s.CoopClears++;
+            if (b.Stage.Mode == StageMode.Main && win) Meta.AddSquadValor(s, Profile.TodayCst, Meta.ValorMainWin);
+            if (b.Stage.Mode == StageMode.Coop && win) { s.CoopClears++; Meta.AddSquadValor(s, Profile.TodayCst, Meta.ValorCoopWin); }
+            if (b.Stage.Mode == StageMode.Escort && b.PortersKilled > 0) Meta.AddSquadValor(s, Profile.TodayCst, Meta.ValorEscortRun);
             if (b.Stage.Mode == StageMode.Escort && b.PortersKilled > prevPorters)
                 Ui.Toast($"刷新生辰纲最高纪录：{b.PortersKilled} 担！", 230);
             Meta.MarkSeen(s, b.Seen);
             Profile.Save();
             if (win || (b.Stage.Mode == StageMode.Escort && b.PortersKilled > 0))
+            {
                 RankService.SubmitIfChanged();
+                SocialService.SyncSquadProgress(false);
+                SocialService.PublishShowcaseIfReady(false);
+            }
             if (r.Unlock.HasValue && r.First) _pendingReveal = r.Unlock;
             _last = r;
             return r;

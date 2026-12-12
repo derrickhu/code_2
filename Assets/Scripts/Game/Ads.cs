@@ -59,14 +59,14 @@ namespace Liangshan
         /// <summary>11. 主界面悬浮单格原生模板（可选；留空完全不创建，不影响界面）</summary>
         public const string CustomFloat = "";
 
-        /// <summary>游戏内全部 29 个激励视频细分埋点场景（与全工程 Ads.Show / FakeAd 调用点一一对齐，由 AdsIntegrityTests 自动校验）。</summary>
+        /// <summary>游戏内全部 30 个激励视频细分埋点场景（与全工程 Ads.Show / FakeAd 调用点一一对齐，由 AdsIntegrityTests 自动校验）。</summary>
         public static readonly string[] AllRewardedScenes =
         {
             "revive",
             "double", "lose_double",
             "reroll", "take_all",
             "reel_jackpot",
-            "start_2star", "swap_unit", "speed2", "auto_host", "wall_rescue",
+            "start_2star", "swap_unit", "speed2", "auto_host", "wall_rescue", "social_assist_borrow",
             "recruit", "totem_pull",
             "gear_box", "gear_temper", "gear_melt2", "gear_smith_wash", "gear_smith_craft", "gear_trial",
             "stamina", "shop_stamina", "shop_ingot", "welfare_double",
@@ -98,6 +98,7 @@ namespace Liangshan
                 case "speed2":
                 case "auto_host":
                 case "wall_rescue":
+                case "social_assist_borrow":
                     specific = BattleAssist;
                     break;
                 case "recruit":
@@ -151,7 +152,8 @@ namespace Liangshan
                 case "swap_unit":
                 case "speed2":
                 case "auto_host":
-                case "wall_rescue": return "reward_battle_assist";
+                case "wall_rescue":
+                case "social_assist_borrow": return "reward_battle_assist";
                 case "recruit":
                 case "totem_pull": return "reward_gacha_pull";
                 case "gear_box":

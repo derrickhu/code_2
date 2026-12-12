@@ -42,9 +42,11 @@ namespace Liangshan.Sim
         public int[] MechIds = new int[0];
         public int[] MechLvs = new int[0];
         public int StartCoins;
-        /// <summary>v1.2.0 双寨联防：借调兄台的 2 位 2★ 王牌好汉及兄台名号（常规模式为 null）。</summary>
+        /// <summary>v1.2.0 双寨联防 / v1.5.2 聚义借将：借调兄台王牌好汉、星级、等级及名号（未借将时为 null）。</summary>
         public HeroId[] CoopAllyHeroes;
         public string CoopAllyName;
+        public int CoopAllyStar = 2;
+        public int CoopAllyLv;
         public readonly List<string> StartPerks = new List<string>();
 
         public static Loadout Plain(HeroId[] lineup)
@@ -195,6 +197,14 @@ namespace Liangshan.Sim
         public int ShareRewardDay, ShareBragRewarded, ShareReviveRewarded;
         /// <summary>v1.5.0 梁山无尽守寨周榜状态（每周一 00:00 CST 重置本周最佳波次/击杀与领奖位，历史最高保留，每日 2 免费 + 2 广告次）。</summary>
         public int EndlessWeek, EndlessBestWave, EndlessBestKills, EndlessAllTimeWave, EndlessClaimed, EndlessTries, AdEndlessTries;
+        /// <summary>v1.5.2 Sprint E2 聚义社交（借将分红 / 3人聚义小队周宝箱 / 同袍互赞 / 群战报，零强制分享）。</summary>
+        public int AssistHeroId, AssistBorrowsToday, AdAssistBorrowsToday;
+        public string AssistFriendUid = "", AssistFriendName = "";
+        public int AssistFriendHero, AssistFriendLv, AssistFriendStar;
+        public int DividendPending, DividendClaimedToday, DividendTotalHelped;
+        public string SquadId = "", SquadCode = "";
+        public int SquadWeek, SquadValorSelf, SquadValorTeam, SquadChestMask;
+        public int PeerLikesToday, GroupShareDay, GroupShareCount;
     }
 
     public enum Cur { Ingot, Copper, Iron, Token, Stamina, Shard, Page, Tome, Silk, Meteor, GearBox, AnyShard, Refine, Hammer, ForgeStone }
@@ -377,6 +387,7 @@ namespace Liangshan.Sim
             if (s.Born == 0) s.Born = day + 1;
             RollSprint(s, day);
             EnsureEndlessWeek(s, day);
+            EnsureSquadWeek(s, day);
             int week = Math.Max(0, DayNo(s, day) - 1) / 7 + 1;
             if (s.ShardWeek != week)
             {
@@ -405,6 +416,10 @@ namespace Liangshan.Sim
             s.ShareRewardDay = day;
             s.ShareBragRewarded = 0;
             s.ShareReviveRewarded = 0;
+            s.AssistBorrowsToday = 0;
+            s.AdAssistBorrowsToday = 0;
+            s.DividendClaimedToday = 0;
+            s.PeerLikesToday = 0;
             EnsureClubDay(s, day);
             Progress(s, Act.Login);
         }

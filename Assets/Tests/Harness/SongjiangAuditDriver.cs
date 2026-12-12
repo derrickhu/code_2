@@ -231,6 +231,33 @@ namespace Songjiang.TestHarness
             },
             new AuditScenario
             {
+                Id = "modal_social_hall",
+                Label = "聚义堂 · 聚义借将与义气分红",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterSocialAssist,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_social_squad",
+                Label = "聚义堂 · 三人聚义小队周宝箱",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterSocialSquad,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_social_peers",
+                Label = "聚义堂 · 同袍互赞与荣耀战报",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterSocialPeers,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
                 Id = "battle_live",
                 Label = "实机战斗舞台（0.35s 动画活力实测）",
                 IsGameplayStage = true,
@@ -404,6 +431,63 @@ namespace Songjiang.TestHarness
             yield return null;
             if (Game.I?.Home?.Layer != null)
                 RankUi.Open(Game.I.Home.Layer, RankService.BoardEndless, null);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterSocialAssist()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 18;
+                s.Selected = 19;
+                s.DividendPending = 90;
+                s.DividendTotalHelped = 6;
+                s.SquadCode = "LS-8K9M";
+                s.SquadValorSelf = 420;
+                s.SquadValorTeam = 860;
+            }
+            yield return OpenHomeTab(HomeScreen.TabFort);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaSocialUi.Open(Game.I.Home.Layer, 0, null);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterSocialSquad()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 18;
+                s.Selected = 19;
+                s.SquadCode = "LS-8K9M";
+                s.SquadWeek = Meta.EndlessWeekOf(Profile.TodayCst);
+                s.SquadValorSelf = 420;
+                s.SquadValorTeam = 860;
+                s.SquadChestMask = 1;
+            }
+            yield return OpenHomeTab(HomeScreen.TabFort);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaSocialUi.Open(Game.I.Home.Layer, 1, null);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterSocialPeers()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                s.Cleared = 18;
+                s.Selected = 19;
+                s.EndlessAllTimeWave = 18;
+                s.PeerLikesToday = 1;
+            }
+            yield return OpenHomeTab(HomeScreen.TabFort);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaSocialUi.Open(Game.I.Home.Layer, 2, null);
             yield return new WaitForSecondsRealtime(0.25f);
         }
 

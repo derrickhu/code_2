@@ -29,6 +29,15 @@ namespace Liangshan
         public const string RankLikePath = Prefix + "/rank/like";
         public const string AvatarPath = Prefix + "/avatar";
         public const string GameClubSyncPath = Prefix + "/gameclub/sync";
+        public const string SocialAssistPublishPath = Prefix + "/social/assist/publish";
+        public const string SocialAssistListPath = Prefix + "/social/assist/list";
+        public const string SocialAssistBorrowPath = Prefix + "/social/assist/borrow";
+        public const string SocialDividendClaimPath = Prefix + "/social/dividend/claim";
+        public const string SocialSquadStatePath = Prefix + "/social/squad/state";
+        public const string SocialSquadCreatePath = Prefix + "/social/squad/create";
+        public const string SocialSquadJoinPath = Prefix + "/social/squad/join";
+        public const string SocialSquadLeavePath = Prefix + "/social/squad/leave";
+        public const string SocialSquadProgressPath = Prefix + "/social/squad/progress";
 
         /// <summary>
         /// 经分「通用游戏管理」纯旁路客户端接口路径（统一由 com.gp.publish-sdk 的 PublishSdkConfig 维护单一真相源）。

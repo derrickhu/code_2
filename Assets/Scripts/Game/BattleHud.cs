@@ -3431,8 +3431,11 @@ namespace Liangshan
                     Image bragPill = null;
                     shareBtn = Ui.Btn(c, "晒功劳簿", new Vector2(296, 124), new Vector2(0, btnY), Pal.Gold, () =>
                     {
+                        var sh = Meta.GetShowcaseHero(Profile.S);
+                        int shLv = Math.Max(1, Profile.S.HeroLv != null && (int)sh < Profile.S.HeroLv.Length ? Profile.S.HeroLv[(int)sh] : 1);
+                        string q = Meta.BuildAssistShareQuery(Backend.UserId, sh, shLv, RankService.MyName, "stage_brag", Meta.ShareBragCreativeId);
                         string title = meritQuote;
-                        WxProfile.SharePromo("stage_brag", title, Meta.ShareBragCreativeId, false, ok =>
+                        WxProfile.ShareSocialCard("stage_brag", title, q, Meta.ShareBragCreativeId, false, ok =>
                         {
                             if (!ok) { Ui.Toast("分享功劳簿给好友即可领每日好礼", 200); return; }
                             var srw = Meta.ClaimShareBragReward(Profile.S, Profile.Today);
@@ -3442,7 +3445,7 @@ namespace Liangshan
                                 Sfx.Play(Snd.Jackpot, 0.6f);
                                 if (bragPill) bragPill.gameObject.SetActive(false);
                                 Ui.SetBtnText(shareBtn, "已分享");
-                                Ui.Toast($"功劳簿已分享，获赠 {Meta.ShareBragIngots} 元宝！", 210);
+                                Ui.Toast($"功劳簿已分享，获赠 {Meta.ShareBragIngots} 元宝！好友点开还能借走你的王牌好汉！", 220);
                             }
                             else
                             {
@@ -3608,14 +3611,27 @@ namespace Liangshan
                 Ui.Btn(c, "去养成", new Vector2(280, 124), new Vector2(threeBtns ? 0 : -170, -640), Pal.Hex("F2B632"), () => Leave(1), 44);
                 Ui.Btn(c, "返回", new Vector2(260, 124), new Vector2(threeBtns ? 330 : 170, -640), Pal.Slate, () => Leave(2), 44);
 
-                // 战败情绪高峰主动社交裂变入口：喊兄弟来救宋江（每日首次送 10 体力，零强制、绝不挤压主按钮）
+                // 战败情绪高峰双轻社交破局入口（零强制）：左「借4★好友神将破关」直通聚义借将，右「喊兄弟救宋江」每日领 10 体力
                 bool canAssistReward = Meta.CanClaimShareReviveReward(Profile.S, Profile.Today);
+                bool showBorrowCta = B.Stage.Mode == StageMode.Main && Meta.SocialUnlocked(Profile.S);
                 RectTransform assistBtn = null;
                 Image assistPill = null;
+                if (showBorrowCta)
+                {
+                    var borrowBtn = Ui.Btn(c, "借4★好友神将破关", new Vector2(374, 86), new Vector2(-196, -772), Pal.Gold, () =>
+                    {
+                        Game.I.Settle(B, false);
+                        CloseModal();
+                        Game.I.ShowHome(HomeScreen.TabBattle);
+                        if (Game.I.Home != null && Game.I.Home.Layer != null)
+                            MetaSocialUi.Open(Game.I.Home.Layer, 0, () => Game.I.Home?.Rebuild(false));
+                    }, 28, "ic_flag", Pal.Hex("4D2404"));
+                    Ui.AttachButtonSheen(borrowBtn, 3.2f, 0.25f);
+                }
                 string assistLabel = canAssistReward
-                    ? $"喊兄弟救宋江 · 分享领 {Meta.ShareReviveStamina} 体力"
-                    : "喊兄弟来助阵 · 邀好友一起破阵";
-                assistBtn = Ui.Btn(c, assistLabel, new Vector2(760, 86), new Vector2(0, -772), Pal.Orange, () =>
+                    ? (showBorrowCta ? $"喊兄弟救宋江 (+{Meta.ShareReviveStamina}体力)" : $"喊兄弟救宋江 · 分享领 {Meta.ShareReviveStamina} 体力")
+                    : (showBorrowCta ? "喊兄弟助阵破关" : "喊兄弟来助阵 · 邀好友一起破阵");
+                assistBtn = Ui.Btn(c, assistLabel, new Vector2(showBorrowCta ? 374 : 760, 86), new Vector2(showBorrowCta ? 196 : 0, -772), Pal.Orange, () =>
                 {
                     string shareTitle = isEndless
                         ? $"我在《宋江别慌张》无尽守寨迎战全服周榜！快来帮兄弟借一波援军！"
@@ -3637,12 +3653,12 @@ namespace Liangshan
                             Ui.Toast("求助帖已发出，邀好友一起来破阵！", 200);
                         }
                     });
-                }, 31);
+                }, showBorrowCta ? 27 : 31);
                 if (canAssistReward)
                 {
-                    assistPill = Ui.Pill(assistBtn, new Vector2(138, 36), new Vector2(310, 42), Ui.PillStyle.Crimson, "defeatSharePill");
+                    assistPill = Ui.Pill(assistBtn, new Vector2(126, 34), new Vector2(showBorrowCta ? 120 : 310, 42), Ui.PillStyle.Crimson, "defeatSharePill");
                     assistPill.raycastTarget = false;
-                    Ui.Outlined(assistPill.transform, "每日1次", 19, Color.white, Vector2.zero, new Vector2(118, 30), Pal.RedDeep, 1.4f).raycastTarget = false;
+                    Ui.Outlined(assistPill.transform, "每日1次", 18, Color.white, Vector2.zero, new Vector2(110, 28), Pal.RedDeep, 1.4f).raycastTarget = false;
                 }
                 if (_v.Auto != null) Tween.Run(c, 3f, k => { }, () => { Game.I.Settle(B, false); Game.I.OnAutoDone(false); });
             }

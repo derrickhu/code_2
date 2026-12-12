@@ -318,15 +318,24 @@ namespace Liangshan.Sim
                 _bondFlyCav += bd.FlyCav;
             }
             for (int i = 0; i < Layout.BaseSlots; i++) AddSlot();
-            // v1.2.0 双寨联防：右翼预置兄台 2 位 2★ 王牌助阵好汉（0 秒即开战，支持倍速/暂停）
-            if (Stage.Mode == StageMode.Coop && Lo.CoopAllyHeroes != null && Lo.CoopAllyHeroes.Length > 0)
+            // v1.2.0 双寨联防（2 位 2★ 兄台助阵）/ v1.5.2 聚义借将主线助战（1 位 3★~4★ 好友神将 0 秒登场）
+            if (Lo.CoopAllyHeroes != null && Lo.CoopAllyHeroes.Length > 0)
             {
-                int count = Math.Min(2, Lo.CoopAllyHeroes.Length);
-                int startSlot = Math.Max(0, Slots.Count - count);
-                for (int i = 0; i < count; i++)
+                if (Stage.Mode == StageMode.Coop)
                 {
-                    var sl = Slots[startSlot + i];
-                    sl.Unit = new Unit { Id = _nextId++, Hero = Lo.CoopAllyHeroes[i], Star = 2, IsAlly = true };
+                    int count = Math.Min(2, Lo.CoopAllyHeroes.Length);
+                    int startSlot = Math.Max(0, Slots.Count - count);
+                    for (int i = 0; i < count; i++)
+                    {
+                        var sl = Slots[startSlot + i];
+                        sl.Unit = new Unit { Id = _nextId++, Hero = Lo.CoopAllyHeroes[i], Star = 2, IsAlly = true };
+                    }
+                }
+                else if (Stage.Mode == StageMode.Main && Slots.Count > 0)
+                {
+                    int allyStar = Math.Max(3, Math.Min(4, Lo.CoopAllyStar > 0 ? Lo.CoopAllyStar : 4));
+                    var sl = Slots[Slots.Count - 1];
+                    sl.Unit = new Unit { Id = _nextId++, Hero = Lo.CoopAllyHeroes[0], Star = allyStar, IsAlly = true };
                 }
             }
             // v1.4.0 Sprint D3：极速波次跃迁（直冲第 3 波，附带充沛银两与起步主力，75~90s 爽快完赛）
@@ -716,7 +725,7 @@ namespace Liangshan.Sim
         {
             if (Phase != Phase.Running || SwappedOnce || slot < 0 || slot >= Slots.Count) return false;
             var u = Slots[slot].Unit;
-            if (u == null || u.Star < 2) return false;
+            if (u == null || u.Star < 2 || u.IsAlly) return false;
             foreach (var h in Lineup) if (Defs.Hero(h).Carry && h != u.Hero) return true;
             return false;
         }

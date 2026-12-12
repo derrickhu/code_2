@@ -17,6 +17,17 @@ const { handlePull, handlePush } = require('./lib/save');
 const { handleRankSubmit, handleRankList, handleRankLike } = require('./lib/rank');
 const { handleAvatar } = require('./lib/avatar');
 const { handleGameClubSync } = require('./lib/game-club');
+const {
+  handleSocialAssistPublish,
+  handleSocialAssistList,
+  handleSocialAssistBorrow,
+  handleSocialDividendClaim,
+  handleSocialSquadState,
+  handleSocialSquadCreate,
+  handleSocialSquadJoin,
+  handleSocialSquadLeave,
+  handleSocialSquadProgress,
+} = require('./lib/social');
 const { respond, parseEvent, preflight } = require('./lib/http');
 
 const ROUTES = {
@@ -30,6 +41,15 @@ const ROUTES = {
   'POST /rank/like': handleRankLike,
   'POST /avatar': handleAvatar,
   'POST /gameclub/sync': handleGameClubSync,
+  'POST /social/assist/publish': handleSocialAssistPublish,
+  'POST /social/assist/list': handleSocialAssistList,
+  'POST /social/assist/borrow': handleSocialAssistBorrow,
+  'POST /social/dividend/claim': handleSocialDividendClaim,
+  'POST /social/squad/state': handleSocialSquadState,
+  'POST /social/squad/create': handleSocialSquadCreate,
+  'POST /social/squad/join': handleSocialSquadJoin,
+  'POST /social/squad/leave': handleSocialSquadLeave,
+  'POST /social/squad/progress': handleSocialSquadProgress,
 };
 
 exports.main = async (event, context) => {
