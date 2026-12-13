@@ -25,7 +25,7 @@ namespace Liangshan
         public static void WelfareBottomTabs(Transform p, Transform layer, float panelHalfH, int activeTab)
         {
             int today = Profile.Today;
-            int welBadge = (Meta.CanWelfare(S, today) ? 1 : 0) + Meta.AdBoxBadge(S);
+            int welBadge = (Meta.CanWelfare(S, today) ? 1 : 0) + Meta.AdBoxBadge(S) + Meta.PassBadge(S);
             int clubBadge = Meta.ClubClaimableCount(S, today) + (S.ClubJoined == 0 && S.ClubSeen == 0 ? 1 : 0);
             int revisitBadge = Meta.CanClaimRevisit(S, today, WxProfile.IsFromRevisitShortcut) ? 1 : 0;
             int signBadge = Meta.CanSign(S, today) ? 1 : 0;

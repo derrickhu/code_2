@@ -205,6 +205,8 @@ namespace Liangshan.Sim
         public string SquadId = "", SquadCode = "";
         public int SquadWeek, SquadValorSelf, SquadValorTeam, SquadChestMask;
         public int PeerLikesToday, GroupShareDay, GroupShareCount;
+        /// <summary>v1.5.8 Wave A：14 日纯 IAA 聚义战令（轮次、经验、免费轨领奖位、进阶轨激活态、进阶轨领奖位、本轮累计观影数）。</summary>
+        public int PassRound, PassExp, PassFreeBits, PassAdvUnlocked, PassAdvBits, PassAdCount;
     }
 
     public enum Cur { Ingot, Copper, Iron, Token, Stamina, Shard, Page, Tome, Silk, Meteor, GearBox, AnyShard, Refine, Hammer, ForgeStone }
@@ -386,6 +388,7 @@ namespace Liangshan.Sim
         {
             if (s.Born == 0) s.Born = day + 1;
             RollSprint(s, day);
+            RollPass(s, day);
             EnsureEndlessWeek(s, day);
             EnsureSquadWeek(s, day);
             int week = Math.Max(0, DayNo(s, day) - 1) / 7 + 1;
@@ -1549,6 +1552,7 @@ namespace Liangshan.Sim
             s.Task[i] += n;
             if (i < s.Life.Length) s.Life[i] += n;
             if (i < s.SprintAct.Length) s.SprintAct[i] += n;
+            AddPassExpForAct(s, a, n);
         }
 
         public static int TaskCount(SaveData s, int i) => Math.Min(Tasks[i].Need, s.Task[(int)Tasks[i].Kind]);

@@ -426,7 +426,7 @@ namespace Liangshan.Sim
 
         public static readonly int[] AdBoxNeed = { 1, 3, 6, 10 };
 
-        static readonly string[] AdBoxTierNames = { "招募令箱", "神兵宝箱", "锻造豪礼", "传说天书" };
+        static readonly string[] AdBoxTierNames = { "首看破冰礼", "神兵宝箱", "锻造豪礼", "传说天书" };
 
         /// <summary>今日已完整观看的激励视频总次数（复用每日 Act.Ad 计数，零点随 RollDay 清零）。</summary>
         public static int AdWatchToday(SaveData s) =>
@@ -436,7 +436,8 @@ namespace Liangshan.Sim
         {
             switch (k)
             {
-                case 0: return new[] { Tk(1), Cp(1000) };
+                // v1.5.8 Wave A 零广破冰礼升级：首看 1 次视频即送万能传说碎片×3 + 招募令×1 + 元宝×50，强力撬动 65% 零广告用户首曝！
+                case 0: return new[] { new Item(Cur.AnyShard, 3), Tk(1), Ig(50) };
                 case 1: return new[] { new Item(Cur.GearBox, 1), new Item(Cur.Ingot, 80) };
                 case 2: return new[] { Tk(2), new Item(Cur.ForgeStone, 4), new Item(Cur.Ingot, 120) };
                 default: return new[] { new Item(Cur.Tome, 1), new Item(Cur.Meteor, 10), new Item(Cur.Ingot, 200) };
@@ -466,9 +467,9 @@ namespace Liangshan.Sim
             return n;
         }
 
-        /// <summary>福利入口总红点数：免费每日福利 + 已达档可领的观影豪礼宝箱 + 下拉复访当前可领礼。</summary>
+        /// <summary>福利入口总红点数：免费每日福利 + 已达档可领的观影豪礼宝箱 + 下拉复访当前可领礼 + 14日战令可领奖。</summary>
         public static int WelfareTotalBadge(SaveData s, int today, bool fromShortcut = false) =>
-            (CanWelfare(s, today) ? 1 : 0) + AdBoxBadge(s) + (CanClaimRevisit(s, today, fromShortcut) ? 1 : 0);
+            (CanWelfare(s, today) ? 1 : 0) + AdBoxBadge(s) + (CanClaimRevisit(s, today, fromShortcut) ? 1 : 0) + PassBadge(s);
 
         // ---------------- 微信下拉 / 我的小程序复访特权礼（V9-1） ----------------
 

@@ -294,6 +294,24 @@ namespace Songjiang.TestHarness
             },
             new AuditScenario
             {
+                Id = "modal_welfare_v158",
+                Label = "每日福利 · 首看破冰礼与14日战令入口",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterWelfareV158,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
+                Id = "modal_battle_pass_v158",
+                Label = "14日聚义战令 · 纯IAA双轨界面",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterBattlePassV158,
+                ExitRoutine = CloseModalsAndRestoreMidgame,
+            },
+            new AuditScenario
+            {
                 Id = "battle_live",
                 Label = "实机战斗舞台（0.35s 动画活力实测）",
                 IsGameplayStage = true,
@@ -582,6 +600,44 @@ namespace Songjiang.TestHarness
             yield return null;
             if (Game.I?.Home?.Layer != null)
                 MetaUi.Idle(Game.I.Home.Layer);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterWelfareV158()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                Meta.RollDay(s, Profile.Today);
+                if (s.Task != null && (int)Act.Ad < s.Task.Length) s.Task[(int)Act.Ad] = 0;
+                s.PassExp = 240;
+                s.PassFreeBits = 1;
+                s.PassAdCount = 1;
+                s.PassAdvUnlocked = 0;
+            }
+            yield return OpenHomeTab(HomeScreen.TabBattle);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaUi.Welfare(Game.I.Home.Layer);
+            yield return new WaitForSecondsRealtime(0.25f);
+        }
+
+        IEnumerator EnterBattlePassV158()
+        {
+            var s = Profile.S;
+            if (s != null)
+            {
+                Meta.RollDay(s, Profile.Today);
+                if (s.Task != null && (int)Act.Ad < s.Task.Length) s.Task[(int)Act.Ad] = 1;
+                s.PassExp = 360;
+                s.PassFreeBits = 1;
+                s.PassAdCount = 1;
+                s.PassAdvUnlocked = 0;
+            }
+            yield return OpenHomeTab(HomeScreen.TabBattle);
+            yield return null;
+            if (Game.I?.Home?.Layer != null)
+                MetaUi.BattlePass(Game.I.Home.Layer);
             yield return new WaitForSecondsRealtime(0.25f);
         }
 

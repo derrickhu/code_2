@@ -912,7 +912,9 @@ namespace Liangshan
                     if (r.Items[ri].Cur == Cur.Copper) { baseCopper = r.Items[ri].N; break; }
                 }
                 int extraCopper = Math.Max(0, Mathf.RoundToInt(baseCopper * (Meta.IdleAdMultiplier - 1f)));
-                string adKicker = extraCopper > 0 ? $"看视频多领 +{Ui.Num(extraCopper)} 铜钱" : "看视频享 2.5 倍暴击";
+                string adKicker = Meta.IsDailyFirstAdAvailable(S)
+                    ? "首看加赠破冰礼 · 2.5 倍巡山暴击"
+                    : extraCopper > 0 ? $"看视频多领 +{Ui.Num(extraCopper)} 铜钱" : "看视频享 2.5 倍暴击";
                 var adLead = Ui.Label(wrap, adKicker, 22, Pal.Hex("B8520E"),
                     new Vector2(148f, -216f), new Vector2(276f, 38f), TextAnchor.MiddleLeft, Fonts.Heavy);
                 adLead.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -2057,7 +2059,7 @@ namespace Liangshan
             {
                 var pushBtn = Ui.Btn(p, "冲刺纪录", new Vector2(296f, 108f), new Vector2(-212f, -338f), Pal.Azure, () => Game.I.StartEscort(), 34);
                 GuideAnchor.Bind(pushBtn, "escort_start_btn");
-                string adTxt = canAd ? $"免费加扫 ({adLeft}/{Meta.AdEscortTriesMax})" : "今日扫荡已完";
+                string adTxt = canAd ? $"视频加扫 ({adLeft}/{Meta.AdEscortTriesMax})" : "今日扫荡已完";
                 Ui.Btn(p, adTxt, new Vector2(420f, 108f), new Vector2(158f, -338f), canAd ? Pal.Green : Pal.Slate, () =>
                 {
                     if (!canAd) return;
@@ -2075,7 +2077,7 @@ namespace Liangshan
             }
             else
             {
-                string btnTxt = left > 0 ? $"出发劫纲（剩 {left} 次）" : canAd ? $"免费加次 ({adLeft}/{Meta.AdEscortTriesMax})" : "今日已用完";
+                string btnTxt = left > 0 ? $"出发劫纲（剩 {left} 次）" : canAd ? $"视频加次 ({adLeft}/{Meta.AdEscortTriesMax})" : "今日已用完";
                 Color btnCol = left > 0 ? Pal.Gold : canAd ? Pal.Green : Pal.Slate;
                 var startBtn = Ui.Btn(p, btnTxt, new Vector2(480f, 112f), new Vector2(0f, -338f), btnCol, () =>
                 {

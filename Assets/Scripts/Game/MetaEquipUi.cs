@@ -193,7 +193,7 @@ namespace Liangshan
                     new Vector2(-46f, 24f), new Vector2(520f, 40f), TextAnchor.MiddleLeft, Fonts.Heavy);
                 Ui.Label(tCard.transform, $"立刻激活更高属性并保底神兵特效（今日 {tLeft}/{Meta.AdTemperMax}）", 21, Pal.Hex("8C4C24"),
                     new Vector2(-46f, -20f), new Vector2(540f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy);
-                Ui.Btn(tCard.transform, "免费淬炼", new Vector2(214f, 84f), new Vector2(316f, 0f), Pal.Green, () =>
+                Ui.Btn(tCard.transform, "视频淬炼", new Vector2(214f, 84f), new Vector2(316f, 0f), Pal.Green, () =>
                 {
                     Ads.Show("gear_temper", () =>
                     {

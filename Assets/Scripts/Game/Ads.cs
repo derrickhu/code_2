@@ -70,7 +70,7 @@ namespace Liangshan
             "start_2star", "swap_unit", "speed2", "auto_host", "wall_rescue", "social_assist_borrow",
             "recruit", "totem_pull",
             "gear_box", "gear_temper", "gear_melt2", "gear_smith_wash", "gear_smith_craft", "gear_trial",
-            "stamina", "shop_stamina", "shop_ingot", "welfare_double",
+            "stamina", "shop_stamina", "shop_ingot", "welfare_double", "pass_unlock",
             "idle", "main_sweep", "daily_extra", "escort_extra", "coop_extra_try", "endless_extra",
         };
 
@@ -118,6 +118,7 @@ namespace Liangshan
                 case "shop_stamina":
                 case "shop_ingot":
                 case "welfare_double":
+                case "pass_unlock":
                     specific = Supply;
                     break;
                 case "idle":
@@ -166,7 +167,8 @@ namespace Liangshan
                 case "stamina":
                 case "shop_stamina":
                 case "shop_ingot":
-                case "welfare_double": return "reward_supply";
+                case "welfare_double":
+                case "pass_unlock": return "reward_supply";
                 case "idle":
                 case "main_sweep":
                 case "daily_extra":

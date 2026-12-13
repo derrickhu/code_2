@@ -2249,7 +2249,7 @@ namespace Liangshan
             Action refresh = () =>
             {
                 int left = B.RerolledOnce ? 0 : 1;
-                watch.text = showTakeAll ? "天降神运！可一次性收下全部 3 张强化" : $"当局剩余刷新次数 {left}/1";
+                watch.text = showTakeAll ? "天降神运！可一次性收下全部 3 张强化" : $"看视频换一组强化 · 剩余 {left}/1";
                 if (reroll)
                 {
                     reroll.gameObject.SetActive(left > 0 && !star);
@@ -2258,7 +2258,7 @@ namespace Liangshan
                 if (takeAll) takeAll.gameObject.SetActive(showTakeAll);
                 watch.gameObject.SetActive(!star);
             };
-            reroll = Ui.Btn(c, "刷新", new Vector2(320, 102), new Vector2(showTakeAll ? -196 : 0, -476), Pal.Teal, () =>
+            reroll = Ui.Btn(c, "视频刷新", new Vector2(320, 102), new Vector2(showTakeAll ? -196 : 0, -476), Pal.Teal, () =>
             {
                 if (B.RerolledOnce || Ads.IsBusy || _modalKind != "cards" || B.Phase != Phase.Choosing || B.Choices == null) return;
                 FakeAd("reroll", () =>
@@ -3415,6 +3415,7 @@ namespace Liangshan
                 Sfx.Play(Snd.Jackpot, 0.6f);
                 bool doubled = false;
                 RectTransform dbl = null;
+                Image firstAdPill = null;
                 float btnY = (tallRewards ? -628f : -540f) - dropExtra;
                 bool guideWinLoop = B.Stage.Mode == StageMode.Main && B.Stage.No == 1 && Profile.S.GuideStage < Meta.GuideLoopDone;
                 dbl = Ui.Btn(c, r.First ? "双倍军饷" : "双倍领取",
@@ -3427,11 +3428,18 @@ namespace Liangshan
                         if (doubled || !c || _modal != c) return;
                         doubled = true;
                         Game.I.GiveAgain(r);
+                        if (firstAdPill) firstAdPill.gameObject.SetActive(false);
                         if (dbl) Ui.SetBtnText(dbl, "已双倍");
                         Ui.Toast(r.First ? "铜钱精铁碎片已双倍入库" : "奖励已翻倍", 200);
                         Sfx.Play(Snd.Jackpot, 0.6f);
                     });
                 }, guideWinLoop ? 40 : 36, "ic_ad");
+                if (Meta.IsDailyFirstAdAvailable(Profile.S))
+                {
+                    firstAdPill = Ui.Pill(dbl, new Vector2(216, 38), new Vector2(0, 62), Ui.PillStyle.Gold, "winFirstAdPill");
+                    firstAdPill.raycastTarget = false;
+                    Ui.Outlined(firstAdPill.transform, "首看加赠破冰礼", 19, Pal.Hex("FFFBE0"), Vector2.zero, new Vector2(196, 32), Pal.Hex("4A2404"), 1.5f).raycastTarget = false;
+                }
 
                 if (!guideWinLoop)
                 {
@@ -3486,6 +3494,13 @@ namespace Liangshan
                     Game.I.ShowHome();
                     if (!doubled && !guideWinLoop) Ads.TryInterstitial("win_return");
                 }, guideWinLoop ? 42 : 44, null, guideWinLoop ? Pal.Hex("542F06") : (Color?)null);
+                if (B.Stage.Mode == StageMode.Main && B.Stage.No <= 2 && Meta.ShouldShowTomorrowVictoryHook(Profile.S, Profile.Today))
+                {
+                    var d1Hook = Ui.Pill(c, new Vector2(820f, 48f), new Vector2(0f, btnY - 96f), Ui.PillStyle.Obsidian, "winTomorrowHook");
+                    d1Hook.raycastTarget = false;
+                    Ui.Outlined(d1Hook.transform, "明日登录直领史诗【武松】+ 5 招募令 · 离线巡山持续攒铜钱", 22, Pal.Hex("FFE694"),
+                        Vector2.zero, new Vector2(790f, 38f), Pal.Hex("121E2C"), 1.6f).raycastTarget = false;
+                }
                 if (guideWinLoop && _v.Auto == null)
                 {
                     Tween.Run(c, 0.62f, _ => { }, () =>

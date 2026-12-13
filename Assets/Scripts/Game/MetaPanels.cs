@@ -366,6 +366,8 @@ namespace Liangshan
 
         // ---------------- 装备箱 ----------------
 
+        static float _gearBoxAdArmAt;
+
         public static void GearBox(Transform layer, Action changed = null)
         {
             float before = Meta.TeamPower(S);
@@ -448,7 +450,12 @@ namespace Liangshan
             if (S.GearBoxes > 0)
             {
                 var clBtn = Ui.Btn(p, "关闭", new Vector2(280, 96), new Vector2(-206, botY), Pal.Slate, () => Close((RectTransform)layer.Find("modal_gearbox")), 34);
-                var agBtn = Ui.Btn(p, $"再开一个（{S.GearBoxes}）", new Vector2(420, 96), new Vector2(166, botY), Pal.Gold, () => GearBox(layer, changed), 34, "ic_gearbox");
+                var agBtn = Ui.Btn(p, $"再开一个（{S.GearBoxes}）", new Vector2(420, 96), new Vector2(166, botY), Pal.Gold, () =>
+                {
+                    // 开完最后一个库存箱切到视频按钮时，加 0.85s 防连点误触保护，杜绝玩家连点误弹广告导致 52% 低完播
+                    if (S.GearBoxes <= 1) _gearBoxAdArmAt = Time.realtimeSinceStartup + Meta.GearBoxAdGuardSec;
+                    GearBox(layer, changed);
+                }, 34, "ic_gearbox");
                 GuideAnchor.Bind(clBtn, "gearbox_ok_btn");
                 GuideAnchor.Bind(agBtn, "gearbox_again_btn");
             }
@@ -457,8 +464,14 @@ namespace Liangshan
                 int adLeft = Meta.AdGearBoxMax - S.AdGearBox;
                 var okBtn = Ui.Btn(p, "好的", new Vector2(280, 96), new Vector2(-190, botY), Pal.Azure, () => Close((RectTransform)layer.Find("modal_gearbox")), 36);
                 GuideAnchor.Bind(okBtn, "gearbox_ok_btn");
-                Ui.Btn(p, $"免费再开 ({adLeft})", new Vector2(380, 96), new Vector2(166, botY), Pal.Green, () =>
+                Ui.Btn(p, $"视频再开 ({adLeft})", new Vector2(380, 96), new Vector2(166, botY), Pal.Green, () =>
                 {
+                    if (Meta.IsGearBoxAdGuardActive(Time.realtimeSinceStartup, _gearBoxAdArmAt))
+                    {
+                        _gearBoxAdArmAt = 0f;
+                        Ui.Toast("库存宝箱已开完 · 再点一次看视频领神兵箱", 210f);
+                        return;
+                    }
                     Ads.Show("gear_box", () =>
                     {
                         S.AdGearBox++;
