@@ -480,6 +480,8 @@ namespace Liangshan
 
         public void QuitFromPause()
         {
+            if (_battle != null && _battle.B != null && !_settled)
+                Analytics.LevelFail("quit", _battle.B.Wave, _battle.B.Kills);
             bool refund = CanRefundStamina();
             if (refund)
             {

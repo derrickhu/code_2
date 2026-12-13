@@ -447,7 +447,8 @@ namespace Liangshan
             if (!frozen && _awakenSlowT > 0f) _awakenSlowT = Mathf.Max(0f, _awakenSlowT - Time.unscaledDeltaTime);
             float guideMul = Hud != null ? Hud.GuideSlowMo : 1f;
             float awakenMul = _awakenSlowT > 0f ? 0.22f : 1f;
-            Time.timeScale = frozen ? 0f : Speed * SlowMo() * guideMul * awakenMul;
+            float playSpd = Defs.EffectivePlaybackScale(Speed, B.Stage, Tutorial);
+            Time.timeScale = frozen ? 0f : playSpd * SlowMo() * guideMul * awakenMul;
             if (running)
             {
                 float dt = Mathf.Min(Time.deltaTime, 0.05f);
@@ -2238,6 +2239,22 @@ namespace Liangshan
                         return true;
                     }
             a = b = default;
+            return false;
+        }
+
+        /// <summary>v1.5.6 P0：教学第 3 步（拖拽合成）超时自动救场，复用 B.Drop 完整触发升星特效、音效与 MergesDone++。</summary>
+        public bool AutoMergeFirstPair()
+        {
+            if (B == null) return false;
+            for (int i = 0; i < B.Slots.Count; i++)
+                for (int j = i + 1; j < B.Slots.Count; j++)
+                    if (B.CanMerge(i, j))
+                    {
+                        _tapMergeSrc = -1;
+                        foreach (var s in _slots) s.Highlight(0);
+                        B.Drop(i, j);
+                        return true;
+                    }
             return false;
         }
 

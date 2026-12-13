@@ -192,9 +192,9 @@ namespace Liangshan.Sim
         public float GlobalHpMul = 1.00f;
         public float GlobalAtkMul = 1.00f;
 
-        /// <summary>200 关血量微调折线锚点与关间保底递增率（前 15 关丝滑爽推，16~100 关纠偏中后期平推与倒挂，101~200 关百关深水区对齐满维养成）。</summary>
+        /// <summary>200 关血量微调折线锚点与关间保底递增率（v1.5.6 P1 回调 L15/25/60/80/100 过厚血量消除 4~5 分钟单局疲劳，守住 L5/L10/L40 与 101~200 关策略卡点）。</summary>
         public float[] HpTuneStages = { 1f, 3f, 5f, 10f, 15f, 25f, 40f, 60f, 80f, 100f, 125f, 150f, 175f, 200f };
-        public float[] HpTuneValues = { 1.44f, 1.62f, 2.42f, 2.84f, 2.28f, 2.60f, 2.88f, 3.22f, 2.98f, 2.02f, 7.20f, 7.80f, 9.20f, 7.50f };
+        public float[] HpTuneValues = { 1.44f, 1.56f, 2.42f, 2.84f, 2.16f, 2.38f, 2.88f, 2.88f, 2.56f, 1.86f, 7.20f, 7.80f, 8.80f, 7.90f };
         public float StageMinStep1To5 = 1.13f;
         public float StageMinStep6To15 = 1.095f;
         public float StageMinStep16Plus = 1.036f;

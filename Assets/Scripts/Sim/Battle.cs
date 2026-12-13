@@ -373,10 +373,9 @@ namespace Liangshan.Sim
         public int EnhanceCost => Defs.EnhanceCost(Enhances);
         public int SummonsToNextSlot => Slots.Count >= Layout.MaxSlots ? 0 : Defs.SummonsPerSlot - Recruited % Defs.SummonsPerSlot;
         /// <summary>
-        /// v1.0.12 前 4 关黄金节奏提速（消除前 30 秒空等与 L2-L4 拖沓疲劳）：
-        /// - 第 1 关 5 波紧致节奏（×0.56），配合开局 165 银两 + 教学后自动免费 1.5x，实机 ~55~68s 畅快首通；
-        /// - 第 2 关 5 波（×0.72）~75~88s、第 3 关 6 波（×0.76）~90~105s、第 4 关 7 波（×0.84）~110~125s，6 分钟内顺滑冲进 L4-L5 留存拐点；
-        /// - 第 5 关起恢复完整 10 波与标准波次时长，守住中后期策略深度。
+        /// v1.0.12 / v1.5.6 前 4 关黄金节奏提速 + 中后期稳定防叠波上限：
+        /// - 第 1~4 关保持 5/5/6/7 波紧致爽局（×0.56 / ×0.72 / ×0.76 / ×0.84）；
+        /// - 第 5 关起保留完整 24s 兜底波次上限（绝不畸变 AOE 密度或叠波压墙），实机节奏提速由 BattleView.MidLateTempoScale(1.16×) 零失真承接。
         /// </summary>
         float StageWaveTime => Stage.Mode == StageMode.Main
             ? (Stage.No == 1 ? Defs.WaveTime * 0.56f

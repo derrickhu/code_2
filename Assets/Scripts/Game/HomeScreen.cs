@@ -755,9 +755,9 @@ namespace Liangshan
             pwLbl.rectTransform.sizeDelta = new Vector2(pwW + 12f, 48f);
             pwLbl.rectTransform.anchoredPosition = new Vector2(-totalPwW * 0.5f + swSz + swGap + (pwW + 12f) * 0.5f, 1f);
 
-            // 4) 底部核心行动区：全场唯一鎏金焦点「开始挑战」主按钮 + 左右切关三角箭头 + 左侧已通高关「极速跃迁3波」开关
+            // 4) 底部核心行动区：全场唯一鎏金焦点「开始挑战」主按钮 + 左右切关三角箭头 + 左侧已通高关「极速跃迁3波」开关（v1.5.6 P1 默认开启省时爽刷）
             bool canLeapMain = Meta.CanWaveLeapMain(S, S.Selected);
-            bool leapMainOn = canLeapMain && PlayerPrefs.GetInt("wave_leap_main", 0) != 0;
+            bool leapMainOn = canLeapMain && PlayerPrefs.GetInt("wave_leap_main", 1) != 0;
             var start = Ui.SubBtn(_page, leapMainOn ? "极速开战" : "开始挑战", "ic_wine", Meta.BattleStamina.ToString(), new Vector2(468f, 142f), Vector2.zero,
                 Pal.Gold, () => Game.I.StartLevel(S.Selected, false, false, leapMainOn), 50, 26, true);
             start.anchorMin = start.anchorMax = new Vector2(0.5f, 0f);

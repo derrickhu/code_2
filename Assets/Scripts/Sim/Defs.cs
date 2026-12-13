@@ -1824,7 +1824,8 @@ namespace Liangshan.Sim
         static readonly int[] NormalStageEliteWaves = { 4, 9 };
         static readonly int[] Lv1EliteWaves = { 4 };
         static readonly int[] Lv2EliteWaves = { 4 };
-        static readonly int[] Lv3EliteWaves = { 4, 6 };
+        // v1.5.6 P0：拆除第 3 关第 6 波“狂暴+压轴精英”双叠暗雷（原 12-12~13 线上 L3 通关率从 83% 跌至 50%），保留第 4 波守关精英保爽感
+        static readonly int[] Lv3EliteWaves = { 4 };
         static readonly int[] Lv4EliteWaves = { 4, 7 };
         public static float BossPace => Balance.Current.WaveStage.BossPace;
         static readonly Role[] BuffCycle = { Sim.Role.Mage, Sim.Role.Archer, Sim.Role.Fighter, Sim.Role.Bomber, Sim.Role.Control, Sim.Role.Archer, Sim.Role.Mage, Sim.Role.Fighter };
@@ -1919,6 +1920,8 @@ namespace Liangshan.Sim
             float a = Meta.ExpectedWall(n) * slope * ws.GlobalAtkMul;
             // v1.0.12 第2关压缩至 5 波爽局：拆墙伤害微调 0.86×，确保首抽花荣后的休闲新手稳健高血量通关直奔首日十连
             if (n == 2) a *= 0.86f;
+            // v1.5.6 P0：第3关为跨过“通3关留存魔法线”关键关，拆墙伤害微调 0.90× 防连跪弃坑
+            if (n == 3) a *= 0.90f;
             // 第4关移速放慢后，白板号会靠多出来的走位时间滚起阵容。拆墙伤害略抬，让摸到寨墙的官军能把这关压回去。
             if (n == 4) a *= 1.22f;
             return a;
@@ -2007,6 +2010,20 @@ namespace Liangshan.Sim
         public static int LevelCount => Levels.Length;
         public static LevelDef Level(int no) => Levels[System.Math.Max(1, System.Math.Min(no, Levels.Length)) - 1];
 
+        /// <summary>
+        /// v1.5.6 P1 零物理失真的中后期行军快拍系数：
+        /// L5+ 主线及副副本在非教学期以 1.16× 实机节拍推进（不改刷怪间距、不畸变 AOE 密度或波次压墙，纯粹压缩 4~5 分钟单局疲劳）：
+        /// 免费 1.5× 实效 1.74×（~2.2~2.5 分钟完赛），广告 2.0× 实效 2.32×（~1.7~1.9 分钟完赛），爽感与广告意愿同步拉升。
+        /// </summary>
+        public const float MidLateTempoScale = 1.16f;
+
+        public static float EffectivePlaybackScale(float uiSpeed, LevelDef stage, bool tutorial)
+        {
+            if (tutorial || stage == null) return uiSpeed;
+            bool midLate = stage.Mode != StageMode.Main || stage.No >= 5;
+            return midLate ? uiSpeed * MidLateTempoScale : uiSpeed;
+        }
+
         static Defs()
         {
             Balance.InitWithCodeDefaults();
@@ -2054,7 +2071,8 @@ namespace Liangshan.Sim
                         ? Enemy(EnemyKind.GaoQiu).Hp * 0.40f / Enemy(wave4Unit).Hp
                         : (wave4Unit == oldKind ? oldMul : Enemy(oldKind).Hp * oldMul / Enemy(wave4Unit).Hp);
                     int waves = n == 1 ? 5 : n == 2 ? 5 : n == 3 ? 6 : n == 4 ? 7 : 10;
-                    int rageWave = n == 1 ? 5 : n == 2 ? 5 : n == 3 ? 5 : n == 4 ? 6 : ws.MainRageWave;
+                    // v1.5.6 P0：取消第 2、3 关末波狂暴，避免新手在 5/6 波短局末尾被狂暴偷家翻车（L4 起温和引入狂暴波）
+                    int rageWave = n == 1 ? 5 : n == 2 ? 0 : n == 3 ? 0 : n == 4 ? 6 : ws.MainRageWave;
                     int[] eliteWaves = chBoss ? BossStageEliteWaves : n == 1 ? Lv1EliteWaves : n == 2 ? Lv2EliteWaves : n == 3 ? Lv3EliteWaves : n == 4 ? Lv4EliteWaves : NormalStageEliteWaves;
                     var d = new LevelDef
                     {

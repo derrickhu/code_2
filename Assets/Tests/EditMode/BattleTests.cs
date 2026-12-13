@@ -470,7 +470,7 @@ namespace Liangshan.Tests
                 else
                 {
                     Assert.AreEqual(0, st.BossWave, st.Name + " 普通关不出大首领，由精英挑大梁");
-                    int[] expectedElites = st.No <= 2 ? new[] { 4 } : st.No == 3 ? new[] { 4, 6 } : st.No == 4 ? new[] { 4, 7 } : new[] { 4, 9 };
+                    int[] expectedElites = st.No <= 3 ? new[] { 4 } : st.No == 4 ? new[] { 4, 7 } : new[] { 4, 9 };
                     CollectionAssert.AreEqual(expectedElites, st.EliteWaves, st.Name);
                 }
                 foreach (var ek in st.EliteKinds) seenElites.Add(ek);
@@ -1844,11 +1844,11 @@ namespace Liangshan.Tests
             Assert.AreEqual(5, lv1.RageWave);
             CollectionAssert.AreEqual(new[] { 4 }, lv1.EliteWaves);
             Assert.AreEqual(5, lv2.Waves, "第 2 关压缩为 5 波，配合永久免费 1.5x 极速爽感承接花荣首抽");
-            Assert.AreEqual(5, lv2.RageWave);
+            Assert.AreEqual(0, lv2.RageWave, "v1.5.6 P0：取消第 2 关末波狂暴，确保休闲新手高血量稳过");
             CollectionAssert.AreEqual(new[] { 4 }, lv2.EliteWaves);
             Assert.AreEqual(6, lv3.Waves, "第 3 关精炼为 6 波，快速跨越通 3 关留存魔法线");
-            Assert.AreEqual(5, lv3.RageWave);
-            CollectionAssert.AreEqual(new[] { 4, 6 }, lv3.EliteWaves);
+            Assert.AreEqual(0, lv3.RageWave, "v1.5.6 P0：取消第 3 关末波狂暴，拆除第 6 波狂暴+精英双叠暗雷");
+            CollectionAssert.AreEqual(new[] { 4 }, lv3.EliteWaves);
             Assert.AreEqual(7, lv4.Waves, "第 4 关平滑过渡为 7 波");
             Assert.AreEqual(6, lv4.RageWave);
             CollectionAssert.AreEqual(new[] { 4, 7 }, lv4.EliteWaves);

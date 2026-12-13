@@ -30,6 +30,8 @@ namespace Liangshan.Sim
     {
         // ---------------- 主线强引导阶段 ----------------
         public const int GuideNone = 0;
+        /// <summary>已完成 L1 局内 5 步基础教学但尚未通关第 1 关（区分纯老档 TutorialDone=1 && GuideStage=0）。</summary>
+        public const int GuideInBattleDone = 5;
         public const int GuideBattleDone = 10;
         public const int GuideRecruitDone = 20;
         public const int GuideLineupDone = 30;
@@ -85,7 +87,10 @@ namespace Liangshan.Sim
                 s.TutorialDone = 1;
                 return s.GuideStage != before;
             }
-            if (s.GuideStage < GuideBattleDone && (s.Cleared >= 1 || s.TutorialDone != 0))
+            // v1.5.6 P0：必须真正首通第 1 关（Cleared >= 1）才推进局外首抽/升将四连强引导，
+            // 杜绝“首局完成 5 步教学但中途退出（Cleared=0）、次日回流时被错误推进 g_tab_shop -> g_start_lv2”的引导错位。
+            if (s.Cleared < 1) return s.GuideStage != before;
+            if (s.GuideStage < GuideBattleDone)
                 s.GuideStage = GuideBattleDone;
 
             if (s.GuideStage == GuideBattleDone)
@@ -272,18 +277,17 @@ namespace Liangshan.Sim
 
         /// <summary>
         /// 检测当前是否满足某个中后期 L2 软引导触发条件，返回最高优先级的 Flag（0 表示无）。
-        /// v1.0.8 错峰节流（消除通 L2 后 13~16 步软引导连环轰炸）：
-        /// - 通第 2 关：仅开放日常/七日（GF_DailyUnlock）；
-        /// - 通第 3 关：开放神兵强化与图腾镶嵌（GF_ForgeTotem）；
-        /// - 通第 4 关起：依次错峰开放山寨/校场（GF_FortUnlock）、装备箱（GF_GearBox）、图腾合成（GF_TotemMerge）；
-        /// 配合 GuideCtrl「单次战后最多 1 个软引导」硬闸门，确保每场战斗间隙清爽不打扰。
+        /// v1.5.6 P0 心流保畅（堵住 L2→L3 40% 断层）：
+        /// - 通第 2 关：侧栏七日/日常红点亮出、迎新十连正常可领，但【零软引导强拦截】，让玩家顺着爽感直冲第 3 关解锁 2× 极速；
+        /// - 通第 3 关：错峰推送日常/七日（GF_DailyUnlock），其后推送神兵强化与图腾镶嵌（GF_ForgeTotem）；
+        /// - 通第 4 关起：依次错峰开放山寨/校场（GF_FortUnlock）、装备箱（GF_GearBox）、图腾合成（GF_TotemMerge）。
         /// </summary>
         public static int PendingSoftGuide(SaveData s)
         {
             if (InCoreGuide(s)) return 0;
 
-            // 1) 通第 2 关：日常/七日/扫荡大开（第 2 关战后只推这一项，杜绝 L2→L3 断崖）
-            if (s.Cleared >= 2 && !HasGuideFlag(s, GF_DailyUnlock))
+            // 1) 通第 3 关：跨过“通 3 关留存线”后再轻推日常/七日（通第 2 关不强打断推关惯性，侧栏红点自主领取）
+            if (s.Cleared >= 3 && !HasGuideFlag(s, GF_DailyUnlock))
                 return GF_DailyUnlock;
             // 2) 首次有好汉达 5 级：提示大招/奥义已进局内强化池（至少通 3 关后推，避免跟 L2 撞车）
             if (s.Cleared >= 3 && !HasGuideFlag(s, GF_UltUnlock))

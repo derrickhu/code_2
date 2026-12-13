@@ -278,11 +278,14 @@ namespace Liangshan
             if (Meta.SyncGuideProgress(S)) Profile.Save();
 
             // ================ 一、L1 核心局外变强四连闭环 ================
-            if (Meta.InCoreGuide(S) && S.GuideStage >= Meta.GuideBattleDone)
+            // v1.5.6 P0：必须真正首通第 1 关（Cleared >= 1）才走局外首抽/升将四连强引导，
+            // 防止半途退出未通关（Cleared=0, TutorialDone=1）的回流新手被误导向 g_tab_shop / g_start_lv2。
+            if (Meta.InCoreGuide(S) && S.Cleared >= 1 && S.GuideStage >= Meta.GuideBattleDone)
             {
                 if (!ResolveCoreStep(out spec)) return false;
                 return EnforceModalGuard(ref spec);
             }
+            if (S.Cleared == 0 && Meta.InCoreGuide(S)) return false;
 
             // ================ 二、L2 中后期按需连贯微引导（操作到底并衔接到开下一局，绝不黑屏锁死） ================
             TopActiveModal(out string topModal);
@@ -746,19 +749,8 @@ namespace Liangshan
                         NotifySoftAction(Meta.GF_DailyUnlock);
                         return false;
                     }
-                    if (_home.Tab != HomeScreen.TabBattle)
-                    {
-                        spec = new StepSpec
-                        {
-                            Id = "soft_daily_tab",
-                            Anchor = "tab_2",
-                            Badge = "新功能 · 军务与扫荡",
-                            Text = "梁山军务开放！回<color=#C94028>出征</color>页领取七日与每日好礼！",
-                            SoftFlag = Meta.GF_DailyUnlock,
-                            Pad = new Vector2(6, 6)
-                        };
-                        return true;
-                    }
+                    // v1.5.6 P0：玩家若主动切往商城十连/好汉养成页，绝不弹 soft_daily_tab 强行把人拽回出征页打断心流！
+                    if (_home.Tab != HomeScreen.TabBattle) return false;
                     spec = new StepSpec
                     {
                         Id = hasSevenClaim ? "soft_daily_seven" : "soft_daily_task",

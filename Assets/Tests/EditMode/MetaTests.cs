@@ -1771,19 +1771,19 @@ namespace Liangshan.Tests
             Meta.SyncGuideProgress(legacy);
             Assert.AreEqual(Meta.GuideTotemDone, legacy.GuideStage, "旧版在途强引导存档应自动平滑跃迁，不卡死");
 
-            // 5) 通第 2 关仅推日常/七日软引导（杜绝 L2→L3 软引导海啸）；通第 3 关再错峰推送非阻挡 GF_ForgeTotem 软引导
+            // 5) v1.5.6 P0：通第 2 关零软引导强拦截（堵住 L2→L3 40% 流失断层，侧栏红点自主领奖）；通第 3 关再错峰推日常/七日与神兵/图腾
             var st2 = Defs.Level(2);
             var rw2 = Meta.BattleRewards(s, st2, true, st2.Waves, 1f, 0, new Rng(2027));
             Meta.Give(s, rw2);
             Meta.FinishMain(s, st2, true, rw2, 0);
             Meta.SyncGuideProgress(s);
             Assert.AreEqual(Meta.GuideLoopDone, s.GuideStage);
-            Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s), "通第 2 关先只推日常/七日软引导");
-            Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
-            Assert.AreEqual(0, Meta.PendingSoftGuide(s), "通第 2 关领完日常后不得连环轰炸神兵/图腾软引导");
+            Assert.AreEqual(0, Meta.PendingSoftGuide(s), "v1.5.6 P0：通第 2 关不得强弹软引导打断直奔第 3 关的心流");
 
             s.Cleared = 3;
-            Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s), "通第 3 关后错峰弹出非阻挡神兵/图腾软引导");
+            Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s), "通第 3 关跨过魔法线后再错峰轻推日常/七日软引导");
+            Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
+            Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s), "通第 3 关领完日常后错峰弹出非阻挡神兵/图腾软引导");
 
             Assert.IsTrue(Meta.CanForge(s, 0), "前两关精铁应足够直接强化龙泉剑");
             Assert.IsTrue(Meta.Forge(s, 0));
@@ -1814,14 +1814,12 @@ namespace Liangshan.Tests
             s.Cleared = 2;
             Assert.IsTrue(Meta.GuideShowSideDocks(s), "通第2关应开放日常与补给圆章");
             Assert.IsTrue(Meta.GuideShowPatrol(s), "通第2关应开放巡山扫荡");
-            Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s));
-            Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
-
-            // 通第2关领完日常后不再同帧连环推神兵/图腾，错峰到第3关
-            Assert.AreEqual(0, Meta.PendingSoftGuide(s));
+            Assert.AreEqual(0, Meta.PendingSoftGuide(s), "v1.5.6 P0：通第2关零软引导拦截，保畅 L2→L3");
 
             s.Cleared = 3;
             Assert.IsTrue(Meta.GuideShowFortTab(s), "通第3关应开放底部山寨页签");
+            Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s));
+            Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
             Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s));
             Meta.SetGuideFlag(s, Meta.GF_ForgeTotem);
 

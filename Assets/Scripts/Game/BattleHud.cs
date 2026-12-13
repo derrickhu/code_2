@@ -55,7 +55,7 @@ namespace Liangshan
         float _guideAnimT;
         int _guideStep = -1;
         int _guideRecShown = -1;
-        bool _guideStep1Logged, _guideStep2Logged, _guideStep3Logged, _g0HintUpgraded, _g0AutoRescued, _g3HintUpgraded;
+        bool _guideStep1Logged, _guideStep2Logged, _guideStep3Logged, _g0HintUpgraded, _g0AutoRescued, _g3HintUpgraded, _g3AutoRescued;
         float _g0WaitSec, _g3WaitSec;
         RectTransform _speedRoot;
         GameObject _speedAdMark;
@@ -3864,6 +3864,14 @@ namespace Liangshan
                                 var msgT = _guide.Find("tip/msg")?.GetComponent<Text>();
                                 if (msgT) msgT.text = "拖到同名好汉上，或<color=#C94028>依次点击两位相同好汉</color>即可升星！";
                             }
+                            // v1.5.6 P0：线上实测新手被救过首步后仍会在拖拽合成卡死退游，10.0s 无操作自动演示合成 2 星并平滑推进
+                            if (!_g3AutoRescued && _g3WaitSec >= 10.0f && _v.AutoMergeFirstPair())
+                            {
+                                _g3AutoRescued = true;
+                                Analytics.GuideStep("battle_g3_auto_rescue", Profile.S.GuideStage);
+                                Ui.Toast("宋江帮你合出 2 星好汉！战力瞬间翻倍！", 230);
+                                NextGuide();
+                            }
                         }
                     }
                     else
@@ -4010,9 +4018,19 @@ namespace Liangshan
                     Tween.Pop(_speedRoot, 0.25f);
                 }
                 Profile.S.TutorialDone = 1;
-                if (Profile.S.GuideStage < Meta.GuideBattleDone) Profile.S.GuideStage = Meta.GuideBattleDone;
+                // v1.5.6 P0：标记为 GuideInBattleDone(5)，不在通关前提前写 GuideBattleDone(10)（通第 1 关结算页再推进），
+                // 既防半途退出回流错跑 L2 引导，又避免被老档迁移误判为 GuideLoopDone 而跳过花荣首抽。
+                if (Profile.S.GuideStage < Meta.GuideInBattleDone) Profile.S.GuideStage = Meta.GuideInBattleDone;
                 Profile.Save();
                 Analytics.GuideStep("battle_guide_done", Profile.S.GuideStage);
+                // v1.5.6 P0：消除教学第 15s~56s 刚点完 5 步却进入平淡空窗的流失：立赠 80 银两初阵犒赏，马上可再连召合星清屏！
+                const int tutorialBonusCoins = 80;
+                if (B != null && B.Stage != null && B.Stage.Mode == StageMode.Main && B.Stage.No == 1)
+                {
+                    B.Coins += tutorialBonusCoins;
+                    QueueCoin(tutorialBonusCoins);
+                    Banner("初阵犒赏 · 军饷 +80", "立刻连召合成升星 · 免费 1.5× 畅快清屏！", Pal.Gold, "ic_coin", true);
+                }
                 // v1.0.12 P0-1/P0-2：教学结束自动开启永久免费 1.5× 倍速，丝滑衔接爽快割草，零打断零降速！
                 _coachCd = 5.5f;
                 _coachIdleT = 0f;

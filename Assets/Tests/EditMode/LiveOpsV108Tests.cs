@@ -46,11 +46,11 @@ namespace Liangshan.Tests
             var rng = new Rng(108);
             for (int i = 0; i < 4; i++) Meta.RollTotem(s, 0, rng, 0);
 
-            Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s), "通第2关仅应弹出日常/七日软引导");
-            Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
-            Assert.AreEqual(0, Meta.PendingSoftGuide(s), "通第2关即使手握装备箱与可合成图腾，也不得连环轰炸第二波软引导");
+            Assert.AreEqual(0, Meta.PendingSoftGuide(s), "v1.5.6 P0：通第2关零软引导强拦截，即使手握装备箱与图腾也不打断 L2→L3 心流");
 
             s.Cleared = 3;
+            Assert.AreEqual(Meta.GF_DailyUnlock, Meta.PendingSoftGuide(s), "通第3关错峰轻推日常/七日");
+            Meta.SetGuideFlag(s, Meta.GF_DailyUnlock);
             Assert.AreEqual(Meta.GF_ForgeTotem, Meta.PendingSoftGuide(s), "通第3关错峰引出神兵/图腾");
             Meta.SetGuideFlag(s, Meta.GF_ForgeTotem);
             Assert.AreEqual(0, Meta.PendingSoftGuide(s), "通第3关不叠山寨/装备箱");
