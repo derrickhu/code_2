@@ -451,23 +451,30 @@ namespace Liangshan
             Time.timeScale = frozen ? 0f : playSpd * SlowMo() * guideMul * awakenMul;
             if (running)
             {
-                float dt = Mathf.Min(Time.deltaTime, 0.05f);
-                if (Auto != null) Auto.Step(B, dt);
-                else if (AutoHostOn)
+                // v1.5.7 修复 30fps 移动端 WebGL 倍速被 0.05s 单步上限强行压回 1.5× 的隐蔽瓶颈：
+                // 保持每子步 <= 0.05s 防穿透，同时允许单帧最多分 3 步推进至 0.15s，确保 30fps 手机上 1.74× / 2.32× 真速兑现！
+                float totalDt = Mathf.Min(Time.deltaTime, 0.15f);
+                int steps = Mathf.Max(1, Mathf.CeilToInt(totalDt / 0.05f));
+                float dt = totalDt / steps;
+                for (int si = 0; si < steps && B.Phase == Phase.Running; si++)
                 {
-                    if (!Meta.HasAutoHost(Profile.S, Profile.Today, Profile.Now))
+                    if (Auto != null) Auto.Step(B, dt);
+                    else if (AutoHostOn)
                     {
-                        AutoHostOn = false;
-                        Hud?.OnAutoHostExpired();
+                        if (!Meta.HasAutoHost(Profile.S, Profile.Today, Profile.Now))
+                        {
+                            AutoHostOn = false;
+                            Hud?.OnAutoHostExpired();
+                        }
+                        else if (!_pressing && _dragFrom < 0 && _autoHost.Step(B, dt, out bool didMerge, out int _, out int toSl)
+                            && didMerge && toSl >= 0 && toSl < B.Slots.Count)
+                        {
+                            WorldFx.I.Sparks(Art.Img("fx_star"), B.Slots[toSl].Pos.ToV() + new Vector2(0, 0.35f),
+                                5, 0.24f, 2.2f, Pal.Hex("7CFFB2"), 0.40f, 9120, 1.8f, true);
+                        }
                     }
-                    else if (!_pressing && _dragFrom < 0 && _autoHost.Step(B, dt, out bool didMerge, out int _, out int toSl)
-                        && didMerge && toSl >= 0 && toSl < B.Slots.Count)
-                    {
-                        WorldFx.I.Sparks(Art.Img("fx_star"), B.Slots[toSl].Pos.ToV() + new Vector2(0, 0.35f),
-                            5, 0.24f, 2.2f, Pal.Hex("7CFFB2"), 0.40f, 9120, 1.8f, true);
-                    }
+                    B.Update(dt);
                 }
-                B.Update(dt);
             }
 
             PlayEvents();

@@ -55,8 +55,8 @@ namespace Liangshan
         float _guideAnimT;
         int _guideStep = -1;
         int _guideRecShown = -1;
-        bool _guideStep1Logged, _guideStep2Logged, _guideStep3Logged, _g0HintUpgraded, _g0AutoRescued, _g3HintUpgraded, _g3AutoRescued;
-        float _g0WaitSec, _g3WaitSec;
+        bool _guideStep1Logged, _guideStep2Logged, _guideStep3Logged, _g0HintUpgraded, _g0AutoRescued, _g1HintUpgraded, _g1AutoRescued, _g3HintUpgraded, _g3AutoRescued;
+        float _g0WaitSec, _g1WaitSec, _g3WaitSec;
         RectTransform _speedRoot;
         GameObject _speedAdMark;
         bool _hadSpeedBoost;
@@ -3829,6 +3829,8 @@ namespace Liangshan
                     if (B.Recruited >= 2) NextGuide();
                     else if (_guide == null && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot())
                     {
+                        _g1WaitSec = 0f;
+                        _g1HintUpgraded = false;
                         ShowGuide();
                         if (!_guideStep1Logged)
                         {
@@ -3837,6 +3839,28 @@ namespace Liangshan
                         }
                     }
                     else if (_guide != null && (B.SpendableCoins < B.SummonCost || !B.HasEmptySlot())) ClearBattleGuide();
+                    else if (_guide != null)
+                    {
+                        // v1.5.7 线上实测补漏（2026-12-13 21:12 wx:oT3AWxjvOZR iPhone 14 Pro Max 被 G1 救起后卡死在 G2 17s 退游）：
+                        // 4.5s 强化跳动右下角战鼓，10.0s 仍未操作则由宋江代召第 2 位同名好汉，丝滑衔接 G3 合成升星！
+                        _g1WaitSec += Time.unscaledDeltaTime;
+                        if (!_g1HintUpgraded && _g1WaitSec >= 4.5f)
+                        {
+                            _g1HintUpgraded = true;
+                            if (_v.Drum) Tween.Punch(_v.Drum, 0.28f, 0.14f);
+                            if (_sumBtn) Tween.Punch(_sumBtn, 0.28f, 0.14f);
+                        }
+                        if (!_g1AutoRescued && _g1WaitSec >= 10.0f && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot())
+                        {
+                            _g1AutoRescued = true;
+                            Analytics.GuideStep("battle_g2_auto_rescue", Profile.S.GuideStage);
+                            if (_v.Drum) Tween.Punch(_v.Drum, 0.22f, 0.12f);
+                            if (_sumBtn) Tween.Punch(_sumBtn, 0.22f, 0.12f);
+                            B.Summon();
+                            Ui.Toast("宋江帮你再擂战鼓！场上出现同名好汉，快合成升星！", 230);
+                            NextGuide();
+                        }
+                    }
                     break;
                 case 2:
                     // G3：场上有一对相同 1 星好汉时，双格发光箭轨引导拖拽合成（停留 ≥4s 补充「依次点击两位同名好汉」无障碍提示）
@@ -4029,7 +4053,7 @@ namespace Liangshan
                 {
                     B.Coins += tutorialBonusCoins;
                     QueueCoin(tutorialBonusCoins);
-                    Banner("初阵犒赏 · 军饷 +80", "立刻连召合成升星 · 免费 1.5× 畅快清屏！", Pal.Gold, "ic_coin", true);
+                    Banner("初阵犒赏 · 军饷 +80", "立刻连召合成升星 · 免费 1.5× 畅快清屏！", Pal.Gold, "ic_coins", true);
                 }
                 // v1.0.12 P0-1/P0-2：教学结束自动开启永久免费 1.5× 倍速，丝滑衔接爽快割草，零打断零降速！
                 _coachCd = 5.5f;
@@ -4047,6 +4071,8 @@ namespace Liangshan
             }
             if (_guideStep == 1 && B.SpendableCoins >= B.SummonCost && B.HasEmptySlot())
             {
+                _g1WaitSec = 0f;
+                _g1HintUpgraded = false;
                 ShowGuide();
                 if (!_guideStep1Logged)
                 {

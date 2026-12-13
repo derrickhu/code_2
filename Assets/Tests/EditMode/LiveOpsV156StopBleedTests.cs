@@ -97,14 +97,22 @@ namespace Liangshan.Tests
         public void P03_BattleHudMergeAutoRescue_PostGuideBonus_AndQuitFromPauseTelemetry()
         {
             string hud = File.ReadAllText(Path.Combine(GameScriptsDir, "BattleHud.cs"));
+            Assert.IsTrue(hud.Contains("battle_g2_auto_rescue"), "BattleHud 须具备 G2 二次召唤超时自动救场埋点");
+            Assert.IsTrue(hud.Contains("_g1WaitSec >= 10.0f"), "G2 二次召唤须在 10s 无操作时自动补召同名好汉防卡死");
             Assert.IsTrue(hud.Contains("battle_g3_auto_rescue"), "BattleHud 须具备 G3 拖拽合成超时自动救场埋点");
             Assert.IsTrue(hud.Contains("_g3WaitSec >= 10.0f"), "G3 拖拽合成须在 10s 无操作时自动合成防卡死");
             Assert.IsTrue(hud.Contains("AutoMergeFirstPair()"), "G3 自动救场须复用 BattleView.AutoMergeFirstPair()");
             Assert.IsTrue(hud.Contains("const int tutorialBonusCoins = 80;"), "教学完成须赠 +80 银两初阵犒赏消除 15s~56s 空窗");
+            Assert.IsTrue(hud.Contains("\"ic_coins\""), "初阵犒赏横幅图标须使用存在的资源名 ic_coins（不得写不存在的 ic_coin）");
+            Assert.IsFalse(hud.Contains("\"ic_coin\""), "严禁引用不存在的资源 ic_coin");
+            Assert.IsTrue(File.Exists(Path.Combine(Application.dataPath, "Resources", "Art", "ic_coins.png")),
+                "ic_coins.png 必须真实存在于 Resources/Art/");
             Assert.IsTrue(hud.Contains("Meta.GuideInBattleDone"), "教学完成须写入 GuideInBattleDone(5) 而非提前写 GuideBattleDone(10)");
 
             string view = File.ReadAllText(Path.Combine(GameScriptsDir, "BattleView.cs"));
             Assert.IsTrue(view.Contains("public bool AutoMergeFirstPair()"), "BattleView 须暴露 AutoMergeFirstPair()");
+            Assert.IsTrue(view.Contains("Mathf.Min(Time.deltaTime, 0.15f)"),
+                "BattleView.Update 须采用子步推进上限 0.15s，防 30fps 微信 WebGL 强行将 1.74x/2.32x 倍速压回 1.5x");
 
             string game = File.ReadAllText(Path.Combine(GameScriptsDir, "Game.cs"));
             int quitIdx = game.IndexOf("public void QuitFromPause()", StringComparison.Ordinal);
