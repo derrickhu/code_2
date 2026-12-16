@@ -313,7 +313,7 @@ namespace Songjiang.TestHarness
             new AuditScenario
             {
                 Id = "battle_live",
-                Label = "实机战斗舞台（0.35s 动画活力实测）",
+                Label = "实机战斗舞台 · 金沙滩暗青石板与火药桶割草",
                 IsGameplayStage = true,
                 CheckMotionVitality = true,
                 MotionSampleDelaySec = 0.35f,
@@ -321,6 +321,14 @@ namespace Songjiang.TestHarness
                 SettleFrames = 12,
                 ExtraWaitSec = 0.35f,
                 EnterRoutine = EnterLiveBattle,
+            },
+            new AuditScenario
+            {
+                Id = "battle_cards_f1",
+                Label = "局内三选一 · 形态质变与联动徽标卡面",
+                SettleFrames = 10,
+                ExtraWaitSec = 0.25f,
+                EnterRoutine = EnterBattleCardsF1,
                 ExitRoutine = () => OpenHomeTab(HomeScreen.TabBattle),
             },
         };
@@ -664,8 +672,8 @@ namespace Songjiang.TestHarness
         IEnumerator EnterLiveBattle()
         {
             if (Game.I == null) yield break;
-            // 进入与 18 关养成匹配的「第 18 关」实战，待同屏活跃敌军 >= 6 只且英雄正在齐射时定格采样（零波动）
-            Game.I.StartLevel(18, false, false, false);
+            // 进入第 2 关（金沙滩暗青石板路 + 骑兵/火药兵群潮 + 战场可点爆火药桶），验证 F2 割草与对比度升级
+            Game.I.StartLevel(2, false, false, false);
             float wait = Time.realtimeSinceStartup + 8f;
             while (Game.I.CurrentBattle == null && Time.realtimeSinceStartup < wait)
                 yield return null;
@@ -674,10 +682,14 @@ namespace Songjiang.TestHarness
             {
                 bv.Speed = 1.5f;
                 bv.Auto = new Bot(42);
-                float minRunUntil = Time.realtimeSinceStartup + 5.8f;
-                float maxRunUntil = Time.realtimeSinceStartup + 12.0f;
+                if (bv.B != null && bv.B.Kegs.Count == 0)
+                    bv.B.SpawnPowderKeg(new V2(0.15f, 1.35f));
+                float minRunUntil = Time.realtimeSinceStartup + 4.8f;
+                float maxRunUntil = Time.realtimeSinceStartup + 11.0f;
                 while (Time.realtimeSinceStartup < maxRunUntil && bv != null && bv.B != null)
                 {
+                    if (bv.B.Kegs.Count == 0 && bv.B.Phase == Phase.Running)
+                        bv.B.SpawnPowderKeg(new V2(0.15f, 1.35f));
                     if (Time.realtimeSinceStartup >= minRunUntil && bv.B.Phase == Phase.Running && bv.B.Enemies.Count >= 6 && bv.B.Shots.Count > 0)
                         break;
                     yield return null;
@@ -687,6 +699,18 @@ namespace Songjiang.TestHarness
                 while (Time.realtimeSinceStartup < settle && bv != null && bv.B != null)
                     yield return null;
             }
+        }
+
+        IEnumerator EnterBattleCardsF1()
+        {
+            var bv = Game.I != null ? Game.I.CurrentBattle : null;
+            if (bv == null || bv.B == null) yield break;
+            bv.Auto = null;
+            bv.B.Coins = 10000;
+            bv.B.Enhances = 0;
+            if (bv.B.Phase == Phase.Running)
+                bv.B.Enhance();
+            yield return new WaitForSecondsRealtime(0.45f);
         }
 
         IEnumerator CloseModals()

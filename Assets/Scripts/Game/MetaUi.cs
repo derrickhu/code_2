@@ -2163,7 +2163,7 @@ namespace Liangshan
             string cd = null;
             string body;
             string foot = on ? "" : $"{need}级解锁";
-            string AtkCd() => (d.Interval * (lv >= Meta.SurgePlusLv ? 0.9f : 1f)).ToString("0.00") + "s";
+            string AtkCd() => (d.Interval * (lv >= Meta.Opt15Lv ? 0.9f : 1f)).ToString("0.00") + "s";
             var surge = Meta.OptPerk(h, 1);
             var top = Meta.OptPerk(h, 2);
             var opt15 = Meta.OptPerk(h, 3);
@@ -2509,7 +2509,7 @@ namespace Liangshan
             const float tStep = 72f;
             float tListTop = 136f, tListBot = -226f;
             float tContentH = Mathf.Max(tListTop - tListBot, talentCount * tStep + 14f);
-            float initScroll = lv >= 30 ? Mathf.Max(0f, tContentH - (tListTop - tListBot)) : 0f;
+            float initScroll = lv >= Meta.Break28Lv ? Mathf.Max(0f, tContentH - (tListTop - tListBot)) : 0f;
             var tContent = ScrollList(p, 904f, tListTop, tListBot, tContentH, initScroll, true);
             for (int i = 1; i < Meta.UnlockLv.Length; i++)
             {

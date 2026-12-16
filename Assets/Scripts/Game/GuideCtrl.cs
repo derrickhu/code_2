@@ -124,7 +124,7 @@ namespace Liangshan
         {
             switch (flag)
             {
-                case Meta.GF_UltUnlock: return "5级终结技觉醒";
+                case Meta.GF_UltUnlock: return $"{Meta.UltLv}级终结技觉醒";
                 case Meta.GF_DailyUnlock: return "军务与扫荡(七日/每日)";
                 case Meta.GF_FortUnlock: return "山寨·校场演武";
                 case Meta.GF_GearBox: return "实体神兵与装备箱";
@@ -406,7 +406,7 @@ namespace Liangshan
                             Id = "g_hero_levelup",
                             Anchor = "hero_levelup",
                             Badge = "变强指引 · 3/4",
-                            Text = "点<color=#1E8842>升级</color>！升到<color=#C94028>5级</color>更可在局内解锁<color=#C94028>专属大招</color>！",
+                            Text = $"点<color=#1E8842>升级</color>！立刻升到<color=#C94028>{Meta.UltLv}级</color>解锁<color=#C94028>专属大招与爆发</color>！",
                             Blocking = true,
                             ExpectedModal = "hero",
                             Pad = new Vector2(12, 12)
@@ -594,8 +594,8 @@ namespace Liangshan
             switch (soft)
             {
                 case Meta.GF_UltUnlock:
-                    return BackToBattleStep(Meta.GF_UltUnlock, "soft_ult", "5级突破 · 终结技觉醒",
-                        "有好汉升至<color=#C94028>5级</color>！回<color=#C94028>出征</color>体验专属大招与奥义！",
+                    return BackToBattleStep(Meta.GF_UltUnlock, "soft_ult", $"{Meta.UltLv}级突破 · 终结技觉醒",
+                        $"有好汉升至<color=#C94028>{Meta.UltLv}级</color>！回<color=#C94028>出征</color>体验专属大招与奥义！",
                         "点击<color=#C94028>开始挑战</color>！本局点书案即可刷出<color=#C94028>专属大招/奥义</color>！", out spec);
 
                 case Meta.GF_ForgeTotem:

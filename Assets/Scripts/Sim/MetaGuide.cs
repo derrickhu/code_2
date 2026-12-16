@@ -289,15 +289,15 @@ namespace Liangshan.Sim
             // 1) 通第 3 关：跨过“通 3 关留存线”后再轻推日常/七日（通第 2 关不强打断推关惯性，侧栏红点自主领取）
             if (s.Cleared >= 3 && !HasGuideFlag(s, GF_DailyUnlock))
                 return GF_DailyUnlock;
-            // 2) 首次有好汉达 5 级：提示大招/奥义已进局内强化池（至少通 3 关后推，避免跟 L2 撞车）
+            // 2) 通第 3 关且仍有未强化的神兵或未镶嵌图腾：非阻挡轻引导去寨主页体验（优先于终结技回放提示，避免2级即开大招打断神兵图腾首体验）
+            if (s.Cleared >= 3 && !HasGuideFlag(s, GF_ForgeTotem) && (NeedsGuideForge(s) || NeedsGuideTotem(s)))
+                return GF_ForgeTotem;
+            // 3) 首次有好汉达终结技解锁级：提示大招/奥义已进局内强化池（至少通 3 关后推，避免跟 L2 撞车）
             if (s.Cleared >= 3 && !HasGuideFlag(s, GF_UltUnlock))
             {
                 foreach (var lv in s.HeroLv)
                     if (lv >= UltLv) return GF_UltUnlock;
             }
-            // 3) 通第 3 关且仍有未强化的神兵或未镶嵌图腾：非阻挡轻引导去寨主页体验
-            if (s.Cleared >= 3 && !HasGuideFlag(s, GF_ForgeTotem) && (NeedsGuideForge(s) || NeedsGuideTotem(s)))
-                return GF_ForgeTotem;
             // 4) 通第 4 关：山寨与校场演武开放（底栏页签仍在通 3 关可见，引导延至通 4 关错峰不撞车）
             if (s.Cleared >= 4 && !HasGuideFlag(s, GF_FortUnlock))
                 return GF_FortUnlock;
@@ -416,7 +416,7 @@ namespace Liangshan.Sim
                 var hd = Defs.Hero(bestHero.Value);
                 int lv = s.HeroLv[(int)bestHero.Value];
                 string sub = lv == UltLv - 1
-                    ? $"{hd.Name}升5级解锁{(hd.HasUlt ? "大招" : "奥义")}！"
+                    ? $"{hd.Name}升{UltLv}级解锁{(hd.HasUlt ? "大招" : "奥义")}！"
                     : $"{hd.Name} Lv.{lv}→{lv + 1} · 全军暴伤+1%";
                 list.Add(new UpgradeHint
                 {

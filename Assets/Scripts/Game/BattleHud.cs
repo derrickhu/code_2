@@ -2138,20 +2138,17 @@ namespace Liangshan
             if (string.IsNullOrEmpty(rawDesc)) return;
             string[] lines = rawDesc.Split('\n');
             int n = lines.Length;
-            int font = n <= 1 ? baseFont + 2 : n == 2 ? baseFont : Mathf.Max(20, baseFont - 2);
-            int minFont = Mathf.Max(16, font - 7);
+            int font = n <= 1 ? baseFont + 1 : n == 2 ? baseFont - 2 : Mathf.Max(22, baseFont - 4);
             float step = n <= 1 ? 0f : Mathf.Min(zoneH / n, n == 2 ? font * 1.92f : font * 1.66f);
-            float rowH = n <= 1 ? font * 1.48f : Mathf.Min(step - 4f, font * 1.38f);
+            float rowH = n <= 1 ? font * 1.52f : Mathf.Min(step - 4f, font * 1.44f);
             for (int i = 0; i < n; i++)
             {
                 float y = centerY + ((n - 1) * 0.5f - i) * step;
                 var row = Ui.Label(card, Colorize(lines[i].Trim()), font, Pal.Hex("243240"), new Vector2(0, y), new Vector2(rowW, rowH), TextAnchor.MiddleCenter);
                 row.fontSize = font;
-                row.resizeTextForBestFit = true;
-                row.resizeTextMinSize = minFont;
-                row.resizeTextMaxSize = font;
+                row.resizeTextForBestFit = false;
                 row.horizontalOverflow = HorizontalWrapMode.Wrap;
-                row.verticalOverflow = VerticalWrapMode.Truncate;
+                row.verticalOverflow = VerticalWrapMode.Overflow;
                 if (showDividers && i < n - 1)
                     Ui.Box(card, new Vector2(Mathf.Min(148f, rowW * 0.52f), 1.5f), new Vector2(0, y - step * 0.5f), Pal.Hex("E6E0D2"), Art.White);
             }
@@ -2174,17 +2171,29 @@ namespace Liangshan
 
         static Color KindColor(PerkKind k) => Pal.Hex(k == PerkKind.Trade ? "CE7028" : k == PerkKind.Morph ? "7A52C4" : k == PerkKind.Adv ? "C84038" : "4C7294");
 
-        /// <summary>词条顶栏一律用这名好汉的品质色；L4 职业通用阵营卡用专属翠玉鎏金顶栏一眼识别。</summary>
-        static Color CardHeadColor(PerkDef p) => p.RoleGeneric ? Pal.Hex("1C8A62") : MetaUi.RarityColor(Defs.Hero(p.Hero).Rarity);
+        /// <summary>词条顶栏按品质配色，并对亮金传说顶栏加深御金古铜底确保白字对比度 WCAG CR > 3.8。</summary>
+        static Color CardHeadColor(PerkDef p)
+        {
+            if (p.RoleGeneric) return Pal.Hex("1C8A62");
+            int rar = Defs.Hero(p.Hero).Rarity;
+            if (rar >= 4) return Pal.Hex("B56B0C");
+            return MetaUi.RarityColor(rar);
+        }
 
-        /// <summary>卡底一行：L4 职业通用标注全队共享、流派质变提示终阶解锁、取舍卡提示20级免负面、进阶卡标注前置来源。</summary>
+        /// <summary>卡底一行：精炼高对比徽标，杜绝字号缩微，一眼识别大招/奥义/形态质变/元素联动/免负面。</summary>
         static string PerkNote(PerkDef p, int heroLv)
         {
-            if (p.RoleGeneric) return "全队同类好汉共享生效";
-            if (p.Req != null) return $"进阶自「{Defs.Perk(p.Req)?.Name}」";
-            if (p.Kind == PerkKind.Morph) return "流派质变 · 解锁终阶形态";
+            if (p.RoleGeneric) return "全队同职业共享";
+            if (p.Ult) return "★ 天罡大招";
+            if (p.Finisher) return "★ 本命奥义";
+            if (p.Req != null) return $"进阶 · {Defs.Perk(p.Req)?.Name}";
+            if (p.Kind == PerkKind.Morph) return "★ 形态质变";
             if (p.Kind == PerkKind.Trade && p.Has2 && p.V2 < 0f)
-                return heroLv >= Meta.NoPenaltyLv ? "满20级 · 已免负面代价" : "重装取舍 · 20级免负面";
+                return heroLv >= Meta.NoPenaltyLv ? $"满{Meta.NoPenaltyLv}级免负面" : $"重装·{Meta.NoPenaltyLv}级免负面";
+            if (p.Eff == Eff.Conduct || p.Eff == Eff.Refract || p.Eff == Eff.Shatter)
+                return "★ 元素联动";
+            if (p.Eff == Eff.Count || p.Eff == Eff.Split || p.Eff == Eff.Chain || p.Eff == Eff.Blast)
+                return "★ 弹幕质变";
             return null;
         }
 
@@ -2392,20 +2401,18 @@ namespace Liangshan
                 bool hasFoot = note != null || p.Max > 1;
                 float bodyCenterY = hasFoot ? -141f : -154f;
                 float bodyZoneH = hasFoot ? 182f : 206f;
-                RenderPerkRows(card, Defs.PerkDesc(p, heroLv), bodyCenterY, cw - 30f, bodyZoneH, 27, true);
+                RenderPerkRows(card, Defs.PerkDesc(p, heroLv), bodyCenterY, cw - 18f, bodyZoneH, 28, true);
 
                 float foot = -top + 42f;
                 if (note != null)
                 {
                     var kc = p.RoleGeneric ? Pal.Hex("1C8A62") : KindColor(p.Kind);
-                    Ui.Pill(card, new Vector2(cw - 44f, 38f), new Vector2(0, foot), p.RoleGeneric ? Ui.PillStyle.Jade : Ui.PillStyle.Ivory, "noteBg");
-                    var nt = Ui.Label(card, note, 19, p.RoleGeneric ? Pal.Hex("F2FFF4") : kc, new Vector2(0, foot + 0.5f), new Vector2(cw - 72f, 34f), TextAnchor.MiddleCenter, Fonts.Heavy);
-                    nt.fontSize = 19;
-                    nt.resizeTextForBestFit = true;
-                    nt.resizeTextMinSize = 15;
-                    nt.resizeTextMaxSize = 19;
-                    nt.horizontalOverflow = HorizontalWrapMode.Wrap;
-                    nt.verticalOverflow = VerticalWrapMode.Truncate;
+                    Ui.Pill(card, new Vector2(cw - 44f, 40f), new Vector2(0, foot), p.RoleGeneric ? Ui.PillStyle.Jade : Ui.PillStyle.Ivory, "noteBg");
+                    var nt = Ui.Label(card, note, 21, p.RoleGeneric ? Pal.Hex("F2FFF4") : kc, new Vector2(0, foot + 0.5f), new Vector2(cw - 48f, 36f), TextAnchor.MiddleCenter, Fonts.Heavy);
+                    nt.fontSize = 21;
+                    nt.resizeTextForBestFit = false;
+                    nt.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    nt.verticalOverflow = VerticalWrapMode.Overflow;
                 }
                 else if (p.Max > 1)
                 {
@@ -2420,7 +2427,7 @@ namespace Liangshan
                     var recPill = Ui.Pill(card, new Vector2(tutRec ? 172f : 204f, 42f), new Vector2(0f, chh * 0.5f + 12f),
                         tutRec ? Ui.PillStyle.Crimson : Ui.PillStyle.Gold, "recTag");
                     recPill.raycastTarget = false;
-                    Ui.Outlined(recPill.transform, tutRec ? "★ 推荐强卡" : "★ 5级觉醒必选", 21, Pal.Hex("FFFBE0"),
+                    Ui.Outlined(recPill.transform, tutRec ? "★ 推荐强卡" : $"★ {Meta.UltLv}级觉醒必选", 21, Pal.Hex("FFFBE0"),
                         new Vector2(0f, 1f), new Vector2(182f, 36f), Pal.Hex("5A140C"), 1.8f).raycastTarget = false;
                 }
                 Tween.Pop(card, 0.32f, 0.05f + i * 0.07f);
@@ -2472,7 +2479,10 @@ namespace Liangshan
 
         void ShowLordOpeningShout(bool playVoice)
         {
-            Say("官军杀来啦！兄弟们别慌，快上！", 3.2f);
+            string line = !string.IsNullOrEmpty(B?.Stage?.StageTheme)
+                ? B.Stage.StageTheme
+                : "官军杀来啦！兄弟们别慌，快上！";
+            Say(line, 3.4f);
             if (_v.Leader != null) Tween.Punch(_v.Leader, 0.25f, 0.10f);
             if (playVoice) Sfx.PlayVoice("vo_songjiang_start", 0.96f, true);
         }

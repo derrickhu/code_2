@@ -24,31 +24,31 @@ namespace Liangshan.Sim
     {
         static readonly StarTrait[] Arrow =
         {
-            new StarTrait { Star = 2, Name = "穿云", Desc = "箭矢穿透 +1 个敌人", Pierce = 1 },
-            new StarTrait { Star = 3, Name = "百步穿杨", Desc = "暴击率 +22%", Crit = 0.22f },
-            new StarTrait { Star = 4, Name = "贯日觉醒", Desc = "穿透再 +1，暴击率再 +18%", Pierce = 1, Crit = 0.18f },
+            new StarTrait { Star = 2, Name = "穿云连矢", Desc = "箭矢穿透 +1 个敌人，箭簇范围 +15%", Pierce = 1, Area = 0.15f },
+            new StarTrait { Star = 3, Name = "百步穿杨", Desc = "每次出手多射 1 发，暴击率 +20%", Shots = 1, Crit = 0.20f },
+            new StarTrait { Star = 4, Name = "贯日觉醒", Desc = "穿透再 +1，暴击率再 +20%", Pierce = 1, Crit = 0.20f },
         };
 
-        /// <summary>单点狙杀型射手（解珍、燕青）：没选「穿杨 / 破甲箭」穿透强化词条前严格不自带穿透，升星给暴击与攻速爆发！</summary>
+        /// <summary>单点狙杀型射手（解珍、燕青）：没选「穿杨 / 破甲箭」穿透强化词条前严格不自带穿透，2 星即双矢齐发实现肉眼形态质变！</summary>
         static readonly StarTrait[] SniperArrow =
         {
-            new StarTrait { Star = 2, Name = "鹰眸", Desc = "暴击率 +18%", Crit = 0.18f },
-            new StarTrait { Star = 3, Name = "追猎", Desc = "技能冷却 -15%，暴击率再 +15%", Cd = 0.15f, Crit = 0.15f },
-            new StarTrait { Star = 4, Name = "贯甲神射", Desc = "每次出手多射 1 发，暴击率再 +18%", Shots = 1, Crit = 0.18f },
+            new StarTrait { Star = 2, Name = "双矢连发", Desc = "每次出手多射 1 发，双箭齐发", Shots = 1 },
+            new StarTrait { Star = 3, Name = "鹰眸追猎", Desc = "技能冷却 -15%，暴击率 +25%", Cd = 0.15f, Crit = 0.25f },
+            new StarTrait { Star = 4, Name = "贯甲神射", Desc = "每次出手再多射 1 发，暴击率再 +22%", Shots = 1, Crit = 0.22f },
         };
 
         static readonly StarTrait[] Bomb =
         {
-            new StarTrait { Star = 2, Name = "大药量", Desc = "爆炸范围 +25%", Area = 0.25f },
+            new StarTrait { Star = 2, Name = "重装爆裂", Desc = "爆炸范围 +35%", Area = 0.35f },
             new StarTrait { Star = 3, Name = "子母弹", Desc = "落地再炸出 3 颗小弹", Split = true },
-            new StarTrait { Star = 4, Name = "震天雷", Desc = "爆炸 30% 几率震晕 0.6 秒", Stun = 0.6f, StunP = 0.3f },
+            new StarTrait { Star = 4, Name = "震天雷", Desc = "爆炸范围再 +20%，35% 几率震晕 0.6 秒", Area = 0.20f, Stun = 0.6f, StunP = 0.35f },
         };
 
         static readonly StarTrait[] Blade =
         {
-            new StarTrait { Star = 2, Name = "破势", Desc = "挥击范围 +30%", Area = 0.30f },
+            new StarTrait { Star = 2, Name = "破势横扫", Desc = "挥击范围 +40%，暴击率 +12%", Area = 0.40f, Crit = 0.12f },
             new StarTrait { Star = 3, Name = "刀气", Desc = "首击破空斩出钢刃劲气，贯穿整列造成 65% 伤害", Qi = true },
-            new StarTrait { Star = 4, Name = "碎甲重斩", Desc = "暴击率 +18%，命中 35% 几率震晕 0.6 秒", Crit = 0.18f, Stun = 0.6f, StunP = 0.35f },
+            new StarTrait { Star = 4, Name = "碎甲重斩", Desc = "暴击率再 +20%，命中 35% 几率震晕 0.6 秒", Crit = 0.20f, Stun = 0.6f, StunP = 0.35f },
         };
 
         static readonly StarTrait[] Spear =
@@ -74,15 +74,15 @@ namespace Liangshan.Sim
 
         static readonly StarTrait[] GoldSeal =
         {
-            new StarTrait { Star = 2, Name = "扩印", Desc = "金光震波范围 +30%", Area = 0.30f },
-            new StarTrait { Star = 3, Name = "连环印", Desc = "多弹跳 1 次，击晕几率 +15%", Pierce = 1, Stun = 0.8f, StunP = 0.15f },
-            new StarTrait { Star = 4, Name = "五岳压顶", Desc = "震波范围再 +25%，再多弹跳 1 次", Area = 0.25f, Pierce = 1 },
+            new StarTrait { Star = 2, Name = "扩印震慑", Desc = "金光震波范围 +40%，20% 几率震晕 0.45 秒", Area = 0.40f, Stun = 0.45f, StunP = 0.20f },
+            new StarTrait { Star = 3, Name = "连环印", Desc = "多弹跳 1 次，击晕几率再 +15%", Pierce = 1, Stun = 0.35f, StunP = 0.15f },
+            new StarTrait { Star = 4, Name = "五岳压顶", Desc = "震波范围再 +30%，再多弹跳 1 次", Area = 0.30f, Pierce = 1 },
         };
 
         static readonly StarTrait[] Lightning =
         {
-            new StarTrait { Star = 2, Name = "连锁", Desc = "落雷多连 1 个敌人", Pierce = 1 },
-            new StarTrait { Star = 3, Name = "麻痹", Desc = "命中 20% 几率麻痹 0.4 秒", Stun = 0.4f, StunP = 0.2f },
+            new StarTrait { Star = 2, Name = "天雷连锁", Desc = "落雷多连 1 个敌人，电弧范围 +20%", Pierce = 1, Area = 0.20f },
+            new StarTrait { Star = 3, Name = "雷霆震慑", Desc = "落雷再多连 1 人，25% 几率麻痹 0.45 秒", Pierce = 1, Stun = 0.45f, StunP = 0.25f },
             new StarTrait { Star = 4, Name = "雷暴", Desc = "每次多引 1 道天雷，多连 1 个敌人", Shots = 1, Pierce = 1 },
         };
 

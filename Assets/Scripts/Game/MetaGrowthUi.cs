@@ -936,7 +936,7 @@ namespace Liangshan
             Ui.Outlined(stage, isDay1TenPull ? "恭喜破敌 · 赠免费十连" : $"欢迎归来 · 第 {claimDay} 天直领",
                 36, Pal.Hex("FFE99C"), new Vector2(96f, 56f), new Vector2(446f, 48f), Pal.Hex("241206"), 2.2f, TextAnchor.MiddleLeft);
             var subWel = Ui.Label(stage, isDay1TenPull
-                    ? "立领 10 枚招募令 · 五幕十连必出史诗"
+                    ? "立领 10 枚招募令 · 首日十连必出传说"
                     : "无条件登录即领 · 七日再领传说关胜",
                 21, Pal.Hex("D2E2F2"), new Vector2(96f, 4f), new Vector2(446f, 34f), TextAnchor.MiddleLeft, Fonts.Heavy);
             subWel.raycastTarget = false;
@@ -971,7 +971,7 @@ namespace Liangshan
                 {
                     var home = Game.I?.Home;
                     if (home != null) home.SetShopSubTab(0);
-                    Ui.Toast("已领 10 招募令！点下方【十连招募】必出史诗好汉！", 260);
+                    Ui.Toast("已领 10 招募令！点下方【十连招募】首十连必出传说好汉！", 260);
                     return;
                 }
                 if (got.Length > 0 || unlock.HasValue)

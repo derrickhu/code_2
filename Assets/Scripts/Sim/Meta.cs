@@ -650,11 +650,15 @@ namespace Liangshan.Sim
             return true;
         }
 
-        public static float LevelDmg(int lv) => 1f + 0.12f * (Math.Max(1, lv) - 1);
+        public static float LevelDmg(int lv)
+        {
+            int d = Math.Max(1, lv) - 1;
+            return 1f + Math.Min(d, 4) * 0.16f + Math.Max(0, d - 4) * 0.12f;
+        }
 
-        /// <summary>好汉普攻伤害倍率：等级成长，10 级 +20%，40/50 级百关巅峰再各破境 +15%。</summary>
+        /// <summary>好汉普攻伤害倍率：前期 1~5 级每级 +16% 显著提感，5 级绝技破境 +20%，40/50 级百关巅峰再各破境 +15%。</summary>
         public static float HeroDmg(int lv) =>
-            LevelDmg(lv) * (lv >= 10 ? 1.2f : 1f) * (lv >= 40 ? 1.15f : 1f) * (lv >= 50 ? 1.15f : 1f);
+            LevelDmg(lv) * (lv >= PassiveLv ? 1.2f : 1f) * (lv >= 40 ? 1.15f : 1f) * (lv >= 50 ? 1.15f : 1f);
 
         /// <summary>所有好汉等级之和带来的暴击伤害加成。</summary>
         public static float LevelCritDmg(SaveData s)
@@ -672,14 +676,15 @@ namespace Liangshan.Sim
         }
 
         /// <summary>
-        /// 好汉四技能等级突破表（对标《永远的蔚蓝星球》）：
-        /// 1 级普攻 + 个人特性，5 级解锁终结技（传说为大招、史诗/稀有为奥义）进强化池，
-        /// 10 级自动获得本命绝技，15 级解锁独门强化选项且冷却 -10%，20 级专属机制质变且免除取舍卡负面代价，25、30 级突破。
+        /// 好汉四技能等级突破表（v1.5.8 对标《永远的蔚蓝星球》全面前移爽点）：
+        /// 1 级普攻 + 个人特性，2 级（首关后仅需 3 碎片）即解锁终结技（传说大招 / 史诗稀有奥义）与爆发进强化池，
+        /// 5 级（首日可达）自动获得本命绝技 +20% 伤害，8 级解锁独门强化选项且冷却 -10%，
+        /// 12 级专属机制质变且免除取舍卡负面代价，20/28/35/45 级逐阶破境。
         /// </summary>
-        public static readonly int[] UnlockLv = { 1, 5, 10, 15, 20, 25, 30, 35, 45 };
-        public const int UltLv = 5, SurgeLv = 5, PassiveLv = 10, SurgePlusLv = 15, Opt15Lv = 15, TopLv = 20, NoPenaltyLv = 20, Break35Lv = 35, Break45Lv = 45;
+        public static readonly int[] UnlockLv = { 1, 2, 5, 8, 12, 20, 28, 35, 45 };
+        public const int UltLv = 2, SurgeLv = 2, PassiveLv = 5, SurgePlusLv = 8, Opt15Lv = 8, TopLv = 12, NoPenaltyLv = 12, Break20Lv = 20, Break28Lv = 28, Break35Lv = 35, Break45Lv = 45;
 
-        /// <summary>10 级自动解锁本命绝技（四技能无重名，固定 10 级激活）。</summary>
+        /// <summary>5 级自动解锁本命绝技（首日即可完整体验四技能，无需漫长卡 10 级）。</summary>
         public static int PassiveUnlock(HeroId h) => PassiveLv;
 
         /// <summary>里程碑或技能徽章对应的技能槽类别。</summary>
@@ -772,7 +777,7 @@ namespace Liangshan.Sim
         {
             var d = Defs.Hero(h);
             lv = Math.Max(1, lv);
-            return (int)(PowerDps(d) * BaseAtk * HeroDmg(lv) * (lv >= 30 ? 1.2f : 1f) * (lv >= PassiveUnlock(h) ? 1.08f : 1f) * (lv >= SurgeLv ? 1.06f : 1f) * (lv >= TopLv ? 1.06f : 1f) * 10);
+            return (int)(PowerDps(d) * BaseAtk * HeroDmg(lv) * (lv >= Break28Lv ? 1.2f : 1f) * (lv >= PassiveUnlock(h) ? 1.08f : 1f) * (lv >= SurgeLv ? 1.06f : 1f) * (lv >= TopLv ? 1.06f : 1f) * 10);
         }
 
         /// <summary>好汉 1 星真实基础攻击力（局外详情页与局内 1 星 0 词条面板完全同源一致）。</summary>
@@ -970,9 +975,9 @@ namespace Liangshan.Sim
             {
                 int lv = Math.Max(1, s.HeroLv[h]);
                 lo.HeroDmg[h] = HeroDmg(lv);
-                lo.HeroSpeed[h] = lv >= 30 ? 1.2f : 1f;
-                lo.SkillCd[h] = lv >= 15 ? 0.9f : 1f;
-                lo.SkillPow[h] = lv >= 25 ? 1.15f : 1f;
+                lo.HeroSpeed[h] = lv >= Break28Lv ? 1.2f : 1f;
+                lo.SkillCd[h] = lv >= Opt15Lv ? 0.9f : 1f;
+                lo.SkillPow[h] = lv >= Break20Lv ? 1.15f : 1f;
                 lo.Passive[h] = lv >= PassiveUnlock((HeroId)h);
                 lo.HeroBreak35[h] = lv >= Break35Lv;
                 lo.HeroBreak45[h] = lv >= Break45Lv;
@@ -1269,12 +1274,12 @@ namespace Liangshan.Sim
         public static int RecruitNeed(int lv) => 10 + lv * 10;
         public const int RecruitMaxLv = 10;
 
-        /// <summary>传说好汉通关第 6 关即进入招募池（首张传说享受 15 抽新手破冰小保底），首日即可招募并升至 5 级解锁大招。</summary>
-        public const int OrangeOpen = 6;
+        /// <summary>v1.5.8 传说破冰前移：通关第 1 关即开放传说好汉招募与心愿池，首张传说 10 抽必出，首日迎新十连稳拿核心传说！</summary>
+        public const int OrangeOpen = 1;
         public static bool OrangeOpened(SaveData s) => s.Cleared >= OrangeOpen;
         public static float OrangeRate(SaveData s) => OrangeOpened(s) ? 0.05f + 0.01f * (s.RecruitLv - 1) : 0f;
         public static float PurpleRate(SaveData s) => 0.30f + 0.01f * (s.RecruitLv - 1);
-        public const int OrangePity = 40, FirstOrangePity = 15;
+        public const int OrangePity = 40, FirstOrangePity = 10;
 
         public static HeroId? GetWish(SaveData s) =>
             s.WishHero > 0 && s.WishHero <= Defs.HeroCount ? (HeroId)(s.WishHero - 1) : (HeroId?)null;
@@ -1401,9 +1406,10 @@ namespace Liangshan.Sim
             for (int i = 0; i < n; i++) picks[i] = ordered[i];
         }
 
-        /// <summary>抽 n 次：十连保底一个紫，首橙 15 抽破冰保底、常规四十抽保底橙；设了心愿单时同品质 50% 必中心愿好汉。</summary>
+        /// <summary>抽 n 次：十连保底一个紫，首橙 10 抽破冰保底、常规四十抽保底橙；设了心愿单时同品质 50% 必中心愿好汉。</summary>
         public static List<Pull> Recruit(SaveData s, int n, Rng rng)
         {
+            bool grantFirstLegendShards = s.LegendPulled == 0;
             var picks = new List<HeroId>(n);
             var roundCounts = n > 1 ? new int[Defs.HeroCount] : null;
             HeroId? prevHero = null;
@@ -1458,6 +1464,13 @@ namespace Liangshan.Sim
                     if (firstPullScripted && h == GuideFirstHero)
                     {
                         // 首抽入伙附赠 4 枚同将碎片，确保下一步好汉升级（1→2级需3碎片）100%流畅不卡壳
+                        s.Shards[(int)h] += 4;
+                        p.Shards = 4;
+                    }
+                    else if (grantFirstLegendShards && rar == 4)
+                    {
+                        // 首日破冰传说附赠 4 枚同将碎片，立刻升 2 级解锁天罡大招上场爽玩
+                        grantFirstLegendShards = false;
                         s.Shards[(int)h] += 4;
                         p.Shards = 4;
                     }
@@ -1909,10 +1922,10 @@ namespace Liangshan.Sim
             return lo.Atk / BaseAtk * lo.DmgMul * lo.ModeDmgMul * lo.HeroDmg[(int)h] * lo.HeroSpeed[(int)h] * lo.AllSpeed * lo.RoleDmg[(int)d.Kind] * crit / PlainCrit;
         }
 
-        /// <summary>被动、技能冷却、开局强化、技能伤害及 35/45 级终局突破这几档解锁的大致收益。</summary>
+        /// <summary>大招/爆发、本命绝技、技能冷却、质变、技能伤害及 35/45 级终局突破这几档解锁的大致收益（总和严格锚定原曲线不膨胀单兵 TTK）。</summary>
         public static float UnlockFactor(int lv) =>
-            (lv >= 5 ? 1.08f : 1f) * (lv >= 15 ? 1.11f : 1f) * (lv >= 20 ? 1.06f : 1f) * (lv >= 25 ? 1.15f : 1f)
-            * (lv >= 35 ? 1.05f : 1f) * (lv >= 45 ? 1.08f : 1f);
+            (lv >= UltLv ? 1.03f : 1f) * (lv >= PassiveLv ? 1.05f : 1f) * (lv >= Opt15Lv ? 1.08f : 1f) * (lv >= TopLv ? 1.04f : 1f)
+            * (lv >= Break20Lv ? 1.15f : 1f) * (lv >= Break35Lv ? 1.05f : 1f) * (lv >= Break45Lv ? 1.08f : 1f);
 
         /// <summary>ExpectedSave(n) 的单个好汉输出倍率，不依赖关卡表，关卡表初始化时可以调。和 PowerOf(BuildLoadout(ExpectedSave(n))) 严格一致。</summary>
         public static float ExpectedPower(int n)
@@ -1939,7 +1952,7 @@ namespace Liangshan.Sim
             float critRate = Math.Min(0.8f, BaseCrit + EquipValueByTier(4, eq, eqTier, eqQ));
             float critDmg = BaseCritDmg + (4 * (lv - 1) + ExpectedUnlocked(n) * (lv2 - 1)) * CritDmgPerLv;
             float crit = 1f + critRate * (critDmg - 1f);
-            float speed = (lv >= 30 ? 1.2f : 1f) * (1f + EquipValueByTier(3, eq, eqTier, eqQ));
+            float speed = (lv >= Break28Lv ? 1.2f : 1f) * (1f + EquipValueByTier(3, eq, eqTier, eqQ));
             float role = 1f + Breaks(eq) * BreakDmg;
             return atk / BaseAtk * dmgMul * HeroDmg(lv) * speed * role * crit / PlainCrit * UnlockFactor(lv);
         }

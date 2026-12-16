@@ -2810,7 +2810,8 @@ namespace Liangshan
             var b10 = Ui.SubBtn(recDock, "十连招募", "ic_token", $"{S.Tokens}/10",
                 new Vector2(304, 124), new Vector2(328f, rBtnY), Pal.Gold, () => DoRecruit(10, false), 36, 24);
             Ui.AttachButtonSheen(b10, 3.6f, 0.35f, true);
-            MetaUi.Badge(b10, "必出史诗", Pal.Red, new Vector2(114, 34), new Vector2(-92, 58), 19);
+            bool firstLegendTen = S.LegendPulled == 0 && Meta.OrangeOpened(S);
+            MetaUi.Badge(b10, firstLegendTen ? "首十连必橙" : "必出史诗", firstLegendTen ? Pal.Hex("D65C14") : Pal.Red, new Vector2(firstLegendTen ? 132 : 114, 34), new Vector2(-86, 58), 19);
             if (S.Tokens >= 10) MetaUi.Dot(b10, new Vector2(138, 50));
             else if (S.Tokens >= 1) MetaUi.Dot(b1, new Vector2(138, 50));
 

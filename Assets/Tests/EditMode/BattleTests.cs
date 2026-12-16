@@ -28,7 +28,7 @@ namespace Liangshan.Tests
         [Test]
         public void OpeningWavesRampToMowingDensityWithConservedPool()
         {
-            Assert.AreEqual(10, Defs.WaveCount(1));
+            Assert.GreaterOrEqual(Defs.WaveCount(1), 15, "第1波起即达割草起势密度");
             for (int w = 2; w <= 10; w++) Assert.Greater(Defs.WaveCount(w), Defs.WaveCount(w - 1));
             Assert.GreaterOrEqual(Defs.WaveCount(10), 90, "第10波接近百怪割草密度");
             Assert.Greater(Defs.Tough(1), Defs.Tough(6));
@@ -191,11 +191,20 @@ namespace Liangshan.Tests
             b.Enemies.Add(first);
             b.Enemies.Add(behind);
 
-            // 即使解珍升到 2/3/4 星，只要没选「穿杨」穿透词条，射出的箭 Pierce 必须严格为 0，绝不偷穿身后怪！
+            // 1) 即使解珍升到 2/3/4 星，只要没选「穿杨」穿透词条，射出的每支箭 Pierce 必须严格为 0（2★ 为双矢连发，不偷塞免费穿透）！
             b.Slots[0].Unit = new Unit { Id = 1, Hero = HeroId.XieZhen, Star = 3, Cd = 0.01f };
             for (int i = 0; i < 60 && b.Shots.Count == 0; i++) b.Update(1f / 60f);
-            Assert.IsNotEmpty(b.Shots);
+            Assert.AreEqual(2, b.Shots.Count, "3★ 解珍应触发 2★ 双矢连发，射出 2 支独立箭矢");
             foreach (var s in b.Shots) Assert.AreEqual(0, s.Pierce, "未点穿透词条的解珍不得自带穿透");
+
+            // 单支箭（1★）射向前排时，身后直线目标绝不被偷穿掉血
+            b.Shots.Clear();
+            first.Hp = first.MaxHp;
+            behind.Hp = behind.MaxHp;
+            b.Slots[0].Unit = new Unit { Id = 2, Hero = HeroId.XieZhen, Star = 1, Cd = 0.01f };
+            for (int i = 0; i < 60 && b.Shots.Count == 0; i++) b.Update(1f / 60f);
+            Assert.AreEqual(1, b.Shots.Count);
+            Assert.AreEqual(0, b.Shots[0].Pierce);
             for (int i = 0; i < 60; i++) b.Update(1f / 60f);
             Assert.Less(first.Hp, first.MaxHp, "首目标正常命中");
             Assert.AreEqual(behind.MaxHp, behind.Hp, "未点穿透词条时身后目标绝不掉血");
@@ -1221,8 +1230,9 @@ namespace Liangshan.Tests
             b.Update(0.05f);
             Assert.IsEmpty(b.Shots, "近战打不到飞行敌人，不应朝飞行怪空挥");
 
-            // 3. 20级即免除取舍强化负面代价（与里程碑说明一致）
-            Assert.AreEqual(20, Meta.NoPenaltyLv);
+            // 3. 12级即免除取舍强化负面代价（与里程碑说明一致）
+            Assert.AreEqual(Meta.TopLv, Meta.NoPenaltyLv);
+            Assert.AreEqual(12, Meta.NoPenaltyLv);
 
             // 4. 扈三娘 4星落点震慑周围敌人；汤隆 1星打造神兵为 +40% 起
             var b2 = new Battle(9, lo.Lineup, Defs.Level(1), Loadout.Plain(lo.Lineup));

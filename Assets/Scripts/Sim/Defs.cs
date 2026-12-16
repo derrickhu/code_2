@@ -150,6 +150,11 @@ namespace Liangshan.Sim
         public ChapterAffixDef Affix;
         /// <summary>无尽守寨所属周序号（仅 StageMode.Endless 使用）。</summary>
         public int EndlessWeek;
+        /// <summary>v1.5.8 Sprint F2：战场可点击引爆的「官军火药桶」刷出波次与本关特色战术主题。</summary>
+        public int[] KegWaves = { };
+        public string StageTheme;
+        public float KegDmgMul = 1f;
+        public int KegBonusCoin = 15;
 
         public LevelDef WithStartWave(int startWave)
         {
@@ -970,7 +975,7 @@ namespace Liangshan.Sim
             }
             else
             {
-                list.Add(new PerkDef { Id = key + "_shatter", Hero = d.Id, Name = "破冰追击", Kind = PerkKind.Value, Eff = Eff.Shatter, V = 0.65f, Weight = 1.15f, Desc = "对受控敌伤害 +65%\n对受控暴击率 +20%" });
+                list.Add(new PerkDef { Id = key + "_shatter", Hero = d.Id, Name = "破冰追击", Kind = PerkKind.Value, Eff = Eff.Shatter, V = 0.72f, Weight = 1.15f, Desc = "对受控敌伤害 +72%\n对受控暴击率 +20%" });
                 bool carry = d.Kind == Sim.Role.Fighter || d.Kind == Sim.Role.Archer || d.Kind == Sim.Role.Mage || d.Kind == Sim.Role.Bomber;
                 if (carry && d.Rarity >= 3)
                     list.Add(new PerkDef { Id = key + "_res", Hero = d.Id, Name = "众星捧月", Kind = PerkKind.Value, Eff = Eff.Resonance, V = 0.24f, Weight = 1.15f, Desc = $"最高星{d.Name}专属\n每名{d.Role}加伤 +24%" });
@@ -1358,13 +1363,13 @@ namespace Liangshan.Sim
         {
             switch (n)
             {
-                // 第一章 金沙滩：逐关解锁 盾兵(1) → 骑兵(2) → 弩手(3) → 恶犬(4) → 水鬼(5)
+                // 第一章 金沙滩：逐关解锁 盾兵(1) → 骑兵(2) → 弩手+自爆火药手(3, 提前至第3关体验连环爆破!) → 恶犬(4) → 水鬼(5)
                 case 1: return new[] { T(EnemyKind.Shield, 3) };
                 case 2: return new[] { T(EnemyKind.Cavalry, 2) };
-                case 3: return new[] { T(EnemyKind.Shield, 2), T(EnemyKind.Crossbow, 4) };
+                case 3: return new[] { T(EnemyKind.Crossbow, 2), T(EnemyKind.FireBomb, 3) };
                 case 4: return new[] { T(EnemyKind.Cavalry, 2), T(EnemyKind.Hound, 4) };
                 case 5: return new[] { T(EnemyKind.Shield, 2), T(EnemyKind.Diver, 3) };
-                case 6: return new[] { T(EnemyKind.Cavalry, 2), T(EnemyKind.Crossbow, 4) };
+                case 6: return new[] { T(EnemyKind.Cavalry, 2), T(EnemyKind.FireBomb, 3) };
                 case 7: return new[] { T(EnemyKind.Hound, 2), T(EnemyKind.Shield, 4) };
                 case 8: return new[] { T(EnemyKind.Diver, 2), T(EnemyKind.Crossbow, 4) };
                 case 9: return new[] { T(EnemyKind.Cavalry, 2), T(EnemyKind.Diver, 4) };
@@ -2039,6 +2044,12 @@ namespace Liangshan.Sim
             Levels = BuildLevels();
         }
 
+        static readonly int[] KegWavesShort5 = { 2, 4 };
+        static readonly int[] KegWavesShort6 = { 2, 5 };
+        static readonly int[] KegWavesShort7 = { 2, 4, 6 };
+        static readonly int[] KegWavesRelief = { 2, 4, 6, 8 };
+        static readonly int[] KegWavesStd = { 2, 5, 8 };
+
         static LevelDef[] BuildLevels()
         {
             var ws = Balance.Current.WaveStage;
@@ -2062,7 +2073,7 @@ namespace Liangshan.Sim
                     var elites = StageElites(n);
                     // 首领移速提升至对标《蔚蓝星球》（第4波出→第5波到路中→第7波压墙）后，按真实交战窗口校准第4波首领/统领血量倍率
                     var oldKind = i == 10 ? ch.Boss : i >= 5 || c == 0 ? ch.MidBoss : Chapters[c - 1].Boss;
-                    float oldMul = i == 10 ? (c == 0 ? 0.66f : c >= 4 ? 0.40f : c >= 3 ? 0.50f : 0.70f)
+                    float oldMul = i == 10 ? (c == 0 ? 1.24f : c >= 4 ? 0.40f : c >= 3 ? 0.50f : 0.70f)
                         : i == 5 ? (c == 0 ? 0.38f : 0.58f)
                         : c == 0 ? 0.76f : 0.58f;
                     var boss = i == 10 ? ch.Boss : ch.MidBoss;
@@ -2090,6 +2101,17 @@ namespace Liangshan.Sim
                         // v1.0.12 P0-1：首关初始银两保底 165（3次召唤60 + 首次兵法强化100 = 160），彻底消灭前 30 秒干等银两死区！
                         StartCoins = n == 1 ? System.Math.Max(eco.StartCoins, 165) : eco.StartCoins,
                         CountMul = System.Math.Min(1.46f, 1f + 0.006f * System.Math.Min(49, n - 1) + 0.002f * System.Math.Min(50, System.Math.Max(0, n - 50)) + 0.001f * System.Math.Max(0, n - 100)) + (i == 10 ? 0.06f : 0f),
+                        KegWaves = n == 6 ? KegWavesRelief : waves <= 5 ? KegWavesShort5 : waves == 6 ? KegWavesShort6 : waves == 7 ? KegWavesShort7 : KegWavesStd,
+                        KegDmgMul = n == 4 ? 1.35f : 1f,
+                        KegBonusCoin = n == 4 ? 25 : n == 6 ? 20 : 15,
+                        StageTheme = n == 1 ? "初阵割草 · 点击火药桶瞬间清屏"
+                            : n == 2 ? "铁骑袭寨 · 点爆火药桶一击清潮"
+                            : n == 3 ? "火药连环 · 击杀火药兵引爆群敌"
+                            : n == 4 ? "天火助阵 · 火药桶伤害+35%且多爆银两"
+                            : n == 5 ? "首领激战 · 引爆火药桶重创何涛"
+                            : n == 6 ? "割草狂欢 · 四轮火药连爆解压"
+                            : n == 10 ? "章末决战 · 炸桶断鼓破黄安"
+                            : null,
                     };
                     if (n > 1)
                     {

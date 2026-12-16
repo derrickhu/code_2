@@ -62,12 +62,12 @@ namespace Liangshan.Tests
             var lo = Meta.BuildLoadout(s);
             Assert.Greater(lo.HeroDmg[ai], before);
             Assert.AreEqual(5, lo.Lv[ai]);
-            Assert.IsFalse(lo.Passive[ai]);
+            Assert.IsTrue(lo.Passive[ai], "5 级自动获得本命绝技");
             Assert.IsFalse(lo.Passive[bi]);
-            s.HeroLv[(int)HeroId.WuYong] = 9;
-            Assert.IsFalse(Meta.BuildLoadout(s).Passive[(int)HeroId.WuYong], "吴用 9 级绝技还没开");
-            s.HeroLv[(int)HeroId.WuYong] = 10;
-            Assert.IsTrue(Meta.BuildLoadout(s).Passive[(int)HeroId.WuYong], "全员统一 10 级自动获得本命绝技");
+            s.HeroLv[(int)HeroId.WuYong] = Meta.PassiveLv - 1;
+            Assert.IsFalse(Meta.BuildLoadout(s).Passive[(int)HeroId.WuYong], $"吴用 {Meta.PassiveLv - 1} 级绝技还没开");
+            s.HeroLv[(int)HeroId.WuYong] = Meta.PassiveLv;
+            Assert.IsTrue(Meta.BuildLoadout(s).Passive[(int)HeroId.WuYong], $"全员统一 {Meta.PassiveLv} 级自动获得本命绝技");
             Assert.AreEqual(Meta.PassiveLv, Meta.PassiveUnlock(HeroId.HuaRong));
             Assert.Greater(lo.CritDmg, Meta.BaseCritDmg);
             Assert.AreEqual(4, s.Task[(int)Act.HeroUp]);
@@ -1881,8 +1881,8 @@ namespace Liangshan.Tests
 
             var hints = Meta.DiagnoseUpgrades(s, 3);
             Assert.AreEqual(3, hints.Count);
-            Assert.AreEqual("hero_up", hints[0].Id, "差1级到5级解锁大招的好汉应获得最高诊断优先级");
-            Assert.IsTrue(hints[0].Sub.Contains("5级"), "副标题应明确点出升5级解锁大招/奥义");
+            Assert.AreEqual("hero_up", hints[0].Id, $"差1级到{Meta.UltLv}级解锁大招的好汉应获得最高诊断优先级");
+            Assert.IsTrue(hints[0].Sub.Contains($"{Meta.UltLv}级"), $"副标题应明确点出升{Meta.UltLv}级解锁大招/奥义");
             Assert.AreEqual("equip_gear", hints[1].Id, "持有神兵装备箱应排在第2位");
         }
 

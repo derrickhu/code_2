@@ -480,6 +480,7 @@ namespace Liangshan
             PlayEvents();
             SyncSlots();
             SyncEnemies();
+            SyncKegs();
             SyncShots();
             HandleInput();
             if (_hitSfxGap > 0) _hitSfxGap -= Time.unscaledDeltaTime;
@@ -807,6 +808,15 @@ namespace Liangshan
                     }
                     case Ev.ElementReact:
                         OnElementReact(e, p);
+                        break;
+                    case Ev.KegSpawn:
+                        fx.Dust(p, 1.35f, DustCol.A(0.55f), 0.45f, 120);
+                        fx.GroundWave(p, 1.45f, Pal.Hex("FF9638").A(0.80f), 0.38f, 159, 0.42f);
+                        fx.Say(p + new Vector2(0, 1.05f), "火药桶 · 点爆!", WorldFx.Tx.Skill, Pal.Hex("FFD868"), 0.88f);
+                        Sfx.Play(Snd.WallHit, 0.42f, 1.15f);
+                        break;
+                    case Ev.KegExplode:
+                        OnKegExplode(e, p);
                         break;
                     case Ev.Sig:
                     {
@@ -1521,27 +1531,144 @@ namespace Liangshan
             var fx = WorldFx.I;
             float r = radius;
             var center = p + new Vector2(0, 0.26f * scale);
-            fx.Flash(center, r * 1.15f, Pal.Hex("FF9838").A(0.28f), 0.12f);
-            if (rarity >= 3)
-                fx.Flipbook("fx_sheet_explosion", center + new Vector2(0, r * 0.12f), r * (rarity >= 4 ? 2.5f : 2.05f), rarity >= 4 ? 0.62f : 0.5f, 9512);
+            fx.Flash(center, r * 1.18f, Pal.Hex("FFA038").A(0.32f), 0.13f);
+            if (rarity >= 3 && Art.Has("fx_keg_ring"))
+                fx.Burst(Art.Img("fx_keg_ring"), p + new Vector2(0, 0.06f), r * (rarity >= 4 ? 1.85f : 1.50f), 0.34f, 161, Pal.Hex("FFC24A"), 0f, 0.30f, true);
             if (rarity >= 4)
             {
-                fx.Ring(p + new Vector2(0, 0.05f), r * 1.25f, Pal.Hex("FFC24A"), 0.34f, 9500);
-                fx.Shards(Art.Img("fx_rock2"), center, 5, 0.26f, 4.6f, Pal.Hex("FF8A3A"), 0.5f, 9534, Vector2.up, 150f, 9f);
+                if (Art.Has("fx_keg_blast"))
+                    fx.DissolveBurst(Art.Img("fx_keg_blast"), center, r * 1.65f, 0.36f, 9514, Color.white, false, 0.42f, 22f, 0.035f);
+                fx.Ring(p + new Vector2(0, 0.05f), r * 1.30f, Pal.Hex("FFC24A"), 0.34f, 9500);
+                fx.Shards(Art.Img("fx_rock2"), center, 5, 0.24f, 4.6f, Pal.Hex("FF8A3A"), 0.46f, 9534, Vector2.up, 150f, 9f);
             }
-            // 保留 fx_explode 原画丰富的红橙火舌与深灰烟角，只用 FxUber 做边缘噪波碎散！
-            fx.DissolveBurst(Art.Img("fx_explode"), center, r * 1.28f, 0.34f + 0.07f * scale, 9505,
-                Color.white, false, 0.52f, 16f, 0.035f);
-            fx.DissolveBurst(Art.Img("fx_fireball"), center, r * 0.96f, 0.22f + 0.05f * scale, 9520,
-                new Color(1f, 0.78f, 0.45f, 0.45f), true, 0.42f, -22f, 0.045f);
-            fx.LightPool(p, r * 1.55f, Fire.A(0.50f), 0.34f + 0.08f * scale);
-            fx.GroundWave(p, r * 0.85f, Pal.Hex("FFB860").A(0.68f), 0.30f);
-            fx.Decal(Art.Img("fx_scorch"), p, r * 1.25f, ScorchCol.A(0.40f), 1.2f + 0.6f * scale);
-            if (scale >= 0.9f) fx.Dust(p, r * 1.45f, DustCol.A(0.30f), 0.48f);
-            fx.Smoke(p + new Vector2(0, 0.24f * scale), scale >= 2f ? 3 : 1, 0.42f * r + 0.14f, SmokeCol.A(0.50f), 0.70f + 0.20f * scale, r * 0.26f, 0.45f * scale + 0.18f);
-            fx.SparkStreaks(p + new Vector2(0, 0.24f * scale), Mathf.RoundToInt(4 + 3 * scale), 0.28f * Mathf.Sqrt(scale), 4.6f * Mathf.Sqrt(scale), Pal.Hex("FFD890"), 0.25f, 9531, 8f, Vector2.up, 150f);
-            fx.Glint(center, r * 0.85f, Pal.Hex("FFF4D8"), 0.12f, 9532);
+            // 零黑边/零白边光学火球星芒（双通 AlphaBlend 主核 + Additive 炽白流光芯），在暗青石板上对比拉满！
+            fx.DissolveBurst(Art.Img("fx_explode"), center, r * 1.42f, 0.34f + 0.07f * scale, 9505,
+                Color.white, false, 0.44f, 16f, 0.032f);
+            fx.DissolveBurst(Art.Img("fx_explode"), center, r * 1.12f, 0.22f + 0.05f * scale, 9520,
+                new Color(1f, 0.84f, 0.48f, 0.56f), true, 0.36f, -20f, 0.042f);
+            fx.LightPool(p, r * 1.65f, Fire.A(0.56f), 0.34f + 0.08f * scale);
+            fx.GroundWave(p, r * 0.92f, Pal.Hex("FFC258").A(0.78f), 0.30f);
+            fx.Decal(Art.Img("fx_scorch"), p, r * 1.20f, ScorchCol.A(0.36f), 1.1f + 0.5f * scale);
+            if (scale >= 0.9f) fx.Dust(p, r * 1.45f, DustCol.A(0.26f), 0.46f);
+            fx.Smoke(p + new Vector2(0, 0.24f * scale), scale >= 2f ? 2 : 1, 0.36f * r + 0.12f, SmokeCol.A(0.34f), 0.58f + 0.16f * scale, r * 0.24f, 0.40f * scale + 0.16f);
+            fx.SparkStreaks(p + new Vector2(0, 0.24f * scale), Mathf.RoundToInt(5 + 3 * scale), 0.30f * Mathf.Sqrt(scale), 4.9f * Mathf.Sqrt(scale), Pal.Hex("FFE090"), 0.26f, 9531, 8f, Vector2.up, 155f);
+            fx.Glint(center, r * 0.92f, Pal.Hex("FFF6DC"), 0.13f, 9532);
             if (scale >= 1.8f) fx.Debris(p, 4, 0.20f, 2.4f);
+        }
+
+        /// <summary>v1.5.8 Sprint F2：战场官军火药桶点击/连锁大爆破（5层星芒环+地面火环+震屏+连杀呼号）。</summary>
+        void OnKegExplode(BattleEvent e, Vector2 p)
+        {
+            var fx = WorldFx.I;
+            float r = Mathf.Max(1.8f, e.Radius);
+            var center = p + new Vector2(0, 0.35f);
+            if (Art.Has("fx_keg_ring"))
+                fx.Burst(Art.Img("fx_keg_ring"), p + new Vector2(0, 0.08f), r * 1.65f, 0.44f, 162, Pal.Hex("FFC85A"), 0f, 0.28f, true);
+            if (Art.Has("fx_keg_blast"))
+                fx.DissolveBurst(Art.Img("fx_keg_blast"), center, r * 1.60f, 0.42f, 9518, Color.white, false, 0.40f, 26f, 0.035f);
+            Explosion(p, r * 0.72f, 1.45f, 4);
+            fx.ScreenFlash(Pal.Hex("FFA638").A(0.24f), 0.22f);
+            fx.Shake(0.18f, 0.34f);
+            Sfx.Play(Snd.UltBomb, 0.84f, 1.06f);
+            string shout = e.Value >= 4 ? $"火药连爆 · 轰杀 {e.Value} 敌!" : e.Value > 0 ? $"火药引爆 · 斩 {e.Value}!" : "火药轰爆!";
+            fx.Say(p + new Vector2(0, 1.35f), shout, WorldFx.Tx.Skill, Pal.Hex("FFE268"), 1.08f);
+        }
+
+        readonly Dictionary<int, KegView> _kegs = new Dictionary<int, KegView>();
+
+        sealed class KegView
+        {
+            public readonly Transform Root;
+            readonly SpriteRenderer _body, _ring, _spark, _shadow;
+            readonly PowderKeg _keg;
+
+            public KegView(Transform parent, PowderKeg keg)
+            {
+                _keg = keg;
+                Root = new GameObject("keg_" + keg.Id).transform;
+                Root.SetParent(parent, false);
+                Root.localPosition = keg.Pos.ToV();
+                _shadow = WorldFx.Spr(Root, Art.GroundShadow, new Vector2(0, -0.06f), 1f, 140, new Color(0, 0, 0, 0.42f), "sh");
+                _shadow.transform.localScale = new Vector3(1.18f, 0.46f, 1f);
+                _ring = WorldFx.Additive(WorldFx.Spr(Root, Art.Ring, new Vector2(0, -0.02f), 1f, 146, Pal.Hex("FF7E28").A(0.45f), "ring"));
+                var spr = Art.Has("prop_powder_keg") ? Art.Img("prop_powder_keg") : Art.Img("ic_bomb");
+                _body = WorldFx.Spr(Root, spr, new Vector2(0, 0.56f), 1.32f, WorldFx.Order(keg.Pos.Y), Color.white, "body");
+                _spark = WorldFx.Additive(WorldFx.Spr(Root, Art.Img("fx_glint"), new Vector2(0.18f, 1.18f), 0.62f, WorldFx.Order(keg.Pos.Y) + 2, Pal.Hex("FFE066"), "spark"));
+                Tween.Pop(Root, 0.28f);
+            }
+
+            public void Tick(bool enemiesInRange)
+            {
+                var wp = _keg.Pos.ToV();
+                Root.localPosition = wp;
+                int ord = WorldFx.Order(_keg.Pos.Y);
+                _body.sortingOrder = ord;
+                _spark.sortingOrder = ord + 2;
+                float t = Time.unscaledTime;
+                float spd = enemiesInRange ? 10.5f : 5.2f;
+                float pulse = 0.5f + 0.5f * Mathf.Sin(t * spd);
+                float ringSize = (enemiesInRange ? 1.55f : 1.18f) + 0.22f * pulse;
+                _ring.transform.localScale = new Vector3(ringSize, ringSize * 0.46f, 1f);
+                _ring.color = (enemiesInRange ? Pal.Hex("FF4824") : Pal.Hex("FF9838")).A(enemiesInRange ? 0.58f + 0.30f * pulse : 0.30f + 0.18f * pulse);
+                float bob = 1f + (enemiesInRange ? 0.08f : 0.03f) * pulse;
+                _body.transform.localScale = new Vector3(1.32f * bob, 1.32f * (2f - bob), 1f);
+                _body.color = enemiesInRange ? Color.Lerp(Color.white, Pal.Hex("FFE0A8"), 0.28f * pulse) : Color.white;
+                float sp = 0.45f + 0.38f * Mathf.Abs(Mathf.Sin(t * 17f + _keg.Id));
+                _spark.transform.localScale = Vector3.one * sp;
+                _spark.transform.localRotation = Quaternion.Euler(0, 0, t * 240f);
+            }
+
+            public void Drop()
+            {
+                if (Root) UnityEngine.Object.Destroy(Root.gameObject);
+            }
+        }
+
+        void SyncKegs()
+        {
+            if (B == null) return;
+            var live = new HashSet<int>();
+            for (int i = 0; i < B.Kegs.Count; i++)
+            {
+                var kg = B.Kegs[i];
+                if (kg.Exploded) continue;
+                live.Add(kg.Id);
+                if (!_kegs.TryGetValue(kg.Id, out var kv))
+                {
+                    kv = new KegView(_world, kg);
+                    _kegs[kg.Id] = kv;
+                }
+                bool hot = false;
+                float r2 = kg.Radius * kg.Radius;
+                for (int ei = 0; ei < B.Enemies.Count; ei++)
+                {
+                    var en = B.Enemies[ei];
+                    if (!en.Dead && !en.Diving && (en.Pos - kg.Pos).Len2 <= r2) { hot = true; break; }
+                }
+                kv.Tick(hot);
+            }
+            if (_kegs.Count > live.Count)
+            {
+                var drop = new List<int>();
+                foreach (var kv in _kegs) if (!live.Contains(kv.Key)) drop.Add(kv.Key);
+                for (int i = 0; i < drop.Count; i++) { _kegs[drop[i]].Drop(); _kegs.Remove(drop[i]); }
+            }
+        }
+
+        PowderKeg KegAt(Vector2 p)
+        {
+            if (B == null || B.Kegs.Count == 0) return null;
+            PowderKeg best = null;
+            float bd = 1.15f * 1.15f;
+            for (int i = 0; i < B.Kegs.Count; i++)
+            {
+                var kg = B.Kegs[i];
+                if (kg.Exploded) continue;
+                var c = kg.Pos.ToV() + new Vector2(0, 0.52f);
+                float d = (p - c).sqrMagnitude;
+                if (d < bd) { bd = d; best = kg; }
+            }
+            return best;
         }
 
         /// <summary>爆裂箭专属轻爆：清脆利落的八芒火药星花 + 纤细赤金冲击小环 + 零星火星，严贴 0.95 格半径，绝不糊满屏蘑菇云与焦坑。</summary>
@@ -2146,14 +2273,23 @@ namespace Liangshan
                 else
                 {
                     if (_tapMergeSrc >= 0) { _tapMergeSrc = -1; foreach (var s in _slots) s.Highlight(0); }
-                    var en = EnemyAt(p);
-                    if (en != null)
+                    var keg = KegAt(p);
+                    if (keg != null)
                     {
-                        Sfx.Play(Snd.Tap, 0.5f);
-                        B.FocusEnemyId = en.Id;
-                        Hud.EnemyInfo(en);
+                        B.DetonateKeg(keg.Id);
+                        Hud.CloseInfo();
                     }
-                    else Hud.CloseInfo();
+                    else
+                    {
+                        var en = EnemyAt(p);
+                        if (en != null)
+                        {
+                            Sfx.Play(Snd.Tap, 0.5f);
+                            B.FocusEnemyId = en.Id;
+                            Hud.EnemyInfo(en);
+                        }
+                        else Hud.CloseInfo();
+                    }
                 }
             }
             if (_pressing && ptr.Held && _dragFrom >= 0)

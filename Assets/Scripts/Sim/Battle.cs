@@ -144,6 +144,20 @@ namespace Liangshan.Sim
         WallRescue,
         /// <summary>v1.4.0 Sprint D2：水浒三系元素反应联招触发（Slot=1火借风势/2雷火轰鸣/3水雷感电, Value=反应伤, Pos=中心, From=连锁端）。</summary>
         ElementReact,
+        /// <summary>v1.5.8 Sprint F2：战场互动火药桶刷出与点击/连锁引爆（EnemyId=KegId, Value=波次/击杀数, Radius=爆破半径）。</summary>
+        KegSpawn,
+        KegExplode,
+    }
+
+    /// <summary>v1.5.8 Sprint F2：战场互动火药桶（玩家可直接点击引爆，也可被范围火炮/相邻火药桶连锁引爆）。</summary>
+    public sealed class PowderKeg
+    {
+        public int Id;
+        public V2 Pos;
+        public float Radius = 2.65f;
+        public float Age;
+        public float Life = 32f;
+        public bool Exploded;
     }
 
     public enum BossSkill { Hammer = 1, Charge, Summon, Ball, Shield, Drum, Leap, Ram, Volley }
@@ -173,6 +187,8 @@ namespace Liangshan.Sim
         public readonly List<Enemy> Enemies = new List<Enemy>();
         public readonly List<Shot> Shots = new List<Shot>();
         public readonly List<Channel> Channels = new List<Channel>();
+        public readonly List<PowderKeg> Kegs = new List<PowderKeg>();
+        bool _inKegBlast;
         public readonly List<BattleEvent> Events = new List<BattleEvent>();
         public readonly Dictionary<string, int> Perks = new Dictionary<string, int>();
         public readonly float[] DamageBy = new float[Defs.HeroCount];
@@ -417,7 +433,7 @@ namespace Liangshan.Sim
         public bool HasUlt(HeroId h) => _ultOn[(int)h];
         public bool IsAwakened(HeroId h) => _awakened[(int)h];
         public bool HasSig(HeroId h) => Lo.Passive[(int)h] || Lo.Lv[(int)h] >= Meta.PassiveLv;
-        public bool HasLv20(HeroId h) => Lo.Lv[(int)h] >= 20;
+        public bool HasLv20(HeroId h) => Lo.Lv[(int)h] >= Meta.TopLv;
         public bool InLineup(HeroId h) => Array.IndexOf(Lineup, h) >= 0;
         public bool StarTaken(HeroId h) => _starDone[(int)h];
 
@@ -1072,6 +1088,26 @@ namespace Liangshan.Sim
             return false;
         }
 
+        /// <summary>判断是否属于肉眼可见的形态质变/弹幕/大招/元素联动核心词条（用于前 2 轮三选一优先保底，告别纯数值白板发牌）。</summary>
+        public static bool IsFormMutationPerk(PerkDef p)
+        {
+            if (p == null) return false;
+            return p.Ult || p.Finisher || p.Kind == PerkKind.Morph || p.Kind == PerkKind.Adv || p.Opt > 0
+                || p.Eff == Eff.Count || p.Eff == Eff.Chain || p.Eff == Eff.Split || p.Eff == Eff.Blast
+                || p.Eff == Eff.Area || p.Eff == Eff.Conduct || p.Eff == Eff.Refract || p.Eff == Eff.Shatter;
+        }
+
+        static int MutationLeadScore(PerkDef p)
+        {
+            if (p.Ult) return 7;
+            if (p.Finisher) return 6;
+            if (p.Kind == PerkKind.Morph || p.Kind == PerkKind.Adv) return 5;
+            if (p.Eff == Eff.Count) return 4;
+            if (p.Eff == Eff.Split || p.Eff == Eff.Chain || p.Eff == Eff.Blast || p.Eff == Eff.Conduct || p.Eff == Eff.Refract) return 3;
+            if (p.Opt > 0 || p.Eff == Eff.Area) return 2;
+            return 0;
+        }
+
         PerkDef[] RollChoices(bool consume)
         {
             var pool = new List<PerkDef>();
@@ -1129,6 +1165,29 @@ namespace Liangshan.Sim
                     pool.Remove(lead);
                 }
             }
+            else if (Enhances < 2 && Phase != Phase.Reels)
+            {
+                // v1.5.8 全对局前两次三选一：保底至少 1 张肉眼可见的形态质变/多发/连锁/大招卡，杜绝三张纯数值白板发牌！
+                var mutCands = new List<PerkDef>();
+                foreach (var p in pool)
+                    if (!p.RoleGeneric && SlotOf(p.Hero) != null && IsFormMutationPerk(p) && p.Kind != PerkKind.Trade)
+                        mutCands.Add(p);
+                if (mutCands.Count > 0)
+                {
+                    float mSum = 0f;
+                    foreach (var p in mutCands) mSum += Weight(p) * (1f + MutationLeadScore(p) * 0.25f);
+                    float mr = _rng.F() * mSum;
+                    int mk = 0;
+                    for (; mk < mutCands.Count - 1; mk++)
+                    {
+                        mr -= Weight(mutCands[mk]) * (1f + MutationLeadScore(mutCands[mk]) * 0.25f);
+                        if (mr <= 0f) break;
+                    }
+                    var leadMut = mutCands[mk];
+                    pick.Add(leadMut);
+                    pool.Remove(leadMut);
+                }
+            }
             while (pick.Count < 3 && pool.Count > 0)
             {
                 float sum = 0;
@@ -1182,6 +1241,11 @@ namespace Liangshan.Sim
             if (have >= 5) w *= 0.62f;
             if (p.Eff == Eff.Shatter && HasControlInLineup()) w *= 1.45f;
             if (p.Eff == Eff.Resonance && RoleUnitsOnField(Defs.Hero(p.Hero).Kind) >= 2) w *= 1.45f;
+            if (Enhances < 2)
+            {
+                if (IsFormMutationPerk(p) && p.Kind != PerkKind.Trade) w *= 1.55f;
+                else if (p.Kind == PerkKind.Trade && p.Has2 && p.V2 < 0f && Lo.Lv[(int)p.Hero] < Meta.NoPenaltyLv) w *= 0.45f;
+            }
             return w;
         }
 
@@ -1406,6 +1470,7 @@ namespace Liangshan.Sim
                 if (!e.Dead && !e.Escaped && (e.Attacking || e.Pos.Y <= Layout.StopY + 1.35f)) { _nearWallEnemy = true; break; }
             UpdateAuras(dt);
             UpdateWaves(dt);
+            UpdateKegs(dt);
             UpdateEnemies(dt);
             UpdateDots(dt);
             UpdateUnits(dt);
@@ -1492,7 +1557,8 @@ namespace Liangshan.Sim
                 _clearT += dt;
             }
             else _clearT = 0f;
-            bool due = WaveAge >= StageWaveTime || Lull && _clearT >= Defs.ClearBreath && WaveAge >= StageWaveMinTime;
+            float minWaveClear = Math.Min(StageWaveMinTime, 5.0f);
+            bool due = WaveAge >= StageWaveTime || Lull && _clearT >= Defs.ClearBreath && WaveAge >= minWaveClear;
             if (due && Wave < Stage.Waves)
             {
                 if (Stage.Mode != StageMode.Escort)
@@ -1554,20 +1620,30 @@ namespace Liangshan.Sim
                 HealWall(WallMax * Lo.WallWaveHealPct, new V2(0, Layout.WallRowY), Lineup[0]);
             float t0 = Time;
             var troops = Defs.WaveTroops(Stage, w, _rng);
-            // 整波怪散着持续往下走（尤其前几波均匀散开铺满石板路，杜绝一波出完后中间空一大截断档）。
+            // v1.5.8 Sprint F2：前锋涌入 + 节律集群刷怪（开波 1.2s 内先涌出 2~4 名先锋填满战道告别空场，其余持续铺满至波尾零断档）
             int total = troops.Count;
-            float startOff = 0.35f;
-            float endOff = Math.Max(startOff + 2f, StageWaveTime - 1.6f);
-            float step = total <= 1 ? 0f : (endOff - startOff) / (total - 1f);
-            float jitter = Math.Min(0.65f, step * 0.36f);
+            float startOff = 0.20f;
+            float endOff = Math.Max(startOff + 2.5f, StageWaveTime - 1.5f);
+            int vanguard = total >= 6 ? Math.Min(4, Math.Max(2, total / 4)) : Math.Min(2, total);
+            int rest = Math.Max(0, total - vanguard);
+            float restStart = Math.Min(endOff - 1.0f, 1.85f);
+            float step = rest <= 1 ? 0f : (endOff - restStart) / (rest - 1f);
+            float jitter = Math.Min(0.55f, step * 0.34f);
             for (int i = 0; i < total; i++)
             {
                 var kind = troops[i];
-                float at = t0 + startOff + i * step + _rng.Range(-jitter, jitter);
+                float at = i < vanguard
+                    ? t0 + startOff + i * 0.26f + _rng.Range(-0.04f, 0.06f)
+                    : t0 + restStart + (i - vanguard) * step + _rng.Range(-jitter, jitter);
                 int gate = (i + w) % 2;
                 if (_rng.Chance(0.28f)) gate = 1 - gate;
                 int pack = kind == EnemyKind.Hound ? 2 : 1;
                 for (int k = 0; k < pack; k++) _queue.Add((Math.Max(t0 + 0.1f, at + k * 0.32f), kind, gate));
+            }
+            if (Stage.KegWaves != null && Array.IndexOf(Stage.KegWaves, w) >= 0)
+            {
+                int kegCnt = Stage.Mode == StageMode.Main && Stage.No == 6 ? 2 : 1;
+                for (int ki = 0; ki < kegCnt && Kegs.Count < 3; ki++) SpawnPowderKeg();
             }
             if (Stage.Mode == StageMode.Endless)
             {
@@ -1838,12 +1914,22 @@ namespace Liangshan.Sim
                         var d = Spawn(guardKind, -1, new V2(M.Clamp(e.Pos.X + (i - 1) * 0.95f, -dm, dm), dy));
                         d.LaneX = M.Clamp(e.Pos.X + (i - 1) * 1.6f, -dm, dm);
                     }
+                    if (Kegs.Count == 0 && !e.ShieldUsed)
+                    {
+                        e.ShieldUsed = true;
+                        SpawnPowderKeg(new V2(M.Clamp(e.Pos.X + _rng.Range(-0.8f, 0.8f), -1.6f, 1.6f), M.Clamp(e.Pos.Y - 0.55f, -0.5f, 3.0f)));
+                    }
                     Events.Add(new BattleEvent { Type = Ev.BossSkill, Pos = e.Pos, EnemyId = e.Id, Value = (int)BossSkill.Summon });
                     return;
                 case EnemyKind.Boss:
                     e.SkillT = 10f;
                     foreach (var o in Enemies)
                         if (!o.Dead && o != e && (o.Pos - e.Pos).Len2 < DrumRadius * DrumRadius) o.HasteT = 2f;
+                    if (Kegs.Count == 0 && !e.ShieldUsed)
+                    {
+                        e.ShieldUsed = true;
+                        SpawnPowderKeg(new V2(M.Clamp(e.Pos.X + _rng.Range(-0.9f, 0.9f), -1.6f, 1.6f), M.Clamp(e.Pos.Y - 0.65f, -0.5f, 3.0f)));
+                    }
                     Events.Add(new BattleEvent { Type = Ev.BossSkill, Pos = e.Pos, EnemyId = e.Id, Value = (int)BossSkill.Drum, Radius = DrumRadius });
                     return;
                 case EnemyKind.ZhuChaofeng:
@@ -2168,7 +2254,7 @@ namespace Liangshan.Sim
 
         public float UltCd(HeroId h)
         {
-            float cd = Defs.Hero(h).UltCd * Lo.UltCd * (Lo.Lv[(int)h] >= 25 ? 0.85f : 1f) * (1f - Math.Min(0.6f, Stat(h, Eff.UltCd)));
+            float cd = Defs.Hero(h).UltCd * Lo.UltCd * (Lo.Lv[(int)h] >= Meta.Break20Lv ? 0.85f : 1f) * (1f - Math.Min(0.6f, Stat(h, Eff.UltCd)));
             if (Lo.HeroBreak45 != null && Lo.HeroBreak45[(int)h])
             {
                 var best = SlotOf(h);
@@ -2633,7 +2719,7 @@ namespace Liangshan.Sim
             var fx = StarTraits.Fx(d, u.Star);
             if (d.Chan > 0)
             {
-                float chan = d.Chan + Defs.ChanPerCount * extra + fx.Chan + (_awakened[(int)h] ? (Lo.Lv[(int)h] >= 25 ? 1.6f : 1.0f) : 0f);
+                float chan = d.Chan + Defs.ChanPerCount * extra + fx.Chan + (_awakened[(int)h] ? (Lo.Lv[(int)h] >= Meta.Break20Lv ? 1.6f : 1.0f) : 0f);
                 Channels.Add(new Channel
                 {
                     Unit = u, Slot = s.Index, Target = target.Id, Every = d.Tick, Damage = dmg,
@@ -2645,6 +2731,12 @@ namespace Liangshan.Sim
             if (shots < d.Count) dmg *= (float)Math.Pow((float)d.Count / shots, 0.75f);
             int count = shots + extra + fx.Shots;
             float each = dmg;
+            if (fx.Shots > 0 && count > 1)
+            {
+                // 升星解锁多发（如解珍 2★ 双矢连发、花荣 3★ 连箭）呈现肉眼可见弹幕翻倍，同时将净秒伤增益严格守恒在 +28%/额外箭防数值膨胀
+                float baseCount = shots + extra;
+                each *= (baseCount + fx.Shots * 0.28f) / count;
+            }
             float area = AreaOf(h) * (1f + fx.Area);
             int chain = ChainOf(h) + fx.Pierce;
             var (stun, chance) = WithStar(StunOf(h), fx);
@@ -2801,7 +2893,7 @@ namespace Liangshan.Sim
         {
             var d = u.Def;
             var h = u.Hero;
-            float mul = Lo.Lv[(int)h] >= 25 ? 1.35f : 1f;
+            float mul = Lo.Lv[(int)h] >= Meta.Break20Lv ? 1.35f : 1f;
             var front = FrontTargets();
             switch (d.Shot)
             {
@@ -3772,6 +3864,105 @@ namespace Liangshan.Sim
                 ApplySlow(e, s);
                 ApplyKnock(e, knock);
             }
+        }
+
+        // ---------------- v1.5.8 Sprint F2：战场可点击/连锁引爆「官军火药桶」 ----------------
+
+        public PowderKeg SpawnPowderKeg(V2? at = null)
+        {
+            V2 pos;
+            if (at.HasValue)
+            {
+                pos = at.Value;
+            }
+            else
+            {
+                pos = new V2(_rng.Range(-1.55f, 1.55f), _rng.Range(-0.25f, 2.55f));
+                for (int attempt = 0; attempt < 6; attempt++)
+                {
+                    bool overlap = false;
+                    foreach (var other in Kegs)
+                        if (!other.Exploded && (other.Pos - pos).Len2 < 1.9f * 1.9f) { overlap = true; break; }
+                    if (!overlap) break;
+                    pos = new V2(_rng.Range(-1.65f, 1.65f), _rng.Range(-0.35f, 2.65f));
+                }
+            }
+            var kg = new PowderKeg { Id = _nextId++, Pos = pos, Radius = 2.65f, Life = 32f };
+            Kegs.Add(kg);
+            Events.Add(new BattleEvent { Type = Ev.KegSpawn, Pos = kg.Pos, EnemyId = kg.Id, Value = Wave, Radius = kg.Radius });
+            return kg;
+        }
+
+        void UpdateKegs(float dt)
+        {
+            for (int i = Kegs.Count - 1; i >= 0; i--)
+            {
+                var kg = Kegs[i];
+                if (kg.Exploded) { Kegs.RemoveAt(i); continue; }
+                kg.Age += dt;
+                if (kg.Age >= kg.Life) Kegs.RemoveAt(i);
+            }
+        }
+
+        /// <summary>引爆指定火药桶：对半径内官军造成大额范围重创并眩晕精锐、掉落额外银两，并连锁引爆周边火药桶。</summary>
+        public bool DetonateKeg(int kegId)
+        {
+            PowderKeg kg = null;
+            for (int i = 0; i < Kegs.Count; i++)
+                if (Kegs[i].Id == kegId && !Kegs[i].Exploded) { kg = Kegs[i]; break; }
+            if (kg == null) return false;
+
+            kg.Exploded = true;
+            bool prevBlast = _inKegBlast;
+            _inKegBlast = true;
+            int killed = 0;
+            float dmgMul = Stage != null && Stage.KegDmgMul > 0f ? Stage.KegDmgMul : 1f;
+            HeroId creditHero = Lineup != null && Lineup.Length > 0 ? Lineup[0] : HeroId.KongLiang;
+            try
+            {
+                float r2 = kg.Radius * kg.Radius;
+                for (int i = 0; i < Enemies.Count; i++)
+                {
+                    var e = Enemies[i];
+                    if (e.Dead || e.Escaped || e.Diving) continue;
+                    float rr = kg.Radius + e.Def.Size * 0.28f;
+                    if ((e.Pos - kg.Pos).Len2 > rr * rr) continue;
+                    float blastDmg = e.Def.IsBoss ? e.MaxHp * 0.12f * dmgMul
+                        : e.Def.Rank == EnemyRank.Elite ? e.MaxHp * 0.26f * dmgMul
+                        : Math.Max(e.MaxHp * 0.68f, 120f) * dmgMul;
+                    bool wasAlive = !e.Dead;
+                    Damage(e, blastDmg, creditHero, true);
+                    if (wasAlive && e.Dead) killed++;
+                    if (!e.Dead)
+                    {
+                        float stunDur = e.Def.IsBoss ? 0.45f : 0.85f;
+                        e.Stun = Math.Max(e.Stun, stunDur);
+                        ApplyKnock(e, e.Def.IsBoss ? 0.25f : 0.72f);
+                    }
+                }
+                int bonus = Stage != null ? Stage.KegBonusCoin : 15;
+                if (bonus > 0)
+                {
+                    Coins += bonus;
+                    CoinsFromKills += bonus;
+                    Emit(Ev.Coin, kg.Pos, -1, bonus, creditHero);
+                }
+                Events.Add(new BattleEvent { Type = Ev.KegExplode, Pos = kg.Pos, EnemyId = kg.Id, Value = killed, Radius = kg.Radius, Hero = creditHero });
+
+                // 连锁引爆邻近火药桶，制造满屏炸桶爽感
+                float chainR2 = (kg.Radius * 1.18f) * (kg.Radius * 1.18f);
+                for (int i = 0; i < Kegs.Count; i++)
+                {
+                    var other = Kegs[i];
+                    if (!other.Exploded && (other.Pos - kg.Pos).Len2 <= chainR2)
+                        DetonateKeg(other.Id);
+                }
+            }
+            finally
+            {
+                _inKegBlast = prevBlast;
+            }
+            return true;
         }
 
         /// <summary>克制关系：重甲减物理（吃披风无视物抗）、怕法术；飞行被射手克制。</summary>

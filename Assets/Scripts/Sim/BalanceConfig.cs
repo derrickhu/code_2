@@ -38,7 +38,7 @@ namespace Liangshan.Sim
         public float BigKillCoinMul = 1.0f;
 
         /// <summary>每撑过/击退一波发放的守城军饷基数（第 w 波结束进 w+1 波时发放：WaveBonusBase + WaveBonusPerWave × w）。</summary>
-        public int WaveBonusBase = 42;
+        public int WaveBonusBase = 28;
         public int WaveBonusPerWave = 52;
 
         /// <summary>首领血量压至第 1、第 2 阈值时当场爆出阶段钱袋（消除打首领零收入断档）。</summary>
@@ -66,10 +66,10 @@ namespace Liangshan.Sim
     [Serializable]
     public sealed class CombatBalance
     {
-        /// <summary>1~4 星合成伤害倍率曲线。</summary>
-        public float[] StarMul = { 1f, 2.0f, 3.3f, 4.2f };
-        /// <summary>1~4 星合成攻速倍率曲线。</summary>
-        public float[] StarSpeed = { 1f, 1.04f, 1.10f, 1.20f };
+        /// <summary>1~4 星合成伤害倍率曲线（v1.5.8 配合显著提速与 2★ 弹幕质变严格守恒 3★/4★ 总秒伤并保留词条构筑必要性）。</summary>
+        public float[] StarMul = { 1f, 2.0f, 3.10f, 3.90f };
+        /// <summary>1~4 星合成攻速倍率曲线（每次合成肉眼可见出手提速）。</summary>
+        public float[] StarSpeed = { 1f, 1.10f, 1.16f, 1.24f };
 
         /// <summary>开局前几次合成 2 星时，若场上输出位不足 EarlyCarryMinOnField 人，则保护不变出辅助。</summary>
         public int EarlyCarryMergeProtectCount = 2;
@@ -164,17 +164,17 @@ namespace Liangshan.Sim
     [Serializable]
     public sealed class WaveStageBalance
     {
-        public int[] WaveCounts = { 10, 15, 22, 32, 45, 60, 76, 92, 108, 124 };
+        public int[] WaveCounts = { 15, 20, 27, 36, 48, 60, 74, 88, 100, 114 };
         public int WaveCountOverflowStep = 12;
         public float WaveTime = 24f;
         public float WaveMinTime = 7f;
-        public float ClearBreath = 0.8f;
+        public float ClearBreath = 0.45f;
 
         /// <summary>波次血量递增斜率：HpScale(w) = 1 + HpScaleSlope × (w - 1)。第1波恒为1.0不变，中后期随27召唤+9强化满表战力同步抬升。</summary>
         public float HpScaleSlope = 1.00f;
-        /// <summary>小兵全局基础厚度系数与前几波开场耐打修正（开场扎实耐打不秒怪，召唤与强化成型后爽快破敌）。</summary>
+        /// <summary>小兵全局基础厚度系数与前几波开场耐打修正（v1.5.8 配合割草密集群怪与前锋涌入，前 4 波更爽脆不刮痧且总血池守恒）。</summary>
         public float Bulk = 1.74f;
-        public float[] EarlyWaveTough = { 1.42f, 1.28f, 1.16f, 1.08f };
+        public float[] EarlyWaveTough = { 1.38f, 1.22f, 1.12f, 1.04f };
 
         /// <summary>首领行军移速倍率、狂暴波次与狂暴攻速/伤害倍率（对标蔚蓝星球：第4波登场→第5波推进至路中→第7波抵近寨墙施压）。</summary>
         public float BossPace = 0.55f;
@@ -193,8 +193,8 @@ namespace Liangshan.Sim
         public float GlobalAtkMul = 1.00f;
 
         /// <summary>200 关血量微调折线锚点与关间保底递增率（v1.5.6 P1 回调 L15/25/60/80/100 过厚血量消除 4~5 分钟单局疲劳，守住 L5/L10/L40 与 101~200 关策略卡点）。</summary>
-        public float[] HpTuneStages = { 1f, 3f, 5f, 10f, 15f, 25f, 40f, 60f, 80f, 100f, 125f, 150f, 175f, 200f };
-        public float[] HpTuneValues = { 1.44f, 1.56f, 2.42f, 2.84f, 2.16f, 2.38f, 2.88f, 2.88f, 2.56f, 1.86f, 7.20f, 7.80f, 8.80f, 7.90f };
+        public float[] HpTuneStages = { 1f, 3f, 5f, 10f, 15f, 25f, 35f, 40f, 60f, 80f, 100f, 125f, 150f, 175f, 200f };
+        public float[] HpTuneValues = { 1.44f, 1.56f, 2.42f, 3.16f, 2.16f, 2.42f, 2.66f, 3.30f, 2.88f, 2.56f, 2.08f, 7.20f, 9.50f, 11.40f, 8.90f };
         public float StageMinStep1To5 = 1.13f;
         public float StageMinStep6To15 = 1.095f;
         public float StageMinStep16Plus = 1.036f;

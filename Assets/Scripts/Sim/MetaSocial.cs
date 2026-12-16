@@ -299,12 +299,12 @@ namespace Liangshan.Sim
                 if (lv > lo.Lv[hi]) lo.Lv[hi] = lv;
                 int effLv = lo.Lv[hi];
                 lo.HeroDmg[hi] = Math.Max(lo.HeroDmg[hi], HeroDmg(effLv));
-                if (effLv >= 30) lo.HeroSpeed[hi] = Math.Max(lo.HeroSpeed[hi], 1.2f);
-                if (effLv >= 15) lo.SkillCd[hi] = Math.Min(lo.SkillCd[hi], 0.9f);
-                if (effLv >= 25) lo.SkillPow[hi] = Math.Max(lo.SkillPow[hi], 1.15f);
+                if (effLv >= Break28Lv) lo.HeroSpeed[hi] = Math.Max(lo.HeroSpeed[hi], 1.2f);
+                if (effLv >= Opt15Lv) lo.SkillCd[hi] = Math.Min(lo.SkillCd[hi], 0.9f);
+                if (effLv >= Break20Lv) lo.SkillPow[hi] = Math.Max(lo.SkillPow[hi], 1.15f);
                 lo.Passive[hi] = true;
-                if (effLv >= 35 && lo.HeroBreak35 != null && hi < lo.HeroBreak35.Length) lo.HeroBreak35[hi] = true;
-                if (effLv >= 45 && lo.HeroBreak45 != null && hi < lo.HeroBreak45.Length) lo.HeroBreak45[hi] = true;
+                if (effLv >= Break35Lv && lo.HeroBreak35 != null && hi < lo.HeroBreak35.Length) lo.HeroBreak35[hi] = true;
+                if (effLv >= Break45Lv && lo.HeroBreak45 != null && hi < lo.HeroBreak45.Length) lo.HeroBreak45[hi] = true;
             }
 
             allyDesc = $"{owner}的 {star}★ {Defs.Hero(h).Name} (Lv.{lv})";

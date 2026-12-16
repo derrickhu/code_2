@@ -134,9 +134,9 @@ namespace Liangshan.Sim
                 {
                     lo.Lv[h] = floorLv;
                     lo.HeroDmg[h] = HeroDmg(floorLv);
-                    lo.HeroSpeed[h] = floorLv >= 30 ? 1.2f : 1f;
-                    lo.SkillCd[h] = floorLv >= 15 ? 0.9f : 1f;
-                    lo.SkillPow[h] = floorLv >= 25 ? 1.15f : 1f;
+                    lo.HeroSpeed[h] = floorLv >= Break28Lv ? 1.2f : 1f;
+                    lo.SkillCd[h] = floorLv >= Opt15Lv ? 0.9f : 1f;
+                    lo.SkillPow[h] = floorLv >= Break20Lv ? 1.15f : 1f;
                     lo.Passive[h] = floorLv >= PassiveUnlock((HeroId)h);
                 }
             }
